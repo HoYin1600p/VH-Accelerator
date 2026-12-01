@@ -54,6 +54,7 @@ public final class ClientConfigValues {
     public final ForgeConfigSpec.BooleanValue filterVaultCascadeChunk;
     public final ForgeConfigSpec.BooleanValue repairEmptyBookPiles;
     public final ForgeConfigSpec.BooleanValue prefetchJoinRecipeFingerprint;
+    public final ForgeConfigSpec.BooleanValue fastIpPing;
     public final ForgeConfigSpec.BooleanValue prefetchCtmTextureMetadata;
     public final ForgeConfigSpec.BooleanValue indexKubeJsPackFiles;
     public final ForgeConfigSpec.BooleanValue parallelBlockStateModelLocations;
@@ -361,6 +362,14 @@ public final class ClientConfigValues {
                         "tags are applied, instead of on the render thread when JEI registers",
                         "vanilla recipes. Same fingerprint; overlaps JEI's first startup phases.")
                 .define("prefetchJoinRecipeFingerprint", true);
+        fastIpPing = builder
+                .comment(
+                        "Skips blocking reverse-DNS PTR lookups and DNS SRV queries for numeric",
+                        "IPv4/IPv6 server addresses, and replaces the multiplayer server list's",
+                        "fixed 5-thread ping pool with a lazily grown 32-worker idle-expiring pool.",
+                        "Yields automatically to Fast IP Ping and Server Pinger Fixer if installed.",
+                        "Restart required. Disabled by Compare Mode and the client master switch.")
+                .define("fastIpPing", true);
         prefetchCtmTextureMetadata = builder
                 .comment(
                         "CTM 1.1.5+5: reads every sprite's CTM texture metadata in parallel before",

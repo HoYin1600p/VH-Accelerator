@@ -76,6 +76,49 @@ class UpdateNoticeParserTest {
     }
 
     @Test
+    void stripsSectionSignFormattingAndControlCharacters() {
+        UpdateNotice notice = UpdateNoticeParser.parse(
+                "vhaccelerator",
+                "1.0.11",
+                "1.0.12",
+                Map.of("1.0.12", "§cRed §lBold text"),
+                "VH Accelerator",
+                DOWNLOAD_URL
+        ).orElseThrow();
+
+        assertEquals("Red Bold text", notice.message());
+    }
+
+    @Test
+    void truncatesWithoutSplittingASurrogatePair() {
+        String emoji = new String(Character.toChars(0x1F600));
+        String raw = "a".repeat(94) + emoji + "tail";
+
+        String message = UpdateNoticeParser.parseMessage(raw).message();
+
+        assertEquals("a".repeat(94) + emoji + "…", message);
+        assertTrue(!Character.isHighSurrogate(
+                message.charAt(message.length() - 2)
+        ));
+    }
+
+    @Test
+    void skipsPlaceholderAndUnknownCurrentVersions() {
+        for (String current : new String[] {
+                "${file.jarVersion}", "NONE", "0.0NONE", "dev", " "
+        }) {
+            assertTrue(UpdateNoticeParser.parse(
+                    "vhaccelerator",
+                    current,
+                    "1.0.12",
+                    Map.of(),
+                    "VH Accelerator",
+                    DOWNLOAD_URL
+            ).isEmpty(), current);
+        }
+    }
+
+    @Test
     void skippedCriticalReleaseKeepsTheNoticeCritical() {
         Map<String, String> changes = new LinkedHashMap<>();
         changes.put("1.1.1", "[CRITICAL] Fixes invisible blocks");

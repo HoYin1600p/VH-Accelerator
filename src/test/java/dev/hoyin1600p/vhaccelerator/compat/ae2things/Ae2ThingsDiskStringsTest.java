@@ -33,6 +33,15 @@ class Ae2ThingsDiskStringsTest {
     }
 
     @Test
+    void inPlaceHashMapWalkAvoidsKeySetViewMaterialization() throws Exception {
+        FakeStorageManager manager = manager(SEED + 99, 3, 40);
+        Ae2ThingsDiskStrings.Result result = Ae2ThingsDiskStrings.share(manager);
+        assertTrue(result.inPlaceCompounds() > 0, "Expected HashMap.replaceAll fast path");
+        assertEquals(0, result.fallbackCompounds(), "Expected zero fallback walks for HashMap CompoundTags");
+        assertTrue(result.replaced() > 0);
+    }
+
+    @Test
     void equalStringsEndUpAsOneInstanceEach() throws Exception {
         FakeStorageManager manager = manager(SEED + 1, 5, 80);
         List<ListTag> lists = keyLists(manager);

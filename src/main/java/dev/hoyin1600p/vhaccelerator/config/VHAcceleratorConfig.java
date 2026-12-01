@@ -50,6 +50,16 @@ public final class VHAcceleratorConfig {
         public final ForgeConfigSpec.BooleanValue lazyBlockStatePropertyCodecs;
         public final ForgeConfigSpec.BooleanValue presizeBlockStateIdMap;
         public final ForgeConfigSpec.BooleanValue skipReturningPlayerSpawnSearch;
+        public final ForgeConfigSpec.BooleanValue optimizeChunkLighting;
+        public final ForgeConfigSpec.BooleanValue optimizeWorldgen;
+        public final ForgeConfigSpec.BooleanValue hardenPacketAndNbtParsing;
+        public final ForgeConfigSpec.BooleanValue indexCraftingRecipes;
+        public final ForgeConfigSpec.BooleanValue optimizeServerTick;
+        public final ForgeConfigSpec.BooleanValue optimizeStructureAndChunkGen;
+        public final ForgeConfigSpec.BooleanValue optimizeEntityAndNetwork;
+        public final ForgeConfigSpec.BooleanValue fixVanillaGameplayBugs;
+        public final ForgeConfigSpec.BooleanValue guardTickingCrashExceptions;
+        public final ForgeConfigSpec.BooleanValue fixVanillaAndForgeMemoryLeaks;
         public final ForgeConfigSpec.BooleanValue deferTargetDummyDispenserRegistration;
         public final ForgeConfigSpec.BooleanValue optimizeVaultLootCdf;
         public final ForgeConfigSpec.BooleanValue lazyCompactVaultLootCdf;
@@ -62,6 +72,7 @@ public final class VHAcceleratorConfig {
         public final ForgeConfigSpec.BooleanValue shortCircuitLootJsRegexFilters;
         public final ForgeConfigSpec.BooleanValue deferThermalConvertedFuels;
         public final ForgeConfigSpec.BooleanValue releaseLevelPinningReferences;
+        public final ForgeConfigSpec.BooleanValue fixModMemoryLeaks;
         public final ForgeConfigSpec.BooleanValue restoreSmoothBootThreadPriorities;
         public final Map<BackportFeature, ForgeConfigSpec.BooleanValue> backports;
 
@@ -154,6 +165,15 @@ public final class VHAcceleratorConfig {
                     "static server supplier (which kept the whole integrated server).",
                     "Restart required.")
                     .define("releaseLevelPinningReferences", true);
+            fixModMemoryLeaks = builder.comment(
+                    "Plugs verified memory leaks in installed mods: Curios player-clone capability",
+                    "revival (uses reviveCaps + invalidateCaps), Spark server-plugin reference",
+                    "retention on disable, PneumaticCraft DroneEntity and ProgrammableController",
+                    "EventBus leaks, SophisticatedCore multiplayer client ItemStackKey.CACHE growth,",
+                    "and Jade RayTracing target retention on world leave.",
+                    "Yields to AllTheLeaks where overlapping. Restart required.",
+                    "Disabled by Compare Mode and the common optimization master switch.")
+                    .define("fixModMemoryLeaks", true);
             restoreSmoothBootThreadPriorities = builder.comment(
                     "When Smooth Boot (Reloaded) is installed, raises the Bootstrap, Main, IO and",
                     "modloading-worker threads it lowers (priority 1 by default) back to normal",
@@ -360,6 +380,103 @@ public final class VHAcceleratorConfig {
                             "respawn point, fake players and mod-constructed players keep the",
                             "vanilla search at its original point. Restart required.")
                     .define("skipReturningPlayerSpawnSearch", true);
+            optimizeChunkLighting = builder
+                    .comment(
+                            "Eliminates chunk-border light-unload lag spikes (MC-162253) without",
+                            "leaking light maps: backports Minecraft 1.20's O(27) packed SectionState",
+                            "neighbor counter to LayerLightSectionStorage, batches queued light-block",
+                            "eviction, skips redundant sky-source flood-fills when promoted/above-top",
+                            "sections already hold full sky light, and publishes removed sections to",
+                            "visibleSectionData immediately so unloaded DataLayers are freed. Runs on",
+                            "both clients and dedicated servers; yields to Starlight, Phosphor, Radon,",
+                            "and Alfheim (and leaves client forget-packet handling to ForgetMeChunk or",
+                            "Debugify if installed). Restart required.")
+                    .define("optimizeChunkLighting", true);
+            fixVanillaAndForgeMemoryLeaks = builder
+                    .comment(
+                            "Fixes core Minecraft 1.18.2 and Forge memory leaks on both clients and servers:",
+                            "clears EntityTickList.passive right after ticking finishes, isolates Forge FakePlayer",
+                            "advancement trackers from PlayerList and detaches them on level unload/server stop,",
+                            "clears destroyed LivingEntity Brain memories (MC-260605) and hurt-by entity refs,",
+                            "clears client crosshairPickEntity/hitResult on clearLevel, and frees TextureUtil",
+                            "off-heap ByteBuffers when resource reads throw (MC-226729). Yields automatically to",
+                            "AllTheLeaks, MemoryLeakFix, and Put A Plug In It! where they overlap. Restart required.")
+                    .define("fixVanillaAndForgeMemoryLeaks", true);
+            optimizeWorldgen = builder
+                    .comment(
+                            "Backports four bit-exact worldgen speedups to 1.18.2: flat primitive-array",
+                            "Climate.RTree biome search (preserves exact tie-breaking), per-column caching",
+                            "of height-invariant Climate.Sampler channels inside NoiseChunk, memoized",
+                            "HolderHolder/Marker DensityFunction wrapping in NoiseChunk, and lazy",
+                            "identity-cached TerraBlender NamespacedSurfaceRule compilation (yields to",
+                            "TerraBlenderFix if installed). Restart required.")
+                    .define("optimizeWorldgen", true);
+            hardenPacketAndNbtParsing = builder
+                    .comment(
+                            "Hardens 1.18.2 packet, SNBT, and chat-component parsing against crash and OOM",
+                            "exploits on both clients and servers: adds Minecraft 1.20.2+'s 512-level nesting",
+                            "depth limit to TagParser, blocks exponential TranslatableComponent placeholder",
+                            "and recursive-visit bombs (MC-251042) with graceful literal fallback, and guards",
+                            "FriendlyByteBuf collection, map, and primitive-array decoders against negative",
+                            "lengths and forged multi-gigabyte pre-allocations. Yields to CrashExploitFixer",
+                            "if installed. Restart required.")
+                    .define("hardenPacketAndNbtParsing", true);
+            indexCraftingRecipes = builder
+                    .comment(
+                            "Indexes vanilla crafting, smelting, blasting, smoking, campfire-cooking, and",
+                            "stonecutting recipes by their most selective anchor item in RecipeManager so",
+                            "getRecipeFor and getRecipesFor avoid scanning tens of thousands of recipes.",
+                            "Preserves exact vanilla match order and tie-breaking, composes with FastWorkbench",
+                            "and Polymorph, and automatically rebuilds on recipe or tag reloads. Custom recipe",
+                            "subclasses and non-vanilla ingredients remain in an always-checked fallback list.",
+                            "Yields to FastSuite if installed. Restart required.")
+                    .define("indexCraftingRecipes", true);
+            optimizeServerTick = builder
+                    .comment(
+                            "Applies a curated set of vanilla-parity server tick and allocation optimizations:",
+                            "tracks only actively pathing mobs in ServerLevel.sendBlockUpdated (skipping idle",
+                            "mob scans and collision diffs when no mobs are navigating), eliminates per-tick",
+                            "EquipmentSlot.values() and hot Direction.values() array clones in LivingEntity,",
+                            "Level, RedStoneWireBlock, and PistonBaseBlock, and reuses the empty Brain.Provider",
+                            "while bypassing DFU Codec.parse on empty-memory mob spawns and loads. Yields",
+                            "automatically to Canary, Radium, or Lithium if installed. Restart required.")
+                    .define("optimizeServerTick", true);
+            optimizeStructureAndChunkGen = builder
+                    .comment(
+                            "Accelerates Jigsaw structure generation and chunk noise filling with bit-exact",
+                            "vanilla parity: replaces O(N^3) VoxelShape boolean carving in JigsawPlacement with",
+                            "a flat-array BoxOctree (yields to Structure Layout Optimizer if installed), and",
+                            "uses direct unlocked PalettedContainer writes with a single recalcBlockCounts()",
+                            "per modified section in NoiseBasedChunkGenerator.doFill (yields to Noisium or",
+                            "C2ME if installed). Restart required.")
+                    .define("optimizeStructureAndChunkGen", true);
+            optimizeEntityAndNetwork = builder
+                    .comment(
+                            "Applies bit-exact entity movement/tracking and pure-Java Krypton networking",
+                            "fast paths: short-circuits zero-velocity Entity.collide before AABB/entity",
+                            "collision lookups (yields to VMP/Lithium/Radium/Canary), skips passenger stream",
+                            "allocations in ChunkMap$TrackedEntity.getEffectiveRange for non-vehicles (yields",
+                            "to VMP), and uses lookup-table VarInt sizing, bit-packed VarInt writes, and",
+                            "zero-allocation Varint21 framing codecs (yields to Krypton or Pluto). Restart required.")
+                    .define("optimizeEntityAndNetwork", true);
+            fixVanillaGameplayBugs = builder
+                    .comment(
+                            "Applies curated non-render Minecraft 1.18.2 gameplay and engine bug fixes:",
+                            "re-syncs player abilities, potion effects, XP, health, and food after cross-dimension",
+                            "ServerPlayer.teleportTo (MC-124177), wakes sleeping players switching to Spectator",
+                            "(MC-119417), stops dying pufferfish from stinging players (MC-155509), clears dead",
+                            "Mob.target references (MC-183990), and attributes fishing-rod pulls to the caster",
+                            "(MC-100991). Yields automatically to Debugify if installed. Restart required.")
+                    .define("fixVanillaGameplayBugs", true);
+            guardTickingCrashExceptions = builder
+                    .comment(
+                            "OPT-IN emergency crash quarantine (Neruina-style, disabled by default):",
+                            "catches non-fatal ticking exceptions on non-player entities and block entities,",
+                            "logs the full stack trace and exact coordinates once, and suspends ticking on",
+                            "only that broken entity/block-entity without deleting blocks or inventories.",
+                            "Never swallows OutOfMemoryError, StackOverflowError, LinkageError, ThreadDeath,",
+                            "or Player ticks. Yields to Neruina or ErrorManager if installed. Restart required.")
+                    .define("guardTickingCrashExceptions", false);
             builder.pop();
 
             builder.push("backports");
@@ -456,6 +573,17 @@ public final class VHAcceleratorConfig {
     public static boolean commonOptimizationsEnabled() {
         return !compareModeEnabled()
                 && COMMON.enableCommonOptimizations.get();
+    }
+
+    public static boolean fixModMemoryLeaksEnabled() {
+        if (compareModeEnabled()) {
+            return false;
+        }
+        if (COMMON_SPEC.isLoaded()) {
+            return COMMON.enableCommonOptimizations.get() && COMMON.fixModMemoryLeaks.get();
+        }
+        return BootstrapCommonConfig.bool("optimizations", "enableCommonOptimizations", true)
+                && BootstrapCommonConfig.bool("compatibility", "fixModMemoryLeaks", true);
     }
 
     public static boolean compareModeEnabled() {

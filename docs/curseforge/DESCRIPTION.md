@@ -8,14 +8,24 @@ reduces launch and multiplayer-login work in large Vault Hunters Third Edition,
 Remastered and Wolds Vaults packs. On dedicated servers it cuts startup time and
 memory use. The same jar works on both, and each side works without the other.
 
-**New in 1.2.0: dedicated servers.** In paired tests, server startup was 24%
-faster on a large production pack and 32% faster on Wolds Vaults 0.34.3, with
-39% and 23% less memory used after starting. Before release it ran on five live
-servers through many restarts with no crashes. 1.2.0 also fixes rare
-startup crashes and hangs, and adds an operator-only **Server** tab to the
-settings screen. See the
-[1.2.0 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.2.0)
-for test conditions and limits.
+**New in 1.3.0: lighting, worldgen, tick, recipe, network & leak fixes plus full `/vha` commands.**
+1.3.0 adds a zero-leak chunk-border lighting lag fix (server + client), core Minecraft/Forge and
+mod memory-leak fixes (Curios, Spark, PneumaticCraft, SophisticatedCore, Jade, AE2Things), bit-exact
+worldgen, Jigsaw `BoxOctree`, direct chunk-fill, indexed crafting/smelting, server-tick, entity,
+pure-Java Krypton networking, and Fast IP Ping speedups, packet/NBT crash-exploit hardening, five
+curated vanilla 1.18.2 gameplay bug fixes (including `MC-124177` cross-dimension teleport sync),
+an opt-in ticking crash quarantine guard (off by default), a hardened update notifier, and full
+OP-4 `/vha server` and `/vha client` command toggles. In paired local dedicated-server + TCP client
+A/B tests across Vault Hunters `3.22.1`, VH3 Remastered `4.0.1.1`, and Wold's Vaults `0.34.2`,
+1.3.0 cut server cold boot by 19.5%–41.6%, client boot by 11.3%–48.9%, and TCP join by
+15.7%–34.4% with zero crashes and automatic yielding to overlapping mods (Canary, ForgetMeChunk,
+MemoryLeakFix, Neruina, FastSuite, Krypton, Starlight, etc.). See the
+[1.3.0 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.3.0)
+for full details.
+
+**Also included since 1.2.0:** dedicated-server startup and memory optimizations (24%–32% faster
+startup and 23%–39% less heap on large Vault packs), startup race fixes, Vault 22.0.x compatibility
+handoffs, Xaero title-screen update suppression, and the operator-only **Server** tab (OP level 4).
 
 It builds on guarded deferred model loading, lower menu memory use, faster warm
 launches and world joins, and targeted fixes for JEI and model compatibility. It
@@ -115,9 +125,9 @@ activate only when the matching mod and supported class layout are present.
 - **Minecraft:** 1.18.2
 - **Mod loader:** Forge 40.3.11 or newer in the Forge 40.x line
 - **Environment:** Clients and dedicated servers; pack-specific checks and limits in the 1.2.0 release notes
-- **Vault Hunters:** Remastered `20.0.3-remastered`, `.6872`, `.6883`,
-  `22.0.0-remastered.7209` and `22.0.1-remastered.7237`; official `3.21.5.6882`,
-  `3.21.6.6884` and `3.22.0.7210`; Wolds Vaults 0.32.2 (`3.21.5.6573`), 0.33.0,
+- **Vault Hunters:** Official `3.21.5.6882`, `3.21.6.6884`, `3.22.0.7210`, and `3.22.1.7227`;
+  Remastered `20.0.3-remastered`, `.6872`, `.6883`, `22.0.0-remastered.7209`,
+  `22.0.1-remastered.7226`, and `22.0.1-remastered.7237`; Wold's Vaults 0.32.2 (`3.21.5.6573`), 0.33.0,
   0.34.1, 0.34.2 and 0.34.3 (`3.21.6.6884`);
   custom MVP `3.21.62`
 - **JEI:** 9.7.2.1001, 10.2.1.1006, and 10.2.1.1009
@@ -143,7 +153,7 @@ VH Accelerator's old workaround for it was removed in 1.2.0.
 2. Disable or remove older VH Accelerator jars.
 3. Disable **LaunchFaster**, **Lightspeed**, and **VHClientOptimize** because
    their loading changes overlap VH Accelerator.
-4. Put `VH-Accelerator-1.2.0.jar` in the instance's or server's `mods` folder.
+4. Put `VH-Accelerator-1.3.0.jar` in the instance's or server's `mods` folder.
 5. Launch once to create the configuration and cold caches.
 6. Use later launches and connections when judging warm-cache performance.
 
@@ -187,10 +197,14 @@ timers and detailed debug profiling are disabled by default.
 | `/vha updates critical` | Show only critical updates. This is the default. |
 | `/vha updates all` | Show both normal and critical updates. |
 | `/vha reload_jei` | Rebuild JEI from the recipes and tags already synchronized to the client. |
+| `/vha client <setting> [on\|off\|status]` | Inspect or toggle any of the 85 boolean client settings locally (plus `/vha client list`). |
+| `/vha server <setting> [on\|off\|status]` | **OP level 4.** Inspect or toggle any of the 98 server/common settings (plus `/vha server list`). |
 
 Each setting also accepts `status`, and `/vha compare`, `/vha timers`,
 `/vha debug`, `/vha jei_audit`, or `/vha updates` reports that setting without
-changing it.
+changing it. See the complete categorized
+[Commands reference](https://github.com/HoYin1600p/VH-Accelerator/blob/master/docs/COMMANDS.md)
+for every client and server command.
 
 These are client commands in multiplayer and do not require the mod on the
 remote server. Server operators can also run `/vha dump blockshape` to export

@@ -1,437 +1,492 @@
 {
-  "backports.attachCapabilitiesDispatch": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.attributeSupplierDeduplication": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.backgroundWorkerLimit": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.blockPropertyNameDeduplication": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.cacheArchitecturyEventInvokers": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.compactEntityModels": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.compactModFileScanData": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.compactObjectHolderThrowables": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.compactPaletteValidation": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.debugLevelSourceStateView": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.deduplicateResourceLocationNamespaces": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.deduplicateWallShapes": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.disableTelemetry": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.dynamicClientLanguages": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.earlyStructureLocationRejection": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.eventBusWrapperCacheConcurrencyFix": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.fastRegistryFreezeCheck": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.fasterBiomeLookups": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.fasterIngredientEmptinessCheck": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.fasterIngredientExpansionCache": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.fasterIngredientTagLookups": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.fasterLootLoading": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.forgeHandshakeBatching": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.forgeRegistryLambdaElision": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.forgeRegistryRegistrationAcceleration": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.forgeTagConcurrencyFixes": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.ingredientItemValueDeduplication": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.mappedRegistryGrowth": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.modernFixIntegratedWatchdogCorrection": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.modernFixJeiSearchSnapshot": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.modernFixNightConfigWatcherCorrection": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.overrideModernFixDynamicResources": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.potentialSpawnCopyOnWrite": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.reduceTickingChunkAllocations": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.registryWriteConcurrencyFix": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.reloadBarrierRaceFix": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.removeRedundantObjectHolderCallbacks": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.resourceKeyInterning": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.responsiveModWorkQueue": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.serverEventLoopFix": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.shareOshiSystemInfo": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.stateDefinitionConstruction": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.strongholdRingEarlyRejection": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.worldgenBiomeSupplierReuse": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.worldgenDeferredClimateTree": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.worldgenDirectYConditions": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.worldgenMaterialRuleIteration": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.worldgenNoiseFunctionCache": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "backports.worldgenSurfaceRuleIteration": {
-    "category": "backports",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.compactBuildingGadgetsTemplates": {
-    "category": "memory",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.compactFerriteCorePropertyMaps": {
-    "category": "memory",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.compactWorldZonesMemberships": {
-    "category": "memory",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.deferTargetDummyDispenserRegistration": {
-    "category": "compat",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.deferThermalConvertedFuels": {
-    "category": "compat",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.fixBuddingCrystalChunkLoad": {
-    "category": "vault",
-    "default": true,
-    "restart": false
-  },
-  "compatibility.lazyCompactVaultLootCdf": {
-    "category": "vault",
-    "default": true,
-    "restart": false
-  },
-  "compatibility.optimizeVaultLootCdf": {
-    "category": "vault",
-    "default": true,
-    "restart": false
-  },
-  "compatibility.releaseLevelPinningReferences": {
-    "category": "memory",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.restoreSmoothBootThreadPriorities": {
-    "category": "compat",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.shareAe2ThingsDiskStrings": {
-    "category": "memory",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.shortCircuitLootJsRegexFilters": {
-    "category": "compat",
-    "default": true,
-    "restart": true
-  },
-  "compatibility.trimDecocraftModels": {
-    "category": "memory",
-    "default": true,
-    "restart": true
-  },
-  "diagnostics.compareMode": {
-    "category": "diagnostics",
-    "default": false,
-    "restart": true
-  },
-  "diagnostics.debug": {
-    "category": "diagnostics",
-    "default": false,
-    "restart": true
-  },
-  "diagnostics.jeiRecipeAudit": {
-    "category": "diagnostics",
-    "default": false,
-    "restart": false
-  },
-  "diagnostics.startupJfr": {
-    "category": "diagnostics",
-    "default": false,
-    "restart": true
-  },
-  "diagnostics.timers": {
-    "category": "diagnostics",
-    "default": false,
-    "restart": false
-  },
-  "optimizations.asyncChunkDiskReads": {
-    "category": "server",
-    "default": true,
-    "restart": true
-  },
-  "optimizations.cacheLaunchVoxelShapes": {
-    "category": "launch",
-    "default": true,
-    "restart": true
-  },
-  "optimizations.cacheResourceListing": {
-    "category": "launch",
-    "default": true,
-    "restart": false
-  },
   "optimizations.enableCommonOptimizations": {
+    "default": true,
     "category": "general",
-    "default": true,
-    "restart": true
-  },
-  "optimizations.indexCraftTweakerRecipeRemovals": {
-    "category": "server",
-    "default": true,
-    "restart": true
-  },
-  "optimizations.indexImmutableModResources": {
-    "category": "server",
-    "default": true,
-    "restart": true
-  },
-  "optimizations.indexKubeJsRecipeRemovals": {
-    "category": "compat",
-    "default": true,
-    "restart": true
-  },
-  "optimizations.indexObjectHolderDispatch": {
-    "category": "server",
-    "default": true,
-    "restart": true
-  },
-  "optimizations.lazyBlockStateCache": {
-    "category": "server",
-    "default": false,
-    "restart": true
-  },
-  "optimizations.lazyBlockStatePropertyCodecs": {
-    "category": "server",
-    "default": true,
     "restart": true
   },
   "optimizations.optimizeVoxelShapeMerging": {
-    "category": "launch",
     "default": true,
+    "category": "launch",
     "restart": true
   },
-  "optimizations.parallelBlockStateInit": {
-    "category": "server",
-    "default": false,
+  "optimizations.cacheLaunchVoxelShapes": {
+    "default": true,
+    "category": "launch",
+    "restart": true
+  },
+  "optimizations.cacheResourceListing": {
+    "default": true,
+    "category": "launch",
+    "restart": false
+  },
+  "compatibility.fixBuddingCrystalChunkLoad": {
+    "default": true,
+    "category": "vault",
+    "restart": false
+  },
+  "compatibility.optimizeVaultLootCdf": {
+    "default": true,
+    "category": "vault",
+    "restart": false
+  },
+  "compatibility.lazyCompactVaultLootCdf": {
+    "default": true,
+    "category": "vault",
+    "restart": false
+  },
+  "compatibility.deferTargetDummyDispenserRegistration": {
+    "default": true,
+    "category": "compat",
+    "restart": true
+  },
+  "compatibility.restoreSmoothBootThreadPriorities": {
+    "default": true,
+    "category": "compat",
     "restart": true
   },
   "optimizations.parallelKubeJsRecipeFilters": {
-    "category": "compat",
     "default": true,
+    "category": "compat",
     "restart": true
   },
-  "optimizations.parallelReloadPreparation": {
-    "category": "server",
-    "default": false,
-    "restart": false
-  },
-  "optimizations.presizeBlockStateIdMap": {
-    "category": "server",
+  "optimizations.indexKubeJsRecipeRemovals": {
     "default": true,
+    "category": "compat",
+    "restart": true
+  },
+  "compatibility.trimDecocraftModels": {
+    "default": true,
+    "category": "memory",
+    "restart": true
+  },
+  "compatibility.compactFerriteCorePropertyMaps": {
+    "default": true,
+    "category": "memory",
+    "restart": true
+  },
+  "compatibility.compactBuildingGadgetsTemplates": {
+    "default": true,
+    "category": "memory",
+    "restart": true
+  },
+  "compatibility.shareAe2ThingsDiskStrings": {
+    "default": true,
+    "category": "memory",
+    "restart": true
+  },
+  "compatibility.compactWorldZonesMemberships": {
+    "default": true,
+    "category": "memory",
+    "restart": true
+  },
+  "compatibility.releaseLevelPinningReferences": {
+    "default": true,
+    "category": "memory",
+    "restart": true
+  },
+  "compatibility.fixModMemoryLeaks": {
+    "default": true,
+    "category": "memory",
+    "restart": true
+  },
+  "optimizations.fixVanillaAndForgeMemoryLeaks": {
+    "default": true,
+    "category": "memory",
     "restart": true
   },
   "optimizations.releaseMixinClassTrees": {
+    "default": true,
     "category": "memory",
-    "default": true,
-    "restart": true
-  },
-  "optimizations.skipRedundantRegistryValidation": {
-    "category": "server",
-    "default": false,
-    "restart": true
-  },
-  "optimizations.skipRegistryDump": {
-    "category": "server",
-    "default": false,
-    "restart": true
-  },
-  "optimizations.skipReturningPlayerSpawnSearch": {
-    "category": "server",
-    "default": true,
     "restart": true
   },
   "optimizations.streamlineObjectHolderCleanup": {
-    "category": "server",
     "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.parallelReloadPreparation": {
+    "default": false,
+    "category": "server",
+    "restart": false
+  },
+  "optimizations.skipRedundantRegistryValidation": {
+    "default": false,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.skipRegistryDump": {
+    "default": false,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.parallelBlockStateInit": {
+    "default": false,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.lazyBlockStateCache": {
+    "default": false,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.indexImmutableModResources": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.indexCraftTweakerRecipeRemovals": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "compatibility.shortCircuitLootJsRegexFilters": {
+    "default": true,
+    "category": "compat",
+    "restart": true
+  },
+  "compatibility.deferThermalConvertedFuels": {
+    "default": true,
+    "category": "compat",
+    "restart": true
+  },
+  "optimizations.asyncChunkDiskReads": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.indexObjectHolderDispatch": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.lazyBlockStatePropertyCodecs": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.presizeBlockStateIdMap": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.skipReturningPlayerSpawnSearch": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.optimizeChunkLighting": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.optimizeWorldgen": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.hardenPacketAndNbtParsing": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.indexCraftingRecipes": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.optimizeServerTick": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.optimizeStructureAndChunkGen": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.optimizeEntityAndNetwork": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.fixVanillaGameplayBugs": {
+    "default": true,
+    "category": "server",
+    "restart": true
+  },
+  "optimizations.guardTickingCrashExceptions": {
+    "default": false,
+    "category": "server",
+    "restart": true
+  },
+  "backports.forgeHandshakeBatching": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.attributeSupplierDeduplication": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.attachCapabilitiesDispatch": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.compactModFileScanData": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.forgeTagConcurrencyFixes": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.serverEventLoopFix": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.overrideModernFixDynamicResources": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.responsiveModWorkQueue": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.modernFixIntegratedWatchdogCorrection": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.stateDefinitionConstruction": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.compactPaletteValidation": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.modernFixJeiSearchSnapshot": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.modernFixNightConfigWatcherCorrection": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.backgroundWorkerLimit": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.compactEntityModels": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.worldgenMaterialRuleIteration": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.worldgenSurfaceRuleIteration": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.worldgenNoiseFunctionCache": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.worldgenBiomeSupplierReuse": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.worldgenDirectYConditions": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.worldgenDeferredClimateTree": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.earlyStructureLocationRejection": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.compactObjectHolderThrowables": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.removeRedundantObjectHolderCallbacks": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.fasterLootLoading": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.dynamicClientLanguages": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.disableTelemetry": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.fasterIngredientTagLookups": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.fasterIngredientExpansionCache": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.ingredientItemValueDeduplication": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.mappedRegistryGrowth": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.forgeRegistryLambdaElision": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.forgeRegistryRegistrationAcceleration": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.deduplicateResourceLocationNamespaces": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.blockPropertyNameDeduplication": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.deduplicateWallShapes": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.potentialSpawnCopyOnWrite": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.reduceTickingChunkAllocations": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.resourceKeyInterning": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.fasterIngredientEmptinessCheck": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.debugLevelSourceStateView": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.fastRegistryFreezeCheck": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.strongholdRingEarlyRejection": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.reloadBarrierRaceFix": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.registryWriteConcurrencyFix": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.eventBusWrapperCacheConcurrencyFix": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.fasterBiomeLookups": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.cacheArchitecturyEventInvokers": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "backports.shareOshiSystemInfo": {
+    "default": true,
+    "category": "backports",
+    "restart": true
+  },
+  "diagnostics.compareMode": {
+    "default": false,
+    "category": "diagnostics",
+    "restart": true
+  },
+  "diagnostics.timers": {
+    "default": false,
+    "category": "diagnostics",
+    "restart": false
+  },
+  "diagnostics.debug": {
+    "default": false,
+    "category": "diagnostics",
+    "restart": true
+  },
+  "diagnostics.jeiRecipeAudit": {
+    "default": false,
+    "category": "diagnostics",
+    "restart": false
+  },
+  "diagnostics.startupJfr": {
+    "default": false,
+    "category": "diagnostics",
     "restart": true
   }
 }

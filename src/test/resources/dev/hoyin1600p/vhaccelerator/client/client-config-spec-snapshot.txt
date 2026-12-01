@@ -38,6 +38,7 @@ value optimizations.filterVaultCascadeByState | default=true | range=null | rest
 value optimizations.filterVaultCascadeChunk | default=true | range=null | restart=false | translation=null | comment=Requires filterVaultCascadeByState. Vault Hunters 21.6+: applies the\nsame filter where those builds now scan (cascadeChunk, used by both cake\ngeneration modes and Greed vaults). Older Vault builds use the original\nhook and ignore this. Same result. Singleplayer only.
 value optimizations.repairEmptyBookPiles | default=true | range=null | restart=false | translation=null | comment=Vault Hunters + Supplementaries: library room templates store book piles\nwithout books, which fail to load and show as magenta "Missing:\nsupplementaries:book_pile" error blocks. Such piles now load with as many\nplain books as their block shows (at least one). Singleplayer only.
 value optimizations.prefetchJoinRecipeFingerprint | default=true | range=null | restart=false | translation=null | comment=On a world join, starts the recipe fingerprint that validates VHA's\npersistent JEI recipe index in the background as soon as the server's\ntags are applied, instead of on the render thread when JEI registers\nvanilla recipes. Same fingerprint; overlaps JEI's first startup phases.
+value optimizations.fastIpPing | default=true | range=null | restart=false | translation=null | comment=Skips blocking reverse-DNS PTR lookups and DNS SRV queries for numeric\nIPv4/IPv6 server addresses, and replaces the multiplayer server list's\nfixed 5-thread ping pool with a lazily grown 32-worker idle-expiring pool.\nYields automatically to Fast IP Ping and Server Pinger Fixer if installed.\nRestart required. Disabled by Compare Mode and the client master switch.
 value optimizations.prefetchCtmTextureMetadata | default=true | range=null | restart=false | translation=null | comment=CTM 1.1.5+5: reads every sprite's CTM texture metadata in parallel before\nCTM's texture stitch listener, which then finds each one in its own cache\ninstead of reading them one at a time. Same metadata; failures are left\nfor CTM to read and report itself.
 value optimizations.indexKubeJsPackFiles | default=true | range=null | restart=false | translation=null | comment=KubeJS 1802.5.5: its resource pack checks the disk for every resource\nlookup. The pack's kubejs/assets or kubejs/data folder is listed once per\nopen pack (each resource reload) and the checks are answered from that\nlisting, matching file names the way the platform does.
 value optimizations.lazyGeckoLibResources | default=true | range=null | restart=false | translation=null | comment=GeckoLib 3.0.57 (and Ars Nouveau 2.9.0's copy): lists animation and geo\nmodel files during a resource reload and loads each one the first time\nit is rendered, instead of parsing and keeping every file of every mod.
@@ -411,6 +412,12 @@ value updates.updateTypes | default=CRITICAL | range=null | restart=false | tran
 	#Storage and others) no longer force those bakes at launch. CTM's pass and
 	#FramedBlocks keys get real models. Restart required.
 	lazyBakeEventModels = true
+	#Skips blocking reverse-DNS PTR lookups and DNS SRV queries for numeric
+	#IPv4/IPv6 server addresses, and replaces the multiplayer server list's
+	#fixed 5-thread ping pool with a lazily grown 32-worker idle-expiring pool.
+	#Yields automatically to Fast IP Ping and Server Pinger Fixer if installed.
+	#Restart required. Disabled by Compare Mode and the client master switch.
+	fastIpPing = true
 	#Vault Hunters' JEI tool-smelting category: answers its per-item smelting
 	#lookups from one index built in the recipe manager's order instead of
 	#scanning every smelting recipe for each of about 39,000 items.

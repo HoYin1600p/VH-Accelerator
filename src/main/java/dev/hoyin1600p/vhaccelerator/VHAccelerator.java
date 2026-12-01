@@ -67,6 +67,43 @@ public final class VHAccelerator {
         DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> VHAcceleratorClient::initialize);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStarting);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.leaks.FakePlayerAdvancementsCleanup::onWorldUnload);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.leaks.FakePlayerAdvancementsCleanup::onServerStopped);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.modleaks.ModLeakCleanup::onEntityLeaveWorld);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.modleaks.ModLeakCleanup::onWorldUnload);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.modleaks.ModLeakCleanup::onServerStopped);
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.worldgen.WorldgenOptMetrics.logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.security.CrashHardeningMetrics.logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.TagsUpdatedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.recipe.RecipeIndexEpoch.invalidate());
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.recipe.RecipeIndexMetrics.logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.tick.ServerTickMetrics.logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.worldgen.StructureAndChunkGenMetrics.logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.network.EntityAndNetworkMetrics.logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.bugfix.VanillaBugFixMetrics.logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.bugfix.TickCrashGuardSupport.logSummary("server_stopped"));
         if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
             // The event class is given explicitly: Forge infers a lambda's event type from the lambda's
             // generics, and a lambda that fails to resolve is bound to the wrong type and never fires.

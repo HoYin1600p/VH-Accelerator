@@ -9,8 +9,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
@@ -51,6 +51,7 @@ public final class UpdateNoticeService {
     private static UpdateNoticeStateStore stateStore;
     private static final UpdateNoticeSession SESSION =
             new UpdateNoticeSession();
+    private static final UpdateRetryPolicy RETRY = new UpdateRetryPolicy();
     private static CompletableFuture<Optional<UpdateNotice>> updateRequest;
     private static UpdateNotice fetchedNotice;
     private static UpdateNotice currentNotice;
@@ -144,6 +145,7 @@ public final class UpdateNoticeService {
         }
 
         enabled = requestedEnabled;
+        RETRY.reset();
         if (enabled) {
             startUpdateRequest();
             return;
@@ -177,7 +179,7 @@ public final class UpdateNoticeService {
         recordEligibleLaunchAndNotify();
     }
 
-    private static void startUpdateRequest() {
+    private static synchronized void startUpdateRequest() {
         fetchedNotice = null;
         currentNotice = null;
         refreshTicks = 0;
@@ -199,6 +201,10 @@ public final class UpdateNoticeService {
         }
         if (stateStore != null) {
             stateStore.tick();
+        }
+        if (enabled && resultResolved && RETRY.tick()) {
+            startUpdateRequest();
+            return;
         }
         if (!enabled || resultResolved) {
             return;
@@ -302,9 +308,11 @@ public final class UpdateNoticeService {
         try {
             fetchedNotice = updateRequest.join().orElse(null);
             currentNotice = filteredNotice(fetchedNotice);
+            RETRY.reset();
         } catch (CompletionException exception) {
             fetchedNotice = null;
             currentNotice = null;
+            boolean retryScheduled = RETRY.onFailure();
             Throwable cause = exception.getCause() == null
                     ? exception
                     : exception.getCause();
@@ -314,6 +322,9 @@ public final class UpdateNoticeService {
                     registration.manifestUri(),
                     cause.toString()
             );
+            if (retryScheduled) {
+                LOGGER.debug("Update manifest fetch will be retried");
+            }
         }
         if (currentNotice == null) {
             return;
@@ -344,7 +355,13 @@ public final class UpdateNoticeService {
         if (minecraft.player != null
                 && minecraft.level != null
                 && SESSION.claimReminderDelivery()) {
-            showChatNotice(minecraft, currentNotice);
+            // Also reached from a command or config callback: chat belongs to the client thread.
+            UpdateNotice notice = currentNotice;
+            minecraft.execute(() -> {
+                if (minecraft.player != null) {
+                    showChatNotice(minecraft, notice);
+                }
+            });
         }
     }
 

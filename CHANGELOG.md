@@ -5,6 +5,36 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-11-30
+
+Zero-leak chunk-border lighting lag fix, core and mod memory-leak fixes, bit-exact worldgen/structure/chunk-fill/server-tick/recipe/entity/network speedups, packet and NBT crash hardening, five curated vanilla 1.18.2 bug fixes, opt-in ticking crash quarantine, hardened update checking, and OP-4 `/vha server` plus `/vha client` command toggles with `docs/COMMANDS.md`.
+See [1.3.0 release notes](docs/releases/1.3.0.md) for the complete `v1.2.1...v1.3.0` technical diff, settings table, and cross-pack paired A/B verification summary.
+
+### Added
+
+- **Zero-leak chunk-border lighting fix (`optimizations.optimizeChunkLighting`, common + client, default `true`, restart required):** Replaces 1.18.2's slow light-section tracker with Minecraft 1.20's neighbor counter, batches light queue cleanup, skips redundant sky-light re-propagation on unchanged sections, and frees unloaded client light data without leaking light maps. Yields automatically to Starlight, Phosphor, Radon, Alfheim, and ForgetMeChunk.
+- **Core Minecraft 1.18.2 & Forge memory leak fixes (`optimizations.fixVanillaAndForgeMemoryLeaks`, common + client, default `true`, restart required):** Clears `EntityTickList.passive` after ticking, isolates and detaches Forge `FakePlayer` advancement trackers on world unload, clears destroyed mob `Brain` memories (`MC-260605`), clears client crosshair targets on world leave, and frees off-heap `TextureUtil` buffers on read failure (`MC-226729`). Yields to AllTheLeaks, MemoryLeakFix, and Put A Plug In It!.
+- **Pack-specific mod memory leak fixes (`compatibility.fixModMemoryLeaks`, common + client, default `true`, restart required):** Plugs verified leaks in Curios, Spark, PneumaticCraft, SophisticatedCore, and Jade. Yields to AllTheLeaks where overlapping.
+- **Fast IP Ping & scaling server pinger pool (`optimizations.fastIpPing`, client, default `true`, restart required):** Skips slow reverse DNS / SRV lookups for numeric IP addresses and replaces the multiplayer server list's fixed 5-thread ping pool with a scaling pool up to 32 idle-expiring workers. Yields to Fast IP Ping and Server Pinger Fixer.
+- **Bit-exact worldgen & TerraBlender optimizations (`optimizations.optimizeWorldgen`, common, default `true`, restart required):** Flat-array `Climate.RTree` biome search, per-column caching of height-invariant `Climate.Sampler` channels, memoized `NoiseChunk` density wrapping, and lazy identity-cached TerraBlender surface rules (yields to TerraBlenderFix).
+- **Packet, SNBT & `TranslatableComponent` crash-exploit hardening (`optimizations.hardenPacketAndNbtParsing`, common, default `true`, restart required):** Caps SNBT nesting at 512, degrades exponential `TranslatableComponent` bombs (`MC-251042`) safely to plain text, and guards `FriendlyByteBuf` collection/map/array lengths. Yields to CrashExploitFixer.
+- **Item-indexed crafting, cooking & stonecutting (`optimizations.indexCraftingRecipes`, common, default `true`, restart required):** Indexes vanilla crafting, smelting, blasting, smoking, campfire-cooking, and stonecutting recipes by rarest required item with exact vanilla match order and automatic reload invalidation. Yields to FastSuite.
+- **Curated server tick & allocation suite (`optimizations.optimizeServerTick`, common, default `true`, restart required):** Active-only mob navigation tracking in `ServerLevel.sendBlockUpdated`, `EquipmentSlot.values()` / hot `Direction.values()` array-clone elision, and empty `Brain.Provider` / DFU bypass on empty-memory mob spawns and loads. Yields to Canary, Radium, and Lithium.
+- **Jigsaw `BoxOctree` & Noisium direct chunk fills (`optimizations.optimizeStructureAndChunkGen`, common, default `true`, restart required):** Flat-array `BoxOctree` carving in `JigsawPlacement` (yields to Structure Layout Optimizer) and direct unlocked `PalettedContainer` writes with one `recalcBlockCounts()` per modified section (yields to Noisium and C2ME).
+- **Entity zero-collide, non-vehicle tracked range & pure-Java Krypton networking (`optimizations.optimizeEntityAndNetwork`, common, default `true`, restart required):** Zero-velocity `Entity.collide` short-circuit (yields to VMP, Lithium, Radium, Canary), non-vehicle `ChunkMap$TrackedEntity.getEffectiveRange` fast path (yields to VMP), and lookup-table `VarInt` sizing, bit-packed `VarInt` writes, and zero-allocation `Varint21` framing codecs (yields to Krypton and Pluto).
+- **Curated non-render vanilla 1.18.2 gameplay bug fixes (`optimizations.fixVanillaGameplayBugs`, common, default `true`, restart required):** `MC-124177` cross-dimension teleport sync, `MC-119417` spectator sleep wake, `MC-155509` dying pufferfish sting, `MC-183990` dead mob targets, and `MC-100991` fishing-rod pull attribution. Yields to Debugify.
+- **Opt-in ticking crash quarantine (`optimizations.guardTickingCrashExceptions`, common, default `false`, restart required, excluded from Experimental):** Manually opt-in emergency guard that logs and suspends crashing non-player entities/block entities without deleting blocks or inventories. Never suppresses fatal JVM errors or player ticks. Yields to Neruina and ErrorManager.
+- **OP-4 `/vha server` & client `/vha client` command toggles and `docs/COMMANDS.md`:** Added `/vha server list` and `/vha server <setting> [on|off|status]` (OP level 4, unified with `ServerSettingsService`), `/vha client list` and `/vha client <setting> [on|off|status]` (client-only, unified with `ConfigSettingStore`), and categorized [Commands reference](docs/COMMANDS.md).
+
+### Changed
+
+- **AE2Things disk string sharing (`compatibility.shareAe2ThingsDiskStrings`):** Eliminated `HashMap$KeySet` view allocations during string sharing.
+- **Hardened client update notifier:** Reuses a shared `HttpClient`, enforces a streaming 256 KiB byte cap with timeout and stream-close cleanup, adds a bounded retry schedule (`30 s`, `2 min`, `10 min`), ignores placeholder versions, sanitizes notice text on Unicode code-point boundaries, and dispatches chat reminders on the client thread.
+
+### Fixed
+
+- Restricted `/vha recipes dump` registration to the server command dispatcher so the client dispatcher does not shadow it in multiplayer.
+
 ## [1.2.1] - 2026-11-27
 
 Vault Hunters 22.0.x compatibility handoffs, Xaero update-screen suppression, KubeJS/CraftTweaker concurrency fixes, and November 2026 ModernFix backports.

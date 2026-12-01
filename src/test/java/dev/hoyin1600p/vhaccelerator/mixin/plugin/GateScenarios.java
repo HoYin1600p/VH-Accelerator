@@ -41,7 +41,9 @@ final class GateScenarios {
             "xaeroMinimapLoaded", "xaeroWorldMapLoaded",
             "farsightLoaded", "vroOwnsFarsightBound", "physicalClient",
             "targetDummySetupFix", "smoothBootPriorityRestore",
-            "skipReturningPlayerSpawnSearch", "ae2ThingsStringSharing", "lootJsRegexShortCircuit", "thermalDeferredFuelLists", "indexObjectHolderDispatch", "lazyStatePropertyCodecs", "presizeBlockStateIdMap",
+            "skipReturningPlayerSpawnSearch", "optimizeChunkLighting", "lightEngineOverrideLoaded",
+            "forgetMeChunkLoaded", "debugifyLoaded", "fixVanillaAndForgeMemoryLeaks",
+            "memoryLeakFixLoaded", "allTheLeaksLoaded", "putAPlugInItLoaded", "fastIpPingLoaded", "serverPingerFixerLoaded", "fixModMemoryLeaks", "curiosLoaded", "sparkLoaded", "pneumaticCraftLoaded", "optimizeWorldgen", "terraBlenderLoaded", "terraBlenderFixLoaded", "hardenPacketAndNbtParsing", "crashExploitFixerLoaded", "indexCraftingRecipes", "fastSuiteLoaded", "optimizeServerTick", "radiumLoaded", "optimizeStructureAndChunkGen", "structureLayoutOptimizerLoaded", "noisiumLoaded", "c2meLoaded", "optimizeEntityAndNetwork", "vmpLoaded", "kryptonLoaded", "plutoLoaded", "fixVanillaGameplayBugs", "guardTickingCrashExceptions", "neruinaLoaded", "ae2ThingsStringSharing", "lootJsRegexShortCircuit", "thermalDeferredFuelLists", "indexObjectHolderDispatch", "lazyStatePropertyCodecs", "presizeBlockStateIdMap",
             "launchShapeCache", "flatShapeMerger", "architecturyLoaded"
     );
 

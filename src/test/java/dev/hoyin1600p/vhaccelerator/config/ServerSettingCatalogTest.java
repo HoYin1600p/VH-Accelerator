@@ -73,7 +73,8 @@ class ServerSettingCatalogTest {
 
     @Test void serverCodeHasNoClientOrClothReferencesEvenInItsBytecode() throws Exception {
         for (String name : java.util.List.of("config/ServerSettingCatalog", "config/ServerSettingsService",
-                "config/ForgeServerSettings", "network/ServerSettingsProtocol", "network/ServerSettingsNetwork")) {
+                "config/ServerSettingsCommand", "config/ForgeServerSettings",
+                "network/ServerSettingsProtocol", "network/ServerSettingsNetwork")) {
             try (var input = getClass().getResourceAsStream("/dev/hoyin1600p/vhaccelerator/" + name + ".class")) {
                 assertNotNull(input);
                 String bytes = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
@@ -108,7 +109,8 @@ class ServerSettingCatalogTest {
             }
         };
         for (String name : java.util.List.of("config.ServerSettingCatalog", "config.ServerSettingsService",
-                "config.ForgeServerSettings", "network.ServerSettingsProtocol", "network.ServerSettingsNetwork")) {
+                "config.ServerSettingsCommand", "config.ForgeServerSettings",
+                "network.ServerSettingsProtocol", "network.ServerSettingsNetwork")) {
             Class<?> type = Class.forName("dev.hoyin1600p.vhaccelerator." + name, true, isolated);
             type.getDeclaredMethods();
             if (name.endsWith("ForgeServerSettings")) type.getConstructor().newInstance();

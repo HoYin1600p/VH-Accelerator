@@ -1,0 +1,14 @@
+package dev.hoyin1600p.vhaccelerator.mixin.worldgen;
+
+import java.util.function.Supplier;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.SurfaceRules;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+
+@Mixin(SurfaceRules.Context.class)
+public interface SurfaceRulesContextBiomeAccessor {
+    @Accessor("biome")
+    Supplier<Holder<Biome>> vha$biome();
+}

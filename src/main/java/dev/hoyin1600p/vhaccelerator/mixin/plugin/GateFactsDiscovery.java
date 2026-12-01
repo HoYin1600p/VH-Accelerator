@@ -38,6 +38,39 @@ public final class GateFactsDiscovery {
                         "optimizations", "enableCommonOptimizations", true)
                 && BootstrapCommonConfig.bool(
                         "optimizations", "skipReturningPlayerSpawnSearch", true);
+        b.optimizeChunkLighting = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "optimizeChunkLighting", true);
+        b.fixVanillaAndForgeMemoryLeaks = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "fixVanillaAndForgeMemoryLeaks", true);
+        b.fixModMemoryLeaks = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "compatibility", "fixModMemoryLeaks", true);
+        b.optimizeWorldgen = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "optimizeWorldgen", true);
+        b.hardenPacketAndNbtParsing = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "hardenPacketAndNbtParsing", true);
+        b.indexCraftingRecipes = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "indexCraftingRecipes", true);
+        b.optimizeServerTick = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "optimizeServerTick", true);
+        b.optimizeStructureAndChunkGen = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "optimizeStructureAndChunkGen", true);
+        b.optimizeEntityAndNetwork = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "optimizeEntityAndNetwork", true);
+        b.fixVanillaGameplayBugs = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "fixVanillaGameplayBugs", true);
+        b.guardTickingCrashExceptions = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "optimizations", "guardTickingCrashExceptions", false);
         try {
             Class.forName(
                     "optifine.OptiFineTransformationService",
@@ -84,6 +117,56 @@ public final class GateFactsDiscovery {
                     && modList.getModFileById("ferritecore") != null;
             b.canaryLoaded = modList != null && modList.getModFileById("canary") != null;
             b.lithiumLoaded = modList != null && modList.getModFileById("lithium") != null;
+            b.lightEngineOverrideLoaded = modList != null && (
+                    modList.getModFileById("starlight") != null
+                            || modList.getModFileById("phosphor") != null
+                            || modList.getModFileById("radon") != null
+                            || modList.getModFileById("alfheim") != null
+            );
+            b.forgetMeChunkLoaded = modList != null
+                    && modList.getModFileById("forgetmechunk") != null;
+            b.debugifyLoaded = modList != null
+                    && modList.getModFileById("debugify") != null;
+            b.memoryLeakFixLoaded = modList != null
+                    && modList.getModFileById("memoryleakfix") != null;
+            b.allTheLeaksLoaded = modList != null
+                    && modList.getModFileById("alltheleaks") != null;
+            b.putAPlugInItLoaded = modList != null
+                    && modList.getModFileById("putapluginit") != null;
+            b.curiosLoaded = modList != null
+                    && modList.getModFileById("curios") != null;
+            b.sparkLoaded = modList != null
+                    && modList.getModFileById("spark") != null;
+            b.pneumaticCraftLoaded = modList != null
+                    && modList.getModFileById("pneumaticcraft") != null;
+            b.terraBlenderLoaded = modList != null
+                    && modList.getModFileById("terrablender") != null;
+            b.terraBlenderFixLoaded = modList != null
+                    && modList.getModFileById("terrablenderfix") != null;
+            b.crashExploitFixerLoaded = modList != null
+                    && modList.getModFileById("crashexploitfixer") != null;
+            b.fastSuiteLoaded = modList != null
+                    && modList.getModFileById("fastsuite") != null;
+            b.radiumLoaded = modList != null
+                    && modList.getModFileById("radium") != null;
+            b.structureLayoutOptimizerLoaded = modList != null
+                    && modList.getModFileById("structure_layout_optimizer") != null;
+            b.noisiumLoaded = modList != null
+                    && modList.getModFileById("noisium") != null;
+            b.c2meLoaded = modList != null
+                    && modList.getModFileById("c2me") != null;
+            b.vmpLoaded = modList != null
+                    && modList.getModFileById("vmp") != null;
+            b.kryptonLoaded = modList != null && (
+                    modList.getModFileById("krypton") != null
+                            || modList.getModFileById("kryptonreforged") != null
+            );
+            b.plutoLoaded = modList != null
+                    && modList.getModFileById("pluto") != null;
+            b.neruinaLoaded = modList != null && (
+                    modList.getModFileById("neruina") != null
+                            || modList.getModFileById("errormanager") != null
+            );
             // Both sides: Decocraft parses its Blockbench models at block registration.
             b.decocraftCompatible = ModPresence.hasVersion(
                     modList,
@@ -236,6 +319,8 @@ public final class GateFactsDiscovery {
                 b.xaeroWorldMapLoaded = modList.getModFileById("xaeroworldmap") != null;
                 b.farsightLoaded = FarsightBoundOwner.farsightLoaded(modList);
                 b.vroOwnsFarsightBound = FarsightBoundOwner.vroOwnsBound(modList);
+                b.fastIpPingLoaded = modList != null && modList.getModFileById("fastipping") != null;
+                b.serverPingerFixerLoaded = modList != null && modList.getModFileById("serverpingerfixer") != null;
             }
         } catch (RuntimeException exception) {
             b.modDiscoveryFailed = true;
@@ -247,6 +332,26 @@ public final class GateFactsDiscovery {
             b.ferriteCoreLoaded = false;
             b.canaryLoaded = false;
             b.lithiumLoaded = false;
+            b.lightEngineOverrideLoaded = true;
+            b.forgetMeChunkLoaded = true;
+            b.debugifyLoaded = true;
+            b.fastIpPingLoaded = true;
+            b.serverPingerFixerLoaded = true;
+            b.curiosLoaded = false;
+            b.sparkLoaded = false;
+            b.pneumaticCraftLoaded = false;
+            b.terraBlenderLoaded = false;
+            b.terraBlenderFixLoaded = true;
+            b.crashExploitFixerLoaded = true;
+            b.fastSuiteLoaded = true;
+            b.radiumLoaded = true;
+            b.structureLayoutOptimizerLoaded = true;
+            b.noisiumLoaded = true;
+            b.c2meLoaded = true;
+            b.vmpLoaded = true;
+            b.kryptonLoaded = true;
+            b.plutoLoaded = true;
+            b.neruinaLoaded = true;
             b.launchShapeCache = false;
             b.flatShapeMerger = false;
             b.jeiLoaded = false;

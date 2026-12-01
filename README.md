@@ -3,7 +3,7 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.18.2-62b47a)](https://www.minecraft.net/)
 [![Forge](https://img.shields.io/badge/Forge-40.3.11%2B-e04e39)](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.18.2.html)
 [![License](https://img.shields.io/badge/License-LGPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-1.2.0-7b68ee)](docs/releases/1.2.0.md)
+[![Release](https://img.shields.io/badge/Release-1.3.0-7b68ee)](docs/releases/1.3.0.md)
 
 VH Accelerator is a Forge 1.18.2 performance mod for large Vault Hunters
 packs, for clients and dedicated servers. Its tested client paths reduce launch
@@ -92,8 +92,8 @@ mod behavior remain on their established threads.
 | Forge | `40.3.11` through `40.x` |
 | Java toolchain | Java 17 bytecode |
 | Environment | Clients and dedicated servers; pack-specific test conditions in the release notes |
-| Vault Hunters Remastered | `20.0.3-remastered`, `.6872`, `.6883`, `22.0.0-remastered.7209`, and `22.0.1-remastered.7237` baselines |
-| Vault Hunters official | `3.21.5.6882`, `3.21.6.6884`, and `3.22.0.7210` baselines |
+| Vault Hunters Remastered | `20.0.3-remastered`, `.6872`, `.6883`, `22.0.0-remastered.7209`, `22.0.1-remastered.7226`, and `22.0.1-remastered.7237` baselines |
+| Vault Hunters official | `3.21.5.6882`, `3.21.6.6884`, `3.22.0.7210`, and `3.22.1.7227` baselines |
 | Wolds Vaults | Packs `0.32.2`, `0.33.0`, `0.34.1`, `0.34.2` and `0.34.3`; Vault `3.21.5.6573` and `3.21.6.6884` baselines |
 | Custom MVP | `3.21.62` baseline |
 | Asgard | Its own `3.21.62` build baseline |
@@ -115,7 +115,7 @@ to supply native models and blockstates through VHA.
 1. Install Minecraft 1.18.2 with Forge 40.3.11 or newer in the 40.x line.
 2. Remove or disable LaunchFaster, Lightspeed, and VHClientOptimize. They
    overlap paths now owned by VH Accelerator.
-3. Place `VH-Accelerator-1.2.0.jar` in the instance's `mods` directory.
+3. Place `VH-Accelerator-1.3.0.jar` in the instance's `mods` directory.
 4. Launch once to create the configuration and validated cache directory.
 5. Keep the default configuration for the first stability test.
 
@@ -160,8 +160,10 @@ The setting commands are also available to a dedicated-server console and to
 operators with permission level 2 or higher. `updates` and `reload_jei` are
 client-only; `reload_jei` must be run while connected to a world or server.
 
-The complete behavior and permission reference is in
-[Configuration and commands](docs/CONFIGURATION.md).
+The complete Client & Server command reference (categorized to match the in-game
+settings screen, including OP-4 `/vha server <setting>` and `/vha client <setting>`
+toggles) is in [Commands reference](docs/COMMANDS.md). Full configuration details
+are in [Configuration and commands](docs/CONFIGURATION.md).
 
 The server-only command `/vha dump blockshape` requires permission level 4 and
 exports ordered registry metadata for offline diagnostics. See the
@@ -266,6 +268,8 @@ Current compatibility details:
 
 | Document | Purpose |
 | --- | --- |
+| [Release notes 1.3.0](docs/releases/1.3.0.md) | Zero-leak chunk lighting, worldgen/tick/recipe/network speedups, leak & bug fixes, OP-4 `/vha` commands |
+| [Release notes 1.2.1](docs/releases/1.2.1.md) | Vault 22.0.x compat, Xaero update suppression, KubeJS fixes and Nov 2026 ModernFix backports |
 | [Release notes 1.2.0](docs/releases/1.2.0.md) | Dedicated-server startup, memory, stability and operator settings |
 | [Release notes 1.1.3](docs/releases/1.1.3.md) | In-game settings screen (optional, needs Cloth Config) |
 | [Release notes 1.1.2](docs/releases/1.1.2.md) | Critical fix for world holes with Farsight installed |
@@ -277,6 +281,7 @@ Current compatibility details:
 | [Release notes 1.0.9](docs/releases/1.0.9.md) | In-world JEI recovery and Wolds Vaults 0.33.0 verification |
 | [Release notes 1.0.8](docs/releases/1.0.8.md) | Startup reliability and mixin initialization hardening |
 | [Installation](docs/INSTALLATION.md) | Supported placement, upgrades, conflicts, and removal |
+| [Commands reference](docs/COMMANDS.md) | Complete Client and Server command guide matching the settings screen tabs |
 | [Configuration and commands](docs/CONFIGURATION.md) | Every option, default, command, and permission |
 | [Testing and benchmarking](docs/TESTING.md) | Compare Mode and repeatable launch/login testing |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Safe isolation and issue-reporting steps |

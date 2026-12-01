@@ -118,6 +118,8 @@ class CompatibilityInventoryTest {
             case "kubejs" -> "kubejs=1802.5.5-build.569";
             case "copycats" -> "copycats:presence";
             case "leaks" -> "minecraft=1.18.2; ItemStackEmptyRepresentation steps aside when Vault MixinItemStack ships keepEmptyStacksFreeOfEntityLinks";
+            case "modleaks" -> "curios:presence, spark:presence, pneumaticcraft:presence by member; require=0 guards forward compatibility";
+            case "terrablender" -> "terrablender:presence; require=0 guards forward compatibility";
             case "targetdummy" -> "dummmmmmy=1.18-1.5.2";
             case "create" -> "create=0.5.1.i";
             case "geckolib" -> "geckolib3=3.0.57; ars_nouveau=2.9.0 for ArsNouveau member";
@@ -155,6 +157,8 @@ class CompatibilityInventoryTest {
             case "farsight" -> "VRO owns when META-INF/vro-features/farsight-chunk-bound is declared";
             case "ferritecore" -> group.contains(".mixin.client.") ? "VRO owns face compaction when installed" : "FerriteCore owns FastMap; VHA removes the view only";
             case "buildscape" -> "ModernFix dynamic resources blocks VHA interop; unknown dynamic setting blocks it too";
+            case "modleaks" -> "AllTheLeaks owns overlapping mod memory-leak fixes when installed";
+            case "terrablender" -> "TerraBlenderFix owns TerraBlender surface-rule optimization when installed";
             default -> "no additional competing owner declared by the existing compatibility gate; runtime feature guards may decline work";
         };
         return Map.of("supportedModPolicy", mods, "versionInterpretation", "presence means existing gate does not pin an exact version; installed version and whole-group layout preflight are recorded per boot",

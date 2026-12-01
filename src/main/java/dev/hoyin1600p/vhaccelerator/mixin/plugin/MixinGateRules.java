@@ -47,6 +47,108 @@ public final class MixinGateRules {
             rule(MixinNameSets.DEBUG_ONLY_MIXINS::contains,
                     (f, in, n) -> in.debugEnabled() ? null : Boolean.FALSE),
             rule(contains(".mixin.spawn."), (f, in, n) -> f.skipReturningPlayerSpawnSearch),
+            // Zero-leak chunk-lighting optimization (MC-162253 fix) for both clients and servers.
+            // Yields to full light-engine replacements and, for client forget-packet handling, to
+            // ForgetMeChunk / Debugify.
+            rule(contains(".mixin.lighting."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeChunkLighting && !f.lightEngineOverrideLoaded),
+            rule(endsWith(".client.ClientPacketListenerLightUnloadMixin"),
+                    (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeChunkLighting && !f.lightEngineOverrideLoaded
+                            && !f.forgetMeChunkLoaded && !f.debugifyLoaded),
+            // Core vanilla/Forge memory-leak fixes (Piece 1). Each yields to standalone leak-fix mods
+            // that patch the same target.
+            rule(endsWith(".mixin.leaks.EntityTickListLeakMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && !f.allTheLeaksLoaded && !f.putAPlugInItLoaded),
+            rule(endsWith(".mixin.leaks.PlayerListFakeAdvancementsMixin",
+                            ".mixin.leaks.PlayerAdvancementsAccessor"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && !f.allTheLeaksLoaded),
+            rule(endsWith(".mixin.leaks.EntityBrainMemoryLeakMixin",
+                            ".mixin.leaks.BrainMemoryAccessor",
+                            ".mixin.leaks.LivingEntityLeakAccessor"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && !f.memoryLeakFixLoaded && !f.putAPlugInItLoaded),
+            rule(contains(".mixin.client.leaks."),
+                    (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && !f.memoryLeakFixLoaded && !f.putAPlugInItLoaded),
+            // Client multiplayer IP resolution & server-list pinger pool (Piece 3).
+            // Yields to Fast IP Ping and Server Pinger Fixer if installed.
+            rule(endsWith(".mixin.client.network.ServerNameResolverFastIpMixin"),
+                    (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
+                            && !f.fastIpPingLoaded),
+            rule(endsWith(".mixin.client.network.ServerSelectionListPingerPoolMixin"),
+                    (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
+                            && !f.serverPingerFixerLoaded),
+            // Verified mod-specific memory-leak fixes (Piece 4, both physical sides).
+            // Yields to AllTheLeaks when installed.
+            rule(endsWith(".compat.modleaks.CuriosPlayerCloneLeakMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixModMemoryLeaks && f.curiosLoaded && !f.allTheLeaksLoaded),
+            rule(endsWith(".compat.modleaks.SparkServerPluginLeakMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixModMemoryLeaks && f.sparkLoaded && !f.allTheLeaksLoaded),
+            rule(endsWith(".compat.modleaks.PncProgrammableControllerLeakMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixModMemoryLeaks && f.pneumaticCraftLoaded && !f.allTheLeaksLoaded),
+            // Bit-exact worldgen & TerraBlender surface-rule optimizations (Piece 5, both sides).
+            rule(contains(".mixin.worldgen."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed && f.optimizeWorldgen),
+            rule(contains(".compat.terrablender."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeWorldgen && f.terraBlenderLoaded && !f.terraBlenderFixLoaded),
+            // Packet, SNBT, and TranslatableComponent crash-exploit hardening (Piece 6, both sides).
+            // Yields to CrashExploitFixer if installed.
+            rule(contains(".mixin.security."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.hardenPacketAndNbtParsing && !f.crashExploitFixerLoaded),
+            // Indexed crafting, cooking, and stonecutting recipe lookup (Piece 7, both sides).
+            // Yields to FastSuite if installed; composes cleanly with FastWorkbench and Polymorph.
+            rule(contains(".mixin.recipe."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.indexCraftingRecipes && !f.fastSuiteLoaded),
+            // Curated vanilla-parity Lithium tick & allocation optimizations (Piece 8, both sides).
+            // Yields to Canary, Radium, or Lithium if installed.
+            rule(contains(".mixin.tick."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeServerTick
+                            && !f.canaryLoaded && !f.radiumLoaded && !f.lithiumLoaded),
+            // Jigsaw BoxOctree & Noisium direct chunk-fill writes (Piece 9, both sides).
+            // Yields independently to Structure Layout Optimizer and Noisium/C2ME.
+            rule(endsWith(".mixin.structgen.JigsawBoxOctreeMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeStructureAndChunkGen && !f.structureLayoutOptimizerLoaded),
+            rule(contains(".mixin.structgen."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeStructureAndChunkGen && !f.noisiumLoaded && !f.c2meLoaded),
+            // Entity movement/tracking & pure-Java Krypton networking fast paths (Piece 10, both sides).
+            // Yields independently to VMP/Lithium/Radium/Canary (entity) and Krypton/Pluto (network).
+            rule(endsWith(".mixin.entitynet.EntityZeroCollideMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeEntityAndNetwork
+                            && !f.vmpLoaded && !f.canaryLoaded && !f.radiumLoaded && !f.lithiumLoaded),
+            rule(endsWith(".mixin.entitynet.TrackedEntityFastRangeMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeEntityAndNetwork && !f.vmpLoaded),
+            rule(contains(".mixin.entitynet."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeEntityAndNetwork && !f.kryptonLoaded && !f.plutoLoaded),
+            // Curated non-render vanilla 1.18.2 gameplay & engine bug fixes (Piece 11, both sides).
+            // Yields automatically to Debugify if installed.
+            rule(contains(".mixin.bugfix."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaGameplayBugs && !f.debugifyLoaded),
+            // Opt-in Neruina-style ticking crash quarantine (Piece 12, default off, both sides).
+            // Yields automatically to Neruina or ErrorManager if installed.
+            rule(contains(".mixin.tickguard."),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.guardTickingCrashExceptions && !f.neruinaLoaded),
             rule(endsWith(".compat.placebo.ModelMapRegistryProfilerMixin"),
                     (f, in, n) -> f.physicalClient && in.debugEnabled()),
             rule(contains(".backport.modernfix.correction.watchdog."),

@@ -101,6 +101,12 @@ public final class VHAcceleratorClient {
         MinecraftForge.EVENT_BUS.addListener(SingleplayerLevelPruner::onServerStopped);
         MinecraftForge.EVENT_BUS.addListener(VHAcceleratorClient::onPlayerLoggedIn);
         MinecraftForge.EVENT_BUS.addListener(VHAcceleratorClient::onPlayerLoggedOut);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.client.compat.modleaks.ModLeakCleanupClient::onClientTick);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.client.compat.modleaks.ModLeakCleanupClient::onClientWorldUnload);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.client.compat.modleaks.ModLeakCleanupClient::onClientLoggedOut);
         MinecraftForge.EVENT_BUS.addListener(VHAcceleratorClient::onLevelRendered);
         MinecraftForge.EVENT_BUS.addListener(VHAcceleratorClient::onScreenDrawn);
         MinecraftForge.EVENT_BUS.addListener(
@@ -166,7 +172,8 @@ public final class VHAcceleratorClient {
                 VHAcceleratorClientConfig::updateChecksEnabled,
                 VHAcceleratorClient::setUpdateChecksEnabled,
                 VHAcceleratorClientConfig::updateNoticeFilter,
-                VHAcceleratorClient::setUpdateNoticeFilter
+                VHAcceleratorClient::setUpdateNoticeFilter,
+                dev.hoyin1600p.vhaccelerator.client.config.ClientSettingsCommand.node()
         );
     }
 

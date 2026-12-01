@@ -38,11 +38,22 @@ public final class Ae2ThingsDiskStrings {
             return accessible(type, "stackKeys", ListTag.class, false);
         }
     };
+    private static final Field COMPOUND_TAGS = resolveCompoundTagsField();
 
     private Ae2ThingsDiskStrings() { }
 
-    /** What a finished walk did: disks visited, string values seen, instances replaced, distinct strings. */
-    public record Result(int disks, long stringSlots, long replaced, int distinct) { }
+    /** What a finished walk did: disks visited, string values seen, instances replaced, distinct strings, and walk counts. */
+    public record Result(
+            int disks,
+            long stringSlots,
+            long replaced,
+            int distinct,
+            long inPlaceCompounds,
+            long fallbackCompounds) {
+        public Result(int disks, long stringSlots, long replaced, int distinct) {
+            this(disks, stringSlots, replaced, distinct, 0L, 0L);
+        }
+    }
 
     /** Mixin entry: never throws, and leaves the manager as AE2Things built it on any problem. */
     public static void shareLoaded(Object manager) {
@@ -52,8 +63,9 @@ public final class Ae2ThingsDiskStrings {
             Result result = share(manager);
             CompatMixinGroups.recordOptimizationUse(MIXIN);
             LogManager.getLogger("VH Accelerator").info(
-                    "AE2Things disks: shared {} of {} string values across {} disks ({} distinct) in {} ms",
+                    "AE2Things disks: shared {} of {} string values across {} disks ({} distinct, {} in-place / {} fallback compounds) in {} ms",
                     result.replaced(), result.stringSlots(), result.disks(), result.distinct(),
+                    result.inPlaceCompounds(), result.fallbackCompounds(),
                     (System.nanoTime() - started) / 1_000_000L);
         } catch (RuntimeException | ReflectiveOperationException | LinkageError failure) {
             if (WARNED.compareAndSet(false, true)) {
@@ -76,7 +88,29 @@ public final class Ae2ThingsDiskStrings {
             if (keys instanceof ListTag list) sharer.list(list, 0);
             count++;
         }
-        return new Result(count, sharer.slots, sharer.replaced, sharer.canonical.size());
+        return new Result(
+                count,
+                sharer.slots,
+                sharer.replaced,
+                sharer.canonical.size(),
+                sharer.inPlaceCompounds,
+                sharer.fallbackCompounds);
+    }
+
+    private static Field resolveCompoundTagsField() {
+        for (String name : new String[] {"f_128329_", "tags"}) {
+            try {
+                Field field = CompoundTag.class.getDeclaredField(name);
+                if (!Modifier.isStatic(field.getModifiers())
+                        && Map.class.isAssignableFrom(field.getType())
+                        && field.trySetAccessible()) {
+                    return field;
+                }
+            } catch (ReflectiveOperationException ignored) {
+                // Try next candidate name.
+            }
+        }
+        return null;
     }
 
     private static Field accessible(Class<?> type, String name, Class<?> fieldType, boolean privateFinal) {
@@ -98,6 +132,8 @@ public final class Ae2ThingsDiskStrings {
         final Map<String, StringTag> canonical = new HashMap<>();
         long slots;
         long replaced;
+        long inPlaceCompounds;
+        long fallbackCompounds;
 
         StringTag share(StringTag tag) {
             slots++;
@@ -122,8 +158,37 @@ public final class Ae2ThingsDiskStrings {
             }
         }
 
+        @SuppressWarnings("unchecked")
         void compound(CompoundTag compound, int depth) {
             if (depth > MAX_DEPTH) throw new IllegalStateException("NBT nesting is deeper than vanilla allows");
+            if (COMPOUND_TAGS != null && compound.getClass() == CompoundTag.class) {
+                try {
+                    Object raw = COMPOUND_TAGS.get(compound);
+                    if (raw instanceof HashMap<?, ?>) {
+                        // HashMap.replaceAll iterates table slots directly without materializing
+                        // AbstractMap.keySet or HashMap.entrySet views (saving ~22 MB on large servers).
+                        HashMap<String, Tag> tags = (HashMap<String, Tag>) raw;
+                        inPlaceCompounds++;
+                        if (!tags.isEmpty()) {
+                            tags.replaceAll((key, value) -> {
+                                if (value instanceof StringTag string) {
+                                    return share(string);
+                                }
+                                if (value instanceof CompoundTag nested) {
+                                    compound(nested, depth + 1);
+                                } else if (value instanceof ListTag nested) {
+                                    list(nested, depth + 1);
+                                }
+                                return value;
+                            });
+                        }
+                        return;
+                    }
+                } catch (IllegalAccessException ignored) {
+                    // Fall through to public CompoundTag API.
+                }
+            }
+            fallbackCompounds++;
             for (String key : compound.getAllKeys().toArray(new String[0])) {
                 Tag value = compound.get(key);
                 if (value instanceof StringTag string) {

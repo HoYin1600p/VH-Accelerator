@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.hoyin1600p.vhaccelerator.backport.BackportOwnershipRegistry;
 import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeFilter;
+import dev.hoyin1600p.vhaccelerator.config.ServerSettingsCommand;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
 import dev.hoyin1600p.vhaccelerator.diagnostics.RecipeDifferentialDump;
 import java.util.function.BooleanSupplier;
@@ -32,6 +33,7 @@ public final class VHAcceleratorCommand {
                 null,
                 null,
                 null,
+                null,
                 null
         );
     }
@@ -44,6 +46,26 @@ public final class VHAcceleratorCommand {
             Supplier<UpdateNoticeFilter> updateFilter,
             Consumer<UpdateNoticeFilter> updateFilterSetter
     ) {
+        registerClient(
+                dispatcher,
+                reloadJei,
+                updateChecksEnabled,
+                updateChecksSetter,
+                updateFilter,
+                updateFilterSetter,
+                null
+        );
+    }
+
+    public static void registerClient(
+            CommandDispatcher<CommandSourceStack> dispatcher,
+            ToIntFunction<CommandSourceStack> reloadJei,
+            BooleanSupplier updateChecksEnabled,
+            Consumer<Boolean> updateChecksSetter,
+            Supplier<UpdateNoticeFilter> updateFilter,
+            Consumer<UpdateNoticeFilter> updateFilterSetter,
+            LiteralArgumentBuilder<CommandSourceStack> clientSettingsNode
+    ) {
         register(
                 dispatcher,
                 false,
@@ -51,7 +73,8 @@ public final class VHAcceleratorCommand {
                 updateChecksEnabled,
                 updateChecksSetter,
                 updateFilter,
-                updateFilterSetter
+                updateFilterSetter,
+                clientSettingsNode
         );
     }
 
@@ -62,7 +85,8 @@ public final class VHAcceleratorCommand {
             BooleanSupplier updateChecksEnabled,
             Consumer<Boolean> updateChecksSetter,
             Supplier<UpdateNoticeFilter> updateFilter,
-            Consumer<UpdateNoticeFilter> updateFilterSetter
+            Consumer<UpdateNoticeFilter> updateFilterSetter,
+            LiteralArgumentBuilder<CommandSourceStack> clientSettingsNode
     ) {
         LiteralArgumentBuilder<CommandSourceStack> root =
                 Commands.literal("vha")
@@ -116,12 +140,16 @@ public final class VHAcceleratorCommand {
                                 .executes(context -> reportBackports(
                                         context.getSource()
                                 )));
-        root.then(Commands.literal("recipes")
-                .requires(source -> source.hasPermission(2))
-                .then(Commands.literal("dump")
-                        .executes(context -> RecipeDifferentialDump.execute(context.getSource()))));
         if (requireAdministrator) {
+            root.then(Commands.literal("recipes")
+                    .requires(source -> source.hasPermission(2))
+                    .then(Commands.literal("dump")
+                            .executes(context -> RecipeDifferentialDump.execute(context.getSource()))));
+            root.then(ServerSettingsCommand.node());
             root.then(dev.hoyin1600p.vhaccelerator.diagnostics.blockshape.BlockShapeCommand.node());
+        }
+        if (clientSettingsNode != null) {
+            root.then(clientSettingsNode);
         }
         if (updateChecksEnabled != null
                 && updateChecksSetter != null

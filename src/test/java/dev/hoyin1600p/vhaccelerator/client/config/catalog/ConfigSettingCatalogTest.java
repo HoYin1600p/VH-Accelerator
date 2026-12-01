@@ -101,7 +101,7 @@ class ConfigSettingCatalogTest {
     @Test
     void unlistedAndExclusionSetsAreTheReviewedOnes() {
         assertEquals(Set.of(), ConfigSettingCatalog.UNLISTED_PATHS);
-        assertEquals(Set.of("parallelAtlasStitching", "compactBuildingGadgetsTemplates", "releaseMixinClassTrees", "compactWorldZonesMemberships"),
+        assertEquals(Set.of("parallelAtlasStitching", "compactBuildingGadgetsTemplates", "releaseMixinClassTrees", "compactWorldZonesMemberships", "guardTickingCrashExceptions"),
                 ConfigSettingCatalog.EXPERIMENTAL_EXCLUSIONS);
         Set<String> ids = ConfigSettingCatalog.all().stream().map(Setting::id).collect(Collectors.toSet());
         assertTrue(ids.containsAll(ConfigSettingCatalog.EXPERIMENTAL_EXCLUSIONS), "exclusion names no setting");
@@ -326,6 +326,18 @@ class ConfigSettingCatalogTest {
         assertTrue(restart.get("worldgenMaterialRuleIteration"), "worldgenMaterialRuleIteration needs a restart");
         assertTrue(restart.get("worldgenNoiseFunctionCache"), "worldgenNoiseFunctionCache needs a restart");
         assertTrue(restart.get("worldgenSurfaceRuleIteration"), "worldgenSurfaceRuleIteration needs a restart");
+        assertTrue(restart.get("optimizeChunkLighting"), "optimizeChunkLighting needs a restart");
+        assertTrue(restart.get("fixVanillaAndForgeMemoryLeaks"), "fixVanillaAndForgeMemoryLeaks needs a restart");
+        assertTrue(restart.get("fastIpPing"), "fastIpPing needs a restart");
+        assertTrue(restart.get("fixModMemoryLeaks"), "fixModMemoryLeaks needs a restart");
+        assertTrue(restart.get("optimizeWorldgen"), "optimizeWorldgen needs a restart");
+        assertTrue(restart.get("hardenPacketAndNbtParsing"), "hardenPacketAndNbtParsing needs a restart");
+        assertTrue(restart.get("indexCraftingRecipes"), "indexCraftingRecipes needs a restart");
+        assertTrue(restart.get("optimizeServerTick"), "optimizeServerTick needs a restart");
+        assertTrue(restart.get("optimizeStructureAndChunkGen"), "optimizeStructureAndChunkGen needs a restart");
+        assertTrue(restart.get("optimizeEntityAndNetwork"), "optimizeEntityAndNetwork needs a restart");
+        assertTrue(restart.get("fixVanillaGameplayBugs"), "fixVanillaGameplayBugs needs a restart");
+        assertTrue(restart.get("guardTickingCrashExceptions"), "guardTickingCrashExceptions needs a restart");
         assertFalse(restart.get("asyncJeiSearchIndex"), "asyncJeiSearchIndex applies without a restart");
         assertFalse(restart.get("boundFarsightChunkRetention"), "boundFarsightChunkRetention applies without a restart");
         assertFalse(restart.get("cacheIronFurnacesJeiRecipes"), "cacheIronFurnacesJeiRecipes applies without a restart");

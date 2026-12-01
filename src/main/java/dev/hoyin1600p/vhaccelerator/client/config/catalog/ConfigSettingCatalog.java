@@ -113,7 +113,10 @@ public final class ConfigSettingCatalog {
             // Preserve deliberate Mixin-tree release opt-outs when enabling Experimental settings.
             "releaseMixinClassTrees",
             // Keep a deliberate protection-lookup opt-out when enabling Experimental settings.
-            "compactWorldZonesMemberships"
+            "compactWorldZonesMemberships",
+            // Emergency ticking-crash quarantine stays a deliberate manual opt-in so real mod
+            // errors are never silently suppressed by clicking Experimental.
+            "guardTickingCrashExceptions"
     );
 
     private static final List<Setting> SETTINGS = build();
@@ -190,6 +193,7 @@ public final class ConfigSettingCatalog {
 
         // Joining worlds & servers
         add(settings, "prefetchJoinRecipeFingerprint", Category.JOIN, Storage.CLIENT_TOML, "optimizations", false, null);
+        add(settings, "fastIpPing", Category.JOIN, Storage.CLIENT_TOML, "optimizations", true, null);
         add(settings, "suspendIntegratedServerDuringJoin", Category.JOIN, Storage.CLIENT_TOML, "optimizations", false, null);
         add(settings, "parallelJeiIngredientSorting", Category.JOIN, Storage.CLIENT_TOML, "compatibility", false, null);
         add(settings, "asyncJeiSearchIndex", Category.JOIN, Storage.CLIENT_TOML, "compatibility", false, null);

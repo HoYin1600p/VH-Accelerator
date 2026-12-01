@@ -1,13 +1,19 @@
 package dev.hoyin1600p.vhaccelerator.client.update;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.maven.artifact.versioning.ComparableVersion;
 
 public final class UpdateNoticeParser {
     private static final String CRITICAL_PREFIX = "[CRITICAL]";
     private static final String NORMAL_PREFIX = "[NORMAL]";
     private static final int MAX_MESSAGE_LENGTH = 96;
+    private static final Logger LOGGER = LogManager.getLogger(
+            UpdateNoticeParser.class
+    );
 
     private UpdateNoticeParser() {
     }
@@ -20,6 +26,15 @@ public final class UpdateNoticeParser {
             String displayName,
             String downloadUrl
     ) {
+        if (currentVersion != null && !isKnownVersion(currentVersion)) {
+            LOGGER.debug(
+                    "Skipping update notice for {}: current version '{}' is"
+                            + " unknown or an unexpanded placeholder",
+                    modId,
+                    currentVersion
+            );
+            return Optional.empty();
+        }
         if (currentVersion == null
                 || targetVersion == null
                 || new ComparableVersion(currentVersion).compareTo(
@@ -60,9 +75,9 @@ public final class UpdateNoticeParser {
             message = message.substring(NORMAL_PREFIX.length()).trim();
         }
 
-        if (message.length() > MAX_MESSAGE_LENGTH) {
-            message = message.substring(0, MAX_MESSAGE_LENGTH - 1).trim()
-                    + "…";
+        if (message.codePointCount(0, message.length()) > MAX_MESSAGE_LENGTH) {
+            int end = message.offsetByCodePoints(0, MAX_MESSAGE_LENGTH - 1);
+            message = message.substring(0, end).trim() + "…";
         }
         return new ParsedMessage(severity, message);
     }
@@ -122,7 +137,20 @@ public final class UpdateNoticeParser {
         if (value == null || value.isBlank()) {
             return "";
         }
-        return value.replaceAll("\\s+", " ").trim();
+        // Collapse whitespace first, then drop section-sign formatting codes
+        // (with their code character) and any remaining control characters.
+        return value.replaceAll("\\s+", " ")
+                .replaceAll("§.?", "")
+                .replaceAll("\\p{Cc}", "")
+                .trim();
+    }
+
+    static boolean isKnownVersion(String version) {
+        String trimmed = version.trim();
+        return !trimmed.isEmpty()
+                && !trimmed.contains("${")
+                && !trimmed.toUpperCase(Locale.ROOT).contains("NONE")
+                && Character.isDigit(trimmed.charAt(0));
     }
 
     private static boolean startsWithIgnoreCase(String value, String prefix) {
