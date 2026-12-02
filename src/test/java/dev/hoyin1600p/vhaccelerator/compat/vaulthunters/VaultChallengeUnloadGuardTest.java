@@ -167,8 +167,9 @@ class VaultChallengeUnloadGuardTest {
         assertMixinTargets(managerMixin, "iskallia/vault/core/vault/challenge/base/ChallengeManager");
         assertTrue(hasInjectTargetMethod(managerMixin, "onAttach"));
         assertTrue(hasRedirectTarget(managerMixin, "registerEvents", expectedRedirectTarget));
-        assertTrue(managerMixin.interfaces.contains(
-                "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/ChallengeManagerZoneAccess"));
+        assertFalse(hasMethodAnnotation(managerMixin, "unregisterZone",
+                "Lorg/spongepowered/asm/mixin/Shadow;"),
+                "ChallengeManagerUnloadGuardMixin must call unregisterZone reflectively so unknown Vault builds step aside cleanly");
 
         // Verify every targeted Vault class, field, method, and invoke call site directly in the
         // Vault compile jar resolved by Gradle.

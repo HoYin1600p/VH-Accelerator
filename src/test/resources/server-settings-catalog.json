@@ -29,6 +29,11 @@
     "category": "vault",
     "restart": false
   },
+  "compatibility.fixVaultChallengeControllerNpe": {
+    "default": true,
+    "category": "vault",
+    "restart": false
+  },
   "compatibility.optimizeVaultLootCdf": {
     "default": true,
     "category": "vault",

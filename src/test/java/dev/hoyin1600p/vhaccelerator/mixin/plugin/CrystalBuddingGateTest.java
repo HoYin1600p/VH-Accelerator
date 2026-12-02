@@ -49,8 +49,11 @@ class CrystalBuddingGateTest {
                 });
         for (String mixin : List.of(
                 "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeDataAccessor",
+                "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeDataNullKeyGuardMixin",
                 "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeDataUnloadGuardMixin",
-                "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeManagerUnloadGuardMixin")) {
+                "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeManagerUnloadGuardMixin",
+                "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeControllerNullGuardMixin",
+                "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.EliteControllerNullZoneMixin")) {
             for (boolean client : new boolean[] {false, true}) {
                 for (boolean vault : new boolean[] {false, true}) {
                     GateFactsBuilder facts = new GateFactsBuilder();
@@ -76,5 +79,11 @@ class CrystalBuddingGateTest {
         assertEquals(Boolean.TRUE, challengeSpec.getDefault());
         assertFalse(challengeSpec.needsWorldRestart());
         assertTrue(challengeSpec.getComment().contains("Read live"));
+
+        ForgeConfigSpec.ValueSpec controllerSpec = VHAcceleratorConfig.COMMON_SPEC.getSpec().get(
+                List.of("compatibility", "fixVaultChallengeControllerNpe"));
+        assertEquals(Boolean.TRUE, controllerSpec.getDefault());
+        assertFalse(controllerSpec.needsWorldRestart());
+        assertTrue(controllerSpec.getComment().contains("Read live"));
     }
 }

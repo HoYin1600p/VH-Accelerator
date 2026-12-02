@@ -5,6 +5,19 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] - 2026-12-01
+
+Stability update fixing Vault Hunters challenge controller null-UUID / null-field server crashes (`compatibility.fixVaultChallengeControllerNpe`) and hardening Vault challenge Mixins to fail soft on older or unknown Vault builds.
+See [1.3.2 release notes](docs/releases/1.3.2.md).
+
+### Added
+
+- **Vault Hunters challenge controller crash fix (`compatibility.fixVaultChallengeControllerNpe`, common/server, default `true`, live toggle, independent of Compare Mode & optimization master switch):** Prevents Vault Hunters challenge controllers (`X-Mark`, `Raid`, `Elite`, `Temple`, `Wild West`, `Dragon`, `Protect Villager`, `Memory`, `Horde Rush`) from crashing the server with a `NullPointerException` when ticked or saved before `load(CompoundTag)` runs (for example, when promoted from a `DUMMY` `ProtoChunk` block entity or placed without NBT). Silently initializes missing controller UUIDs and curse lists (via a cached reflective lookup for `curses` so pre-curses Vault builds never fail on a missing `@Shadow`), self-heals null fields at `onTick` and `saveAdditional` (`m_183515_`), guards `ChallengeData.contains` / `get(UUID)` / `remove` / `add` against `null` UUID keys (preventing `ConcurrentHashMap.containsKey(null)` crashes on Vault `3.22.0+` / `22.0.0-rem+`), guards `EliteControllerBlockEntity.createManager()` against `null` zones, and upgrades `ChallengeData.managers` from `HashMap` to `ConcurrentHashMap` on Vault `3.21.x` / `20.0.3-rem` so parallel `VirtualWorld` ticks cannot race on an unsynchronized map. Exposed in the OP-4 **Server** settings tab and `/vha server fixVaultChallengeControllerNpe [on|off|status]`.
+
+### Changed
+
+- **Fail-soft Vault challenge Mixin hardening:** Replaced the hard `@Shadow` for `ChallengeManager.unregisterZone` in `ChallengeManagerUnloadGuardMixin` with a cached reflective lookup in `VaultChallengeUnloadGuard`, matching `ChallengeControllerNullGuardMixin`'s reflective `curses` lookup so older or modified Vault jars step aside cleanly instead of crashing at startup.
+
 ## [1.3.1] - 2026-12-01
 
 Critical server hotfix fixing both the `1.3.0` Vault unload `FakePlayer` crash loop and the Vault Hunters challenge-room unload watchdog freeze (`compatibility.fixVaultChallengeUnloadHang`).

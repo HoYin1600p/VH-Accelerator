@@ -65,6 +65,7 @@ public final class VHAcceleratorConfig {
         public final ForgeConfigSpec.BooleanValue lazyCompactVaultLootCdf;
         public final ForgeConfigSpec.BooleanValue fixBuddingCrystalChunkLoad;
         public final ForgeConfigSpec.BooleanValue fixVaultChallengeUnloadHang;
+        public final ForgeConfigSpec.BooleanValue fixVaultChallengeControllerNpe;
         public final ForgeConfigSpec.BooleanValue trimDecocraftModels;
         public final ForgeConfigSpec.BooleanValue compactFerriteCorePropertyMaps;
         public final ForgeConfigSpec.BooleanValue compactBuildingGadgetsTemplates;
@@ -112,6 +113,19 @@ public final class VHAcceleratorConfig {
                     "Integrated and dedicated server. Read live; no restart required.",
                     "Independent of Compare Mode and the optimization master switch: this is a correctness fix.")
                     .define("fixVaultChallengeUnloadHang", true);
+            fixVaultChallengeControllerNpe = builder.comment(
+                    "Prevents Vault Hunters challenge controllers (X-Mark, Raid, Elite, Temple, Wild West,",
+                    "Dragon, Protect Villager, Memory, Horde Rush) from crashing the server with a",
+                    "NullPointerException when ticked or saved before load(CompoundTag) runs (for example",
+                    "when promoted from a DUMMY ProtoChunk block entity or placed without NBT).",
+                    "Initializes missing controller UUIDs and curse lists, guards ChallengeData lookups and",
+                    "mutations against null UUID keys, guards EliteControllerBlockEntity against null zones,",
+                    "and upgrades ChallengeData's manager map to ConcurrentHashMap on older Vault builds where",
+                    "parallel VirtualWorld ticks otherwise race on an unsynchronized HashMap.",
+                    "Integrated and dedicated server. Read live; no restart required (the ConcurrentHashMap",
+                    "upgrade on older Vault builds takes effect when ChallengeData is created).",
+                    "Independent of Compare Mode and the optimization master switch: this is a correctness fix.")
+                    .define("fixVaultChallengeControllerNpe", true);
             deferTargetDummyDispenserRegistration = builder.comment(
                     "Fixes Target Dummy 1.18-1.5.2 writing the shared dispenser map during parallel setup.",
                     "Queues only its dispenser registration onto Forge's synchronous setup work.",
@@ -602,6 +616,14 @@ public final class VHAcceleratorConfig {
             return COMMON.fixVaultChallengeUnloadHang.get();
         }
         return BootstrapCommonConfig.bool("compatibility", "fixVaultChallengeUnloadHang", true);
+    }
+
+    /** Correctness fix; read live, independent of Compare Mode and the optimization master switch. */
+    public static boolean fixVaultChallengeControllerNpeEnabled() {
+        if (COMMON_SPEC.isLoaded()) {
+            return COMMON.fixVaultChallengeControllerNpe.get();
+        }
+        return BootstrapCommonConfig.bool("compatibility", "fixVaultChallengeControllerNpe", true);
     }
 
     public static boolean compareModeEnabled() {

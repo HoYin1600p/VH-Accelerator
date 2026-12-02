@@ -6,6 +6,7 @@ import dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeDataAcces
 import iskallia.vault.core.vault.challenge.base.ChallengeManager;
 import iskallia.vault.core.world.storage.VirtualWorld;
 import iskallia.vault.world.data.ChallengeData;
+import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +43,8 @@ public final class VaultChallengeUnloadGuard {
     private static final AtomicLong DETACHED_ON_UNLOAD = new AtomicLong();
     private static final AtomicLong STALE_TICKS_BLOCKED = new AtomicLong();
     private static final AtomicLong ATTACHES_REJECTED = new AtomicLong();
+    private static volatile boolean unregisterZoneResolved;
+    private static volatile Method unregisterZoneMethod;
 
     private VaultChallengeUnloadGuard() {
     }
@@ -233,14 +236,32 @@ public final class VaultChallengeUnloadGuard {
     }
 
     private static void safeUnregisterZoneAndDetach(MinecraftServer server, ChallengeManager manager) {
-        if (server != null && manager instanceof ChallengeManagerZoneAccess zoneAccess) {
-            try {
-                zoneAccess.vhaccelerator$unregisterZone(server);
-            } catch (RuntimeException ignored) {
-                // Best-effort WorldZonesData cleanup without loading chunks in a deleting vault.
+        if (server != null && manager != null) {
+            Method method = resolveUnregisterZoneMethod();
+            if (method != null) {
+                try {
+                    method.invoke(manager, server);
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // Best-effort WorldZonesData cleanup without loading chunks in a deleting vault.
+                }
             }
         }
         safeDetachOnly(manager);
+    }
+
+    private static Method resolveUnregisterZoneMethod() {
+        if (!unregisterZoneResolved) {
+            Method resolved = null;
+            try {
+                resolved = ChallengeManager.class.getDeclaredMethod("unregisterZone", MinecraftServer.class);
+                resolved.setAccessible(true);
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // Unknown Vault build without unregisterZone; step aside cleanly.
+            }
+            unregisterZoneMethod = resolved;
+            unregisterZoneResolved = true;
+        }
+        return unregisterZoneMethod;
     }
 
     private static void safeDetachOnly(ChallengeManager manager) {

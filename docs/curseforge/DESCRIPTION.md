@@ -8,7 +8,8 @@ reduces launch and multiplayer-login work in large Vault Hunters Third Edition,
 Remastered and Wolds Vaults packs. On dedicated servers it cuts startup time and
 memory use. The same jar works on both, and each side works without the other.
 
-**New in 1.3.1 (critical hotfix) & 1.3.0: lighting, worldgen, tick, recipe, network & leak fixes plus full `/vha` commands.**
+**New in 1.3.2, 1.3.1 (critical hotfix) & 1.3.0: Vault challenge crash/freeze fixes, lighting, worldgen, tick, recipe, network & leak fixes plus full `/vha` commands.**
+1.3.2 adds `fixVaultChallengeControllerNpe` to stop Vault Hunters challenge controllers from crashing servers with `NullPointerException` on missing UUIDs/curses/zones and upgrades `ChallengeData`'s manager map for concurrent Vault ticks ([1.3.2 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.3.2)).
 1.3.1 fixes a critical `1.3.0` server crash loop on Vault/dimension unload with Forge `FakePlayer`s and adds `fixVaultChallengeUnloadHang` to prevent Vault Hunters challenge rooms from deadlocking the server on Vault unload/reboot ([1.3.1 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.3.1)).
 1.3.0 adds a zero-leak chunk-border lighting lag fix (server + client), core Minecraft/Forge and
 mod memory-leak fixes (Curios, Spark, PneumaticCraft, SophisticatedCore, Jade, AE2Things), bit-exact
@@ -154,7 +155,7 @@ VH Accelerator's old workaround for it was removed in 1.2.0.
 2. Disable or remove older VH Accelerator jars.
 3. Disable **LaunchFaster**, **Lightspeed**, and **VHClientOptimize** because
    their loading changes overlap VH Accelerator.
-4. Put `VH-Accelerator-1.3.1.jar` in the instance's or server's `mods` folder.
+4. Put `VH-Accelerator-1.3.2.jar` in the instance's or server's `mods` folder.
 5. Launch once to create the configuration and cold caches.
 6. Use later launches and connections when judging warm-cache performance.
 

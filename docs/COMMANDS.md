@@ -240,6 +240,7 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | --- | :---: | --- | :---: | --- | --- |
 | `/vha server fixBuddingCrystalChunkLoad [on\|off\|status]` | **OP 4** | Fix budding crystal freezes | `ON` | Immediate | Prevents server freezes when budding crystal chunks load. |
 | `/vha server fixVaultChallengeUnloadHang [on\|off\|status]` | **OP 4** | Fix challenge unload freezes | `ON` | Immediate | Stops challenge rooms from freezing the server on Vault unload. |
+| `/vha server fixVaultChallengeControllerNpe [on\|off\|status]` | **OP 4** | Fix challenge controller crashes | `ON` | Immediate | Stops uninitialized challenge controllers from crashing the server. |
 | `/vha server optimizeVaultLootCdf [on\|off\|status]` | **OP 4** | Faster Vault loot tables | `ON` | Immediate | Speeds up how Vault Hunters builds its loot odds. |
 | `/vha server lazyCompactVaultLootCdf [on\|off\|status]` | **OP 4** | Compact loot odds (servers) | `ON` | Immediate | Saves about 130 MB of server memory. |
 

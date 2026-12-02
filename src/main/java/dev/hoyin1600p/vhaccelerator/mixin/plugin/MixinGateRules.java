@@ -26,8 +26,11 @@ public final class MixinGateRules {
             // Server correctness fix: select by mod presence; its common setting is read live.
             rule(endsWith(".compat.vaulthunters.CrystalBuddingChunkLoadMixin",
                             ".compat.vaulthunters.ChallengeDataAccessor",
+                            ".compat.vaulthunters.ChallengeDataNullKeyGuardMixin",
                             ".compat.vaulthunters.ChallengeDataUnloadGuardMixin",
-                            ".compat.vaulthunters.ChallengeManagerUnloadGuardMixin"),
+                            ".compat.vaulthunters.ChallengeManagerUnloadGuardMixin",
+                            ".compat.vaulthunters.ChallengeControllerNullGuardMixin",
+                            ".compat.vaulthunters.EliteControllerNullZoneMixin"),
                     (f, in, n) -> f.vaultHuntersLoaded),
             // Both CDF hooks yield to VHAPI, including a present but inactive/pristine overwrite.
             rule(dev.hoyin1600p.vhaccelerator.compat.VaultLootCdfLayouts.MIXIN::equals,

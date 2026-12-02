@@ -32,7 +32,8 @@ class SettingsCommandTogglesTest {
             "optimizeEntityAndNetwork",
             "fixVanillaGameplayBugs",
             "guardTickingCrashExceptions",
-            "fixVaultChallengeUnloadHang"
+            "fixVaultChallengeUnloadHang",
+            "fixVaultChallengeControllerNpe"
     );
 
     @Test
