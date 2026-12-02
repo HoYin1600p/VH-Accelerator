@@ -5,6 +5,20 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-01
+
+Critical server hotfix fixing both the `1.3.0` Vault unload `FakePlayer` crash loop and the Vault Hunters challenge-room unload watchdog freeze (`compatibility.fixVaultChallengeUnloadHang`).
+See [1.3.1 release notes](docs/releases/1.3.1.md).
+
+### Added
+
+- **Vault Hunters challenge-room unload freeze fix (`compatibility.fixVaultChallengeUnloadHang`, common/server, default `true`, live toggle, independent of Compare Mode & optimization master switch):** Prevents Vault Hunters challenge rooms (Elite, Raid, Temple, Wild West, X-Mark, Dragon, Protect Villager, Memory, Horde Rush) from ticking against an already-unloaded, deleting, or closed `VirtualWorld`, which otherwise stalls `ServerChunkCache.getChunk` inside `BlockableEventLoop.managedBlock` until `ServerHangWatchdog` kills the server (and can loop on reboot if orphaned managers remain in `the_vault_Challenges.dat`). Purges orphaned managers for missing or deleting Vault dimensions before `ChallengeData.onServerStart` attaches them (releasing their `WorldZonesData` entries without loading chunks in deleting vaults), refuses to attach new managers to inactive/deleting worlds, detaches active managers on live Vault teardown (`WorldEvent.Unload` while `server.isRunning()` and the dimension is already removed from `server.levels`) before `VirtualWorld.close()` without touching live rooms on normal server stop or singleplayer save-and-quit, and wraps `ChallengeManager`'s `SERVER_TICK` dispatch with an active-world guard. Exposed in the OP-4 **Server** settings tab and `/vha server fixVaultChallengeUnloadHang [on|off|status]`.
+
+### Fixed
+
+- **Crash loop on Vault / world unload with Forge `FakePlayer` (`optimizations.fixVanillaAndForgeMemoryLeaks`):** `FakePlayerAdvancementsCleanup` previously passed `null` to `Connection.setListener(...)` when clearing Forge's static `FakePlayerNetHandler.DUMMY_CONNECTION` during `WorldEvent.Unload`. Vanilla `Connection.setListener` rejects `null` via `Validate.notNull(packetListener, "packetListener")`, throwing a `NullPointerException` inside `VirtualWorlds.deregister` / `VirtualWorlds.tickDeletions` and crashing dedicated servers (or triggering a restart crash loop on pending Vault deletions). `FakePlayerAdvancementsCleanup` now installs a stateless non-null no-op `PacketListener` sentinel, leaves `FakePlayerNetHandler.player` intact during unload, and guards dummy-connection cleanup defensively so memory-leak cleanup can never abort world unload.
+- **`Varint21` packet-framing compatibility (`optimizations.optimizeEntityAndNetwork`):** `Varint21FrameDecoderMixin` and `Varint21LengthFieldPrependerMixin` now also step aside automatically when a packet-size limit mod is installed (`packetfixer`, `xlpackets`, `xlpacket`, `connectivity`, `biggerpacketsplease`, `packetsizedoubler`, `packet_size_doubler`, `randompatches`) so raised frame limits are preserved (`FriendlyByteBufVarIntMixin` remains active).
+
 ## [1.3.0] - 2026-11-30
 
 Zero-leak chunk-border lighting lag fix, core and mod memory-leak fixes, bit-exact worldgen/structure/chunk-fill/server-tick/recipe/entity/network speedups, packet and NBT crash hardening, five curated vanilla 1.18.2 bug fixes, opt-in ticking crash quarantine, hardened update checking, and OP-4 `/vha server` plus `/vha client` command toggles with `docs/COMMANDS.md`.

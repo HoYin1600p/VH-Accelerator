@@ -163,6 +163,17 @@ public final class GateFactsDiscovery {
             );
             b.plutoLoaded = modList != null
                     && modList.getModFileById("pluto") != null;
+            b.packetSizeModLoaded = modList != null && (
+                    modList.getModFileById("packetfixer") != null
+                            || modList.getModFileById("xlpackets") != null
+                            || modList.getModFileById("xlpacket") != null
+                            || modList.getModFileById("connectivity") != null
+                            || modList.getModFileById("biggerpacketsplease") != null
+                            || modList.getModFileById("packetsizedoubler") != null
+                            || modList.getModFileById("packet_size_doubler") != null
+                            || modList.getModFileById("randompatches") != null
+                            || modList.getModFileById("notenoughbandwidth") != null
+            );
             b.neruinaLoaded = modList != null && (
                     modList.getModFileById("neruina") != null
                             || modList.getModFileById("errormanager") != null

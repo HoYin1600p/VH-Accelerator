@@ -109,6 +109,7 @@ final class GateFactsBuilder {
     boolean vmpLoaded;
     boolean kryptonLoaded;
     boolean plutoLoaded;
+    boolean packetSizeModLoaded;
     boolean fixVanillaGameplayBugs;
     boolean guardTickingCrashExceptions;
     boolean neruinaLoaded;

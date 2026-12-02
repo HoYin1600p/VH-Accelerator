@@ -3,7 +3,7 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.18.2-62b47a)](https://www.minecraft.net/)
 [![Forge](https://img.shields.io/badge/Forge-40.3.11%2B-e04e39)](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.18.2.html)
 [![License](https://img.shields.io/badge/License-LGPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-1.3.0-7b68ee)](docs/releases/1.3.0.md)
+[![Release](https://img.shields.io/badge/Release-1.3.1-7b68ee)](docs/releases/1.3.1.md)
 
 VH Accelerator is a Forge 1.18.2 performance mod for large Vault Hunters
 packs, for clients and dedicated servers. Its tested client paths reduce launch
@@ -115,7 +115,7 @@ to supply native models and blockstates through VHA.
 1. Install Minecraft 1.18.2 with Forge 40.3.11 or newer in the 40.x line.
 2. Remove or disable LaunchFaster, Lightspeed, and VHClientOptimize. They
    overlap paths now owned by VH Accelerator.
-3. Place `VH-Accelerator-1.3.0.jar` in the instance's `mods` directory.
+3. Place `VH-Accelerator-1.3.1.jar` in the instance's `mods` directory.
 4. Launch once to create the configuration and validated cache directory.
 5. Keep the default configuration for the first stability test.
 
@@ -268,6 +268,7 @@ Current compatibility details:
 
 | Document | Purpose |
 | --- | --- |
+| [Release notes 1.3.1](docs/releases/1.3.1.md) | Critical hotfix for Vault unload `FakePlayer` crash loop and challenge room unload server freezes |
 | [Release notes 1.3.0](docs/releases/1.3.0.md) | Zero-leak chunk lighting, worldgen/tick/recipe/network speedups, leak & bug fixes, OP-4 `/vha` commands |
 | [Release notes 1.2.1](docs/releases/1.2.1.md) | Vault 22.0.x compat, Xaero update suppression, KubeJS fixes and Nov 2026 ModernFix backports |
 | [Release notes 1.2.0](docs/releases/1.2.0.md) | Dedicated-server startup, memory, stability and operator settings |

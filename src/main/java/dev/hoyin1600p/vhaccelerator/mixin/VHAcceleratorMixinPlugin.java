@@ -171,7 +171,8 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
                 Map.entry("optimizations.indexCraftTweakerRecipeRemovals", BootstrapCommonConfig.bool("optimizations", "indexCraftTweakerRecipeRemovals", true)),
                 Map.entry("optimizations.lazyBlockStatePropertyCodecs", BootstrapCommonConfig.bool("optimizations", "lazyBlockStatePropertyCodecs", true)),
                 Map.entry("optimizations.presizeBlockStateIdMap", BootstrapCommonConfig.bool("optimizations", "presizeBlockStateIdMap", true)),
-                Map.entry("compatibility.fixBuddingCrystalChunkLoad", BootstrapCommonConfig.bool("compatibility", "fixBuddingCrystalChunkLoad", true))));
+                Map.entry("compatibility.fixBuddingCrystalChunkLoad", BootstrapCommonConfig.bool("compatibility", "fixBuddingCrystalChunkLoad", true)),
+                Map.entry("compatibility.fixVaultChallengeUnloadHang", BootstrapCommonConfig.bool("compatibility", "fixVaultChallengeUnloadHang", true))));
         Map<String, String> versions = new LinkedHashMap<>();
         try {
             LoadingModList discovered = LoadingModList.get();

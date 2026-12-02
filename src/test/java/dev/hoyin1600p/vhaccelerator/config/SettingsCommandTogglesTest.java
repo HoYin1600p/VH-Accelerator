@@ -31,7 +31,8 @@ class SettingsCommandTogglesTest {
             "optimizeStructureAndChunkGen",
             "optimizeEntityAndNetwork",
             "fixVanillaGameplayBugs",
-            "guardTickingCrashExceptions"
+            "guardTickingCrashExceptions",
+            "fixVaultChallengeUnloadHang"
     );
 
     @Test

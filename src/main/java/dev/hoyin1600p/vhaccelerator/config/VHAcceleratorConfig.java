@@ -64,6 +64,7 @@ public final class VHAcceleratorConfig {
         public final ForgeConfigSpec.BooleanValue optimizeVaultLootCdf;
         public final ForgeConfigSpec.BooleanValue lazyCompactVaultLootCdf;
         public final ForgeConfigSpec.BooleanValue fixBuddingCrystalChunkLoad;
+        public final ForgeConfigSpec.BooleanValue fixVaultChallengeUnloadHang;
         public final ForgeConfigSpec.BooleanValue trimDecocraftModels;
         public final ForgeConfigSpec.BooleanValue compactFerriteCorePropertyMaps;
         public final ForgeConfigSpec.BooleanValue compactBuildingGadgetsTemplates;
@@ -102,6 +103,15 @@ public final class VHAcceleratorConfig {
                     "Integrated and dedicated server. Read live; no restart required.",
                     "Independent of Compare Mode and the optimization master switch: this is a correctness fix.")
                     .define("fixBuddingCrystalChunkLoad", true);
+            fixVaultChallengeUnloadHang = builder.comment(
+                    "Prevents Vault Hunters challenge rooms (Elite, Raid, Temple, Wild West, X-Mark, Dragon,",
+                    "Protect Villager, Memory, Horde Rush) from ticking against an unloaded, deleting, or closed",
+                    "VirtualWorld, which otherwise deadlocks ServerChunkCache.getChunk in managedBlock until",
+                    "watchdog kills the server. Purges orphaned managers for missing/deleting Vaults on boot,",
+                    "detaches active managers on WorldEvent.Unload before world.close(), and guards server ticks.",
+                    "Integrated and dedicated server. Read live; no restart required.",
+                    "Independent of Compare Mode and the optimization master switch: this is a correctness fix.")
+                    .define("fixVaultChallengeUnloadHang", true);
             deferTargetDummyDispenserRegistration = builder.comment(
                     "Fixes Target Dummy 1.18-1.5.2 writing the shared dispenser map during parallel setup.",
                     "Queues only its dispenser registration onto Forge's synchronous setup work.",
@@ -584,6 +594,14 @@ public final class VHAcceleratorConfig {
         }
         return BootstrapCommonConfig.bool("optimizations", "enableCommonOptimizations", true)
                 && BootstrapCommonConfig.bool("compatibility", "fixModMemoryLeaks", true);
+    }
+
+    /** Correctness fix; read live, independent of Compare Mode and the optimization master switch. */
+    public static boolean fixVaultChallengeUnloadHangEnabled() {
+        if (COMMON_SPEC.isLoaded()) {
+            return COMMON.fixVaultChallengeUnloadHang.get();
+        }
+        return BootstrapCommonConfig.bool("compatibility", "fixVaultChallengeUnloadHang", true);
     }
 
     public static boolean compareModeEnabled() {

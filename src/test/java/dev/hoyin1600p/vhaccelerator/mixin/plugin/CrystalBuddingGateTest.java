@@ -42,11 +42,39 @@ class CrystalBuddingGateTest {
     }
 
     @Test
+    void challengeUnloadGuardMixinsNeedOnlyVaultPresenceOnEitherPhysicalSide() {
+        GateInputs inputs = (GateInputs) Proxy.newProxyInstance(GateInputs.class.getClassLoader(),
+                new Class<?>[] {GateInputs.class}, (proxy, method, args) -> {
+                    throw new AssertionError("Unexpected gate input: " + method.getName());
+                });
+        for (String mixin : List.of(
+                "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeDataAccessor",
+                "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeDataUnloadGuardMixin",
+                "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeManagerUnloadGuardMixin")) {
+            for (boolean client : new boolean[] {false, true}) {
+                for (boolean vault : new boolean[] {false, true}) {
+                    GateFactsBuilder facts = new GateFactsBuilder();
+                    facts.physicalClient = client;
+                    facts.vaultHuntersLoaded = vault;
+                    assertEquals(vault, new MixinGateRules(facts.build(), inputs).shouldApply(mixin),
+                            mixin + " client=" + client + " vault=" + vault);
+                }
+            }
+        }
+    }
+
+    @Test
     void commonCorrectnessSettingDefaultsOnWithoutRestart() {
         ForgeConfigSpec.ValueSpec spec = VHAcceleratorConfig.COMMON_SPEC.getSpec().get(
                 List.of("compatibility", "fixBuddingCrystalChunkLoad"));
         assertEquals(Boolean.TRUE, spec.getDefault());
         assertFalse(spec.needsWorldRestart());
         assertTrue(spec.getComment().contains("Read live"));
+
+        ForgeConfigSpec.ValueSpec challengeSpec = VHAcceleratorConfig.COMMON_SPEC.getSpec().get(
+                List.of("compatibility", "fixVaultChallengeUnloadHang"));
+        assertEquals(Boolean.TRUE, challengeSpec.getDefault());
+        assertFalse(challengeSpec.needsWorldRestart());
+        assertTrue(challengeSpec.getComment().contains("Read live"));
     }
 }

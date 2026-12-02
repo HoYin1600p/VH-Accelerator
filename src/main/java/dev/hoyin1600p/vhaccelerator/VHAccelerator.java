@@ -72,6 +72,8 @@ public final class VHAccelerator {
         MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.leaks.FakePlayerAdvancementsCleanup::onServerStopped);
         MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultChallengeUnloadEvents::onWorldUnload);
+        MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.modleaks.ModLeakCleanup::onEntityLeaveWorld);
         MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.modleaks.ModLeakCleanup::onWorldUnload);

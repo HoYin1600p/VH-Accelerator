@@ -133,6 +133,7 @@ public final class GateFacts {
     final boolean vmpLoaded;
     final boolean kryptonLoaded;
     final boolean plutoLoaded;
+    final boolean packetSizeModLoaded;
     final boolean fixVanillaGameplayBugs;
     final boolean guardTickingCrashExceptions;
     final boolean neruinaLoaded;
@@ -245,6 +246,7 @@ public final class GateFacts {
         this.vmpLoaded = builder.vmpLoaded;
         this.kryptonLoaded = builder.kryptonLoaded;
         this.plutoLoaded = builder.plutoLoaded;
+        this.packetSizeModLoaded = builder.packetSizeModLoaded;
         this.fixVanillaGameplayBugs = builder.fixVanillaGameplayBugs;
         this.guardTickingCrashExceptions = builder.guardTickingCrashExceptions;
         this.neruinaLoaded = builder.neruinaLoaded;

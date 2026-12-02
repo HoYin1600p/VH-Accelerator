@@ -16,6 +16,15 @@ import net.minecraft.world.level.block.state.BlockState;
  * <p>Opt-in only ({@code optimizations.guardTickingCrashExceptions = false} by default).
  * Fatal JVM errors ({@link VirtualMachineError}, {@link ThreadDeath}, {@link LinkageError})
  * and {@link Player} ticks are never swallowed.
+ *
+ * <p>Known opt-in edge cases:
+ * <ul>
+ *   <li>A passenger ticks inside its vehicle's {@code guardEntityTick} call, so an exception
+ *       thrown by a passenger quarantines the riding vehicle rather than only the passenger.</li>
+ *   <li>If an entity or block-entity ticker throws after pushing onto Minecraft's active
+ *       {@code ProfilerFiller}, the profiler stack can keep an unmatched push until the
+ *       profiler session ends (only observable while profiling is active).</li>
+ * </ul>
  */
 public final class TickCrashGuardSupport {
     private static final LongAdder ENTITIES_QUARANTINED = new LongAdder();

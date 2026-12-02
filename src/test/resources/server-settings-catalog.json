@@ -24,6 +24,11 @@
     "category": "vault",
     "restart": false
   },
+  "compatibility.fixVaultChallengeUnloadHang": {
+    "default": true,
+    "category": "vault",
+    "restart": false
+  },
   "compatibility.optimizeVaultLootCdf": {
     "default": true,
     "category": "vault",

@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,6 +36,24 @@ public final class FakePlayerAdvancementsCleanup {
     private static final Map<UUID, PlayerAdvancements> FAKE_ADVANCEMENTS = new ConcurrentHashMap<>();
     private static volatile boolean dummyConnectionLookupAttempted;
     private static volatile Connection dummyConnection;
+
+    /**
+     * Stateless sentinel installed on Forge's static {@code FakePlayerNetHandler.DUMMY_CONNECTION}
+     * when detaching a {@link FakePlayer} from an unloading level. {@link Connection#setListener}
+     * rejects {@code null} via {@code Validate.notNull}, so installing this sentinel breaks the
+     * strong reference chain to the old {@code FakePlayerNetHandler}/{@link FakePlayer}/level
+     * without throwing or leaving {@code getPacketListener()} null.
+     */
+    private static final PacketListener NOOP_PACKET_LISTENER = new PacketListener() {
+        @Override
+        public void onDisconnect(Component reason) {
+        }
+
+        @Override
+        public Connection getConnection() {
+            return dummyConnection;
+        }
+    };
 
     private FakePlayerAdvancementsCleanup() {
     }
@@ -132,19 +151,33 @@ public final class FakePlayerAdvancementsCleanup {
      * level (or unconditionally when {@code unloadingLevel == null} at server stop).
      */
     private static void clearDummyConnectionIfMatching(LevelAccessor unloadingLevel) {
-        Connection connection = resolveDummyConnection();
+        clearDummyConnectionIfMatching(resolveDummyConnection(), unloadingLevel);
+    }
+
+    static boolean clearDummyConnectionIfMatching(Connection connection, LevelAccessor unloadingLevel) {
         if (connection == null) {
-            return;
+            return false;
         }
-        PacketListener listener = connection.getPacketListener();
-        if (listener instanceof ServerGamePacketListenerImpl gameListener) {
-            ServerPlayer player = gameListener.player;
-            if (player instanceof FakePlayer
-                    && (unloadingLevel == null || player.level == unloadingLevel)) {
-                gameListener.player = null;
-                connection.setListener(null);
+        try {
+            PacketListener listener = connection.getPacketListener();
+            if (listener instanceof ServerGamePacketListenerImpl gameListener) {
+                ServerPlayer player = gameListener.player;
+                if (player instanceof FakePlayer
+                        && (unloadingLevel == null || player.level == unloadingLevel)) {
+                    connection.setListener(NOOP_PACKET_LISTENER);
+                    return true;
+                }
             }
+        } catch (RuntimeException failure) {
+            VHAccelerator.LOGGER.warn(
+                    "[VHA][CoreLeaks] Skipped FakePlayer dummy-connection cleanup on world unload: {}",
+                    failure.toString());
         }
+        return false;
+    }
+
+    static PacketListener noopPacketListenerForTests() {
+        return NOOP_PACKET_LISTENER;
     }
 
     private static Connection resolveDummyConnection() {

@@ -205,7 +205,7 @@ Local diagnostic shorthands (run on your client in multiplayer, or in singleplay
 
 ## 2. Server Commands
 
-Server commands run on the dedicated server (console or in-game with operator permissions) and also work in singleplayer when cheats are enabled. Every `/vha server ...` toggle requires **OP level 4**, writes atomically to `config/vhaccelerator-common.toml` through the same service as the OP-4 **Server** settings tab, and records an audit line in the server log. There are **98** toggles available under `/vha server <setting> [on|off|status]`.
+Server commands run on the dedicated server (console or in-game with operator permissions) and also work in singleplayer when cheats are enabled. Every `/vha server ...` toggle requires **OP level 4**, writes atomically to `config/vhaccelerator-common.toml` through the same service as the OP-4 **Server** settings tab, and records an audit line in the server log. There are **99** toggles available under `/vha server <setting> [on|off|status]`.
 
 ### Server Overview & Administrative Commands
 
@@ -239,6 +239,7 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | Command | Permission | Setting Name | Default | Timing | What it does |
 | --- | :---: | --- | :---: | --- | --- |
 | `/vha server fixBuddingCrystalChunkLoad [on\|off\|status]` | **OP 4** | Fix budding crystal freezes | `ON` | Immediate | Prevents server freezes when budding crystal chunks load. |
+| `/vha server fixVaultChallengeUnloadHang [on\|off\|status]` | **OP 4** | Fix challenge unload freezes | `ON` | Immediate | Stops challenge rooms from freezing the server on Vault unload. |
 | `/vha server optimizeVaultLootCdf [on\|off\|status]` | **OP 4** | Faster Vault loot tables | `ON` | Immediate | Speeds up how Vault Hunters builds its loot odds. |
 | `/vha server lazyCompactVaultLootCdf [on\|off\|status]` | **OP 4** | Compact loot odds (servers) | `ON` | Immediate | Saves about 130 MB of server memory. |
 

@@ -185,8 +185,10 @@ dependencies.add('eventBusWrapperFixture', 'net.minecraftforge:eventbus:5.0.3') 
 
 tasks.named('test') {
     inputs.files(eventBusWrapperFixture).withPropertyName('eventBusWrapperOriginalJar')
+    inputs.files(configurations.vaultApi).withPropertyName('vaultApiJar')
     doFirst {
         systemProperty 'eventbus.wrapper.jar', eventBusWrapperFixture.singleFile.absolutePath
+        systemProperty 'vha.test.vaultApiJar', configurations.vaultApi.singleFile.absolutePath
     }
     // Tests tagged "stress" (deliberately racy red arms) run only with -Pstress, and then alone.
     useJUnitPlatform {

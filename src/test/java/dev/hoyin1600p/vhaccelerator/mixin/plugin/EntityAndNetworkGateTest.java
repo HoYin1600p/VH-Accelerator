@@ -115,6 +115,18 @@ class EntityAndNetworkGateTest {
         for (String mixin : KRYPTON_MIXINS) {
             assertFalse(plutoRules.shouldApply(mixin));
         }
+
+        GateFactsBuilder withPacketSizeMod = baseline(false);
+        withPacketSizeMod.packetSizeModLoaded = true;
+        MixinGateRules packetSizeRules = new MixinGateRules(withPacketSizeMod.build(), NO_BACKPORTS);
+        assertTrue(packetSizeRules.shouldApply(COLLIDE_MIXIN));
+        assertTrue(packetSizeRules.shouldApply(TRACKED_RANGE_MIXIN));
+        assertTrue(packetSizeRules.shouldApply(KRYPTON_MIXINS.get(0)),
+                "FriendlyByteBufVarIntMixin should remain active with packet-size mods");
+        assertFalse(packetSizeRules.shouldApply(KRYPTON_MIXINS.get(1)),
+                "Varint21FrameDecoderMixin must yield to packet-size mods");
+        assertFalse(packetSizeRules.shouldApply(KRYPTON_MIXINS.get(2)),
+                "Varint21LengthFieldPrependerMixin must yield to packet-size mods");
     }
 
     @Test

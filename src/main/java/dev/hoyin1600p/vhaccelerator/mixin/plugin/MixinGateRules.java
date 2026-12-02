@@ -24,7 +24,10 @@ public final class MixinGateRules {
             rule(endsWith(".compat.targetdummy.TargetDummySetupMixin"),
                     (f, in, n) -> f.targetDummySetupFix),
             // Server correctness fix: select by mod presence; its common setting is read live.
-            rule(endsWith(".compat.vaulthunters.CrystalBuddingChunkLoadMixin"),
+            rule(endsWith(".compat.vaulthunters.CrystalBuddingChunkLoadMixin",
+                            ".compat.vaulthunters.ChallengeDataAccessor",
+                            ".compat.vaulthunters.ChallengeDataUnloadGuardMixin",
+                            ".compat.vaulthunters.ChallengeManagerUnloadGuardMixin"),
                     (f, in, n) -> f.vaultHuntersLoaded),
             // Both CDF hooks yield to VHAPI, including a present but inactive/pristine overwrite.
             rule(dev.hoyin1600p.vhaccelerator.compat.VaultLootCdfLayouts.MIXIN::equals,
@@ -136,6 +139,11 @@ public final class MixinGateRules {
             rule(endsWith(".mixin.entitynet.TrackedEntityFastRangeMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.optimizeEntityAndNetwork && !f.vmpLoaded),
+            rule(endsWith(".mixin.entitynet.Varint21FrameDecoderMixin",
+                            ".mixin.entitynet.Varint21LengthFieldPrependerMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeEntityAndNetwork
+                            && !f.kryptonLoaded && !f.plutoLoaded && !f.packetSizeModLoaded),
             rule(contains(".mixin.entitynet."),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.optimizeEntityAndNetwork && !f.kryptonLoaded && !f.plutoLoaded),

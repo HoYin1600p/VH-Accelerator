@@ -17,6 +17,7 @@ public final class ServerSettingCatalog {
             new Entry("cacheLaunchVoxelShapes", "launch", List.of("optimizations", "cacheLaunchVoxelShapes"), true),
             new Entry("cacheResourceListing", "launch", List.of("optimizations", "cacheResourceListing"), false),
             new Entry("fixBuddingCrystalChunkLoad", "vault", List.of("compatibility", "fixBuddingCrystalChunkLoad"), false),
+            new Entry("fixVaultChallengeUnloadHang", "vault", List.of("compatibility", "fixVaultChallengeUnloadHang"), false),
             new Entry("optimizeVaultLootCdf", "vault", List.of("compatibility", "optimizeVaultLootCdf"), false),
             new Entry("lazyCompactVaultLootCdf", "vault", List.of("compatibility", "lazyCompactVaultLootCdf"), false),
             new Entry("deferTargetDummyDispenserRegistration", "compat", List.of("compatibility", "deferTargetDummyDispenserRegistration"), true),

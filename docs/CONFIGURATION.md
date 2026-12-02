@@ -144,6 +144,7 @@ settings is shortened.
 | Common config setting | Default | Effect |
 | --- | --- | --- |
 | `compatibility.fixBuddingCrystalChunkLoad` | `true` | Schedules Vault Hunters' first budding crystal growth one game tick after loading and skips neighbours in unloaded chunks, preventing synchronous chunk loads during chunk loading. |
+| `compatibility.fixVaultChallengeUnloadHang` | `true` | Purges orphaned Vault Hunters challenge managers for missing or deleting Vaults on server start, detaches active challenge managers on `WorldEvent.Unload` before `VirtualWorld.close()`, and guards `ChallengeManager` ticks against unloaded/deleting/closed worlds so `ServerChunkCache.getChunk` cannot deadlock in `managedBlock`. |
 
 Applies on dedicated servers and in singleplayer. The setting is read live;
 no restart is required. It remains active in Compare Mode and with common
