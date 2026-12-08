@@ -113,6 +113,9 @@ public final class CommonCompatibilityLayouts {
         if (dev.hoyin1600p.vhaccelerator.compat.worldzones.WorldZonesLayouts.GROUP.equals(group)) {
             return dev.hoyin1600p.vhaccelerator.compat.worldzones.WorldZonesLayouts.contract();
         }
+        if (dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.isGroup(group)) {
+            return dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.contract();
+        }
         if (StartupAdapterLayouts.isGroup(group)) return StartupAdapterLayouts.contract(group);
         if (VaultLootCdfLayouts.GROUP.equals(group)) return VaultLootCdfLayouts.contract();
         if (VaultLootCdfLayouts.LAZY_GROUP.equals(group)) return VaultLootCdfLayouts.lazyContract();

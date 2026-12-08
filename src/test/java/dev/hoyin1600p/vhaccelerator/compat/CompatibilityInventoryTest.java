@@ -54,15 +54,21 @@ class CompatibilityInventoryTest {
                     if (method.invisibleAnnotations != null) annotations.addAll(method.invisibleAnnotations);
                     var injections = annotations.stream().filter(annotation -> annotation.desc.startsWith("Lorg/spongepowered/asm/mixin/"))
                             .map(CompatibilityInventoryTest::annotation).toList();
-                    if (!injections.isEmpty()) sites.add(Map.of("handler", method.name + method.desc, "annotations", injections));
+                    if (!injections.isEmpty()) sites.add(orderedMap("handler", method.name + method.desc, "annotations", injections));
                 }
-                members.add(Map.of("mixin", mixin, "registeredSides", sides.get(mixin),
-                        "targets", MixinTargetPreflight.targets(node), "declaredFields", node.fields.stream()
-                                .map(field -> field.name + ":" + field.desc).toList(), "injectionSites", sites));
+                members.add(orderedMap(
+                        "mixin", mixin,
+                        "registeredSides", sides.get(mixin),
+                        "targets", MixinTargetPreflight.targets(node),
+                        "declaredFields", node.fields.stream().map(field -> field.name + ":" + field.desc).toList(),
+                        "injectionSites", sites));
             }
             walker.walk();
-            inventories.put(group.getKey(), Map.of("members", members, "gatePolicy", policy(group.getKey()),
-                    "helperClasses", List.copyOf(walker.classes.keySet()), "methodReachability", walker.visited.stream()
+            inventories.put(group.getKey(), orderedMap(
+                    "members", members,
+                    "gatePolicy", new java.util.TreeMap<>(policy(group.getKey())),
+                    "helperClasses", List.copyOf(walker.classes.keySet()),
+                    "methodReachability", walker.visited.stream()
                             .map(ref -> ref.owner + "." + ref.name + ref.descriptor).sorted().toList(),
                     "configurationAccessors", walker.config.stream().sorted().toList(),
                     "externalMemberDependencies", walker.external.stream().sorted().toList(),
@@ -75,16 +81,27 @@ class CompatibilityInventoryTest {
             policySources.put(source, java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                     .digest(normalized.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         }
-        Map<String, Object> result = Map.of("schemaVersion", 1, "groups", inventories, "gatePolicySourceSha256", policySources,
+        Map<String, Object> result = orderedMap(
+                "schemaVersion", 1,
+                "groups", inventories,
+                "gatePolicySourceSha256", policySources,
                 "runtimeEvidence", "Per-boot versions, gate facts, settings, preflight and application/use records are authoritative; declarations do not authorize a server exception",
                 "sideEligibility", "registeredSides is registration only; MixinGateRules remains authoritative and rejects client-dependent hooks on dedicated servers");
         if ("1".equals(System.getenv("VHA_REGENERATE_COMPAT_INVENTORY"))) {
             Files.createDirectories(OUTPUT.getParent());
-            Files.writeString(OUTPUT, gson.toJson(result) + System.lineSeparator());
+            Files.writeString(OUTPUT, gson.toJson(result) + "\n");
         }
         assertEquals(JsonParser.parseString(Files.readString(OUTPUT)), gson.toJsonTree(result),
                 "Regenerate with VHA_REGENERATE_COMPAT_INVENTORY=1 after intentional declaration/helper changes");
         assertTrue(inventories.size() >= 30);
+    }
+
+    private static Map<String, Object> orderedMap(Object... keyValues) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < keyValues.length; i += 2) {
+            map.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return map;
     }
 
     private static Object annotation(AnnotationNode value) {
@@ -118,7 +135,10 @@ class CompatibilityInventoryTest {
             case "kubejs" -> "kubejs=1802.5.5-build.569";
             case "copycats" -> "copycats:presence";
             case "leaks" -> "minecraft=1.18.2; ItemStackEmptyRepresentation steps aside when Vault MixinItemStack ships keepEmptyStacksFreeOfEntityLinks";
-            case "modleaks" -> "curios:presence, spark:presence, pneumaticcraft:presence by member; require=0 guards forward compatibility";
+            case "modleaks.CuriosPlayerCloneLeakMixin" -> "curios:presence; isolated mod memory-leak fix; require=0 guards forward compatibility";
+            case "modleaks.SparkServerPluginLeakMixin" -> "spark:presence; isolated mod memory-leak fix; require=0 guards forward compatibility";
+            case "modleaks.PncProgrammableControllerLeakMixin" -> "pneumaticcraft:presence; isolated mod memory-leak fix; require=0 guards forward compatibility";
+            case "modleaks.VaultIntegrationsAltarConduitLeakMixin" -> "vaultintegrations:presence AND ae2:presence AND refinedstorage:presence; ASM preflight requires AltarConduitNode extending RS NetworkNode";
             case "terrablender" -> "terrablender:presence; require=0 guards forward compatibility";
             case "targetdummy" -> "dummmmmmy=1.18-1.5.2";
             case "create" -> "create=0.5.1.i";
@@ -142,6 +162,35 @@ class CompatibilityInventoryTest {
             case "sophisticated" -> "the_vault:presence AND sophisticatedcore:presence";
             case "supplementaries" -> "the_vault:presence AND supplementaries:presence";
             case "vaulthunters" -> "the_vault:presence; DecoratorCascadeRun additionally requires old modifier bytecode without getModifierGroup or stacksOf";
+            case "vaulthunters.challenge_unload",
+                 "vaulthunters.modifiers_tick",
+                 "vaulthunters.event_dispatch",
+                 "vaulthunters.AbstractTextureAtlasHolderMixin",
+                 "vaulthunters.CascadeFilterFirstMixin",
+                 "vaulthunters.ChallengeControllerNullGuardMixin",
+                 "vaulthunters.ChallengeDataNullKeyGuardMixin",
+                 "vaulthunters.CrystalBuddingChunkLoadMixin",
+                 "vaulthunters.EliteControllerNullZoneMixin",
+                 "vaulthunters.GroupUtilsMixin",
+                 "vaulthunters.ModifiersViewCacheMixin",
+                 "vaulthunters.SmeltingJeiRecipesMixin",
+                 "vaulthunters.TieredLootTableGeneratorCdfMixin",
+                 "vaulthunters.TooltipConfigMixin" -> "the_vault:presence; isolated Vault Hunters compatibility unit";
+            case "vaulthunters.DeadVaultLoginRescueMixin" -> "the_vault:presence; ASM preflight verifies VirtualWorlds, VirtualWorld, ServerVaults, Vault.FINISHED, and IDataObject";
+            case "refinedstorage.crafting_save" -> "refinedstorage:presence; ASM preflight verifies CraftingManager, ICraftingTask, and ICraftingPattern";
+            case "refinedstorage.unloaded_chunks" -> "refinedstorage:presence; ASM preflight verifies Network, INetwork, NetworkNodeGraph, Operator, NetworkListener, NetworkNode, and NetworkUtils";
+            case "quark" -> "quark:presence; ASM preflight verifies ModuleFinder.getFoundModules and ModuleLoader.findModules";
+            case "vaulthunters.DecoratorCascadeRunMixin" -> "the_vault:presence; requires old modifier bytecode without getModifierGroup or stacksOf";
+            case "vaulthunters.vaultgen",
+                 "vaulthunters.vaultgen.template_loading",
+                 "vaulthunters.vaultgen.streaming_nbt",
+                 "vaulthunters.vaultgen.prefetch",
+                 "vaulthunters.vaultgen.generator_pool",
+                 "vaulthunters.vaultgen.section_slicing",
+                 "vaulthunters.vaultgen.section_eviction",
+                 "vaulthunters.vaultgen.section_placement",
+                 "vaulthunters.vaultgen.partial_block_state",
+                 "vaulthunters.vaultgen.tile_mapper" -> "the_vault:presence; per-subsystem preflight with reviewed method fingerprints and helper linkage checks";
             case "modelbake.Ae2ModelBakeMixin" -> "ae2:presence";
             case "modelbake.CableTiersModelBakeMixin" -> "cabletiers=1.18.2-0.56";
             case "modelbake.CloudStorageModelBakeMixin" -> "cloudstorage=1.1.0";
@@ -157,8 +206,15 @@ class CompatibilityInventoryTest {
             case "farsight" -> "VRO owns when META-INF/vro-features/farsight-chunk-bound is declared";
             case "ferritecore" -> group.contains(".mixin.client.") ? "VRO owns face compaction when installed" : "FerriteCore owns FastMap; VHA removes the view only";
             case "buildscape" -> "ModernFix dynamic resources blocks VHA interop; unknown dynamic setting blocks it too";
-            case "modleaks" -> "AllTheLeaks owns overlapping mod memory-leak fixes when installed";
+            case "modleaks.CuriosPlayerCloneLeakMixin",
+                 "modleaks.SparkServerPluginLeakMixin",
+                 "modleaks.PncProgrammableControllerLeakMixin" -> "AllTheLeaks owns overlapping mod memory-leak fixes when installed";
+            case "modleaks.VaultIntegrationsAltarConduitLeakMixin" -> "AllTheLeaks does not patch vaultintegrations; remains active alongside AllTheLeaks";
             case "terrablender" -> "TerraBlenderFix owns TerraBlender surface-rule optimization when installed";
+            case "vaulthunters.DeadVaultLoginRescueMixin" -> "MasuCraftFixes owns dead-vault login rescue when installed";
+            case "refinedstorage.crafting_save" -> "MasuCraftFixes or RSChunkFix owns Refined Storage crafting-task save preservation when installed";
+            case "refinedstorage.unloaded_chunks" -> "MasuCraftFixes, RSChunkFix, or VaultIntegrations (when REFINED_STORAGE_NO_FORCED_CHUNK_LOADS is active) owns Refined Storage unloaded-chunk handling";
+            case "quark" -> "MasuCraftFixes owns Quark deterministic module registration ordering when installed";
             default -> "no additional competing owner declared by the existing compatibility gate; runtime feature guards may decline work";
         };
         return Map.of("supportedModPolicy", mods, "versionInterpretation", "presence means existing gate does not pin an exact version; installed version and whole-group layout preflight are recorded per boot",

@@ -19,8 +19,22 @@ public final class ServerSettingCatalog {
             new Entry("fixBuddingCrystalChunkLoad", "vault", List.of("compatibility", "fixBuddingCrystalChunkLoad"), false),
             new Entry("fixVaultChallengeUnloadHang", "vault", List.of("compatibility", "fixVaultChallengeUnloadHang"), false),
             new Entry("fixVaultChallengeControllerNpe", "vault", List.of("compatibility", "fixVaultChallengeControllerNpe"), false),
+            new Entry("fixDeadVaultLoginRescue", "vault", List.of("compatibility", "fixDeadVaultLoginRescue"), true),
             new Entry("optimizeVaultLootCdf", "vault", List.of("compatibility", "optimizeVaultLootCdf"), false),
             new Entry("lazyCompactVaultLootCdf", "vault", List.of("compatibility", "lazyCompactVaultLootCdf"), false),
+            new Entry("optimizeVaultGeneration", "vault", List.of("compatibility", "optimizeVaultGeneration"), true),
+            new Entry("optimizeVaultTemplateLoading", "vault", List.of("compatibility", "optimizeVaultTemplateLoading"), true),
+            new Entry("optimizeVaultStreamingNbtLoad", "vault", List.of("compatibility", "optimizeVaultStreamingNbtLoad"), true),
+            new Entry("optimizeVaultRoomCachePrefetch", "vault", List.of("compatibility", "optimizeVaultRoomCachePrefetch"), true),
+            new Entry("optimizeVaultJigsawPrefetch", "vault", List.of("compatibility", "optimizeVaultJigsawPrefetch"), true),
+            new Entry("optimizeVaultGeneratorPool", "vault", List.of("compatibility", "optimizeVaultGeneratorPool"), true),
+            new Entry("optimizeVaultBedrockEmptyEntitySkip", "vault", List.of("compatibility", "optimizeVaultBedrockEmptyEntitySkip"), false),
+            new Entry("optimizeVaultUniformBedrockFill", "vault", List.of("compatibility", "optimizeVaultUniformBedrockFill"), false),
+            new Entry("optimizeVaultSectionSlicing", "vault", List.of("compatibility", "optimizeVaultSectionSlicing"), true),
+            new Entry("optimizeVaultSectionEviction", "vault", List.of("compatibility", "optimizeVaultSectionEviction"), true),
+            new Entry("optimizeVaultSectionPlacement", "vault", List.of("compatibility", "optimizeVaultSectionPlacement"), true),
+            new Entry("optimizeVaultPartialBlockState", "vault", List.of("compatibility", "optimizeVaultPartialBlockState"), true),
+            new Entry("optimizeVaultTileMapper", "vault", List.of("compatibility", "optimizeVaultTileMapper"), true),
             new Entry("deferTargetDummyDispenserRegistration", "compat", List.of("compatibility", "deferTargetDummyDispenserRegistration"), true),
             new Entry("restoreSmoothBootThreadPriorities", "compat", List.of("compatibility", "restoreSmoothBootThreadPriorities"), true),
             new Entry("parallelKubeJsRecipeFilters", "compat", List.of("optimizations", "parallelKubeJsRecipeFilters"), true),
@@ -44,6 +58,9 @@ public final class ServerSettingCatalog {
             new Entry("indexCraftTweakerRecipeRemovals", "server", List.of("optimizations", "indexCraftTweakerRecipeRemovals"), true),
             new Entry("shortCircuitLootJsRegexFilters", "compat", List.of("compatibility", "shortCircuitLootJsRegexFilters"), true),
             new Entry("deferThermalConvertedFuels", "compat", List.of("compatibility", "deferThermalConvertedFuels"), true),
+            new Entry("preserveRefinedStorageCraftingTasks", "compat", List.of("compatibility", "preserveRefinedStorageCraftingTasks"), true),
+            new Entry("skipUnloadedRefinedStorageTicking", "compat", List.of("compatibility", "skipUnloadedRefinedStorageTicking"), true),
+            new Entry("sortQuarkModuleRegistration", "compat", List.of("compatibility", "sortQuarkModuleRegistration"), true),
             new Entry("asyncChunkDiskReads", "server", List.of("optimizations", "asyncChunkDiskReads"), true),
             new Entry("indexObjectHolderDispatch", "server", List.of("optimizations", "indexObjectHolderDispatch"), true),
             new Entry("lazyBlockStatePropertyCodecs", "server", List.of("optimizations", "lazyBlockStatePropertyCodecs"), true),
@@ -111,7 +128,9 @@ public final class ServerSettingCatalog {
             new Entry("timers", "diagnostics", List.of("diagnostics", "timers"), false),
             new Entry("debug", "diagnostics", List.of("diagnostics", "debug"), true),
             new Entry("jeiRecipeAudit", "diagnostics", List.of("diagnostics", "jeiRecipeAudit"), false),
-            new Entry("startupJfr", "diagnostics", List.of("diagnostics", "startupJfr"), true)
+            new Entry("startupJfr", "diagnostics", List.of("diagnostics", "startupJfr"), true),
+            new Entry("vaultGenTimers", "diagnostics", List.of("diagnostics", "vaultGenTimers"), false),
+            new Entry("fastCompatFirstUseCheck", "diagnostics", List.of("diagnostics", "fastCompatFirstUseCheck"), false)
     );
     private static final Map<String, Entry> BY_KEY = index();
 

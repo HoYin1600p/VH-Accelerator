@@ -8,7 +8,10 @@ reduces launch and multiplayer-login work in large Vault Hunters Third Edition,
 Remastered and Wolds Vaults packs. On dedicated servers it cuts startup time and
 memory use. The same jar works on both, and each side works without the other.
 
-**New in 1.3.2, 1.3.1 (critical hotfix) & 1.3.0: Vault challenge crash/freeze fixes, lighting, worldgen, tick, recipe, network & leak fixes plus full `/vha` commands.**
+**New in 1.3.4: Vault generation speedups, Altar Conduit AE2 leak fix, dead-vault login rescue, Refined Storage & Quark fixes, and off-thread disconnect protection.**
+1.3.4 adds a modular Vault Hunters vault-generation optimization suite (`optimizeVaultGeneration` + 12 granular sub-switches: lazy/streaming NBT loading, parallel room & jigsaw prefetch, multi-thread `Vault-Gen` pool sizing, packed section slicing, immediate placed-section eviction, direct `PalettedContainer` placement, fast state transforms & tile mapping, plus live `vaultGenTimers`), plugs Vault Integrations' Altar Conduit AE2 `Grid` memory leak (under `fixModMemoryLeaks`), adds dead-vault login rescue (`fixDeadVaultLoginRescue` — safe respawn/overworld placement, rescued vault-mount cleanup, and Adventure-mode restoration to server default), preserves Refined Storage unread/queued autocrafting tasks across restarts (`preserveRefinedStorageCraftingTasks`), stops unloaded Refined Storage networks/nodes from force-loading chunks while safely guarding foreign boundaries and scheduling late-load reconnects (`skipUnloadedRefinedStorageTicking`), prevents off-thread disconnect watchdog deadlocks (under `fixVanillaGameplayBugs`), sorts Quark module registration deterministically across JVMs (`sortQuarkModuleRegistration`), and fixes Saturn startup compatibility. Every new fix yields automatically to overlapping mods (`MasuCraftFixes`, `RSChunkFix`, active `VaultIntegrations` `StorageFix`, `Saturn`, and Vault builds with native `DeadVaults` or section eviction). See the [1.3.4 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.3.4).
+
+**Also in 1.3.0–1.3.2: Vault challenge crash/freeze fixes, lighting, worldgen, tick, recipe, network & leak fixes plus full `/vha` commands.**
 1.3.2 adds `fixVaultChallengeControllerNpe` to stop Vault Hunters challenge controllers from crashing servers with `NullPointerException` on missing UUIDs/curses/zones and upgrades `ChallengeData`'s manager map for concurrent Vault ticks ([1.3.2 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.3.2)).
 1.3.1 fixes a critical `1.3.0` server crash loop on Vault/dimension unload with Forge `FakePlayer`s and adds `fixVaultChallengeUnloadHang` to prevent Vault Hunters challenge rooms from deadlocking the server on Vault unload/reboot ([1.3.1 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.3.1)).
 1.3.0 adds a zero-leak chunk-border lighting lag fix (server + client), core Minecraft/Forge and
@@ -131,7 +134,7 @@ activate only when the matching mod and supported class layout are present.
   Remastered `20.0.3-remastered`, `.6872`, `.6883`, `22.0.0-remastered.7209`,
   `22.0.1-remastered.7226`, and `22.0.1-remastered.7237`; Wold's Vaults 0.32.2 (`3.21.5.6573`), 0.33.0,
   0.34.1, 0.34.2 and 0.34.3 (`3.21.6.6884`);
-  custom MVP `3.21.62`
+  custom MVP `3.21.62` and `3.21.77`
 - **JEI:** 9.7.2.1001, 10.2.1.1006, and 10.2.1.1009
 
 The Vault and JEI versions above are tested compatibility baselines, not hard
@@ -155,7 +158,7 @@ VH Accelerator's old workaround for it was removed in 1.2.0.
 2. Disable or remove older VH Accelerator jars.
 3. Disable **LaunchFaster**, **Lightspeed**, and **VHClientOptimize** because
    their loading changes overlap VH Accelerator.
-4. Put `VH-Accelerator-1.3.2.jar` in the instance's or server's `mods` folder.
+4. Put `VH-Accelerator-1.3.4.jar` in the instance's or server's `mods` folder.
 5. Launch once to create the configuration and cold caches.
 6. Use later launches and connections when judging warm-cache performance.
 
@@ -200,7 +203,7 @@ timers and detailed debug profiling are disabled by default.
 | `/vha updates all` | Show both normal and critical updates. |
 | `/vha reload_jei` | Rebuild JEI from the recipes and tags already synchronized to the client. |
 | `/vha client <setting> [on\|off\|status]` | Inspect or toggle any of the 85 boolean client settings locally (plus `/vha client list`). |
-| `/vha server <setting> [on\|off\|status]` | **OP level 4.** Inspect or toggle any of the 98 server/common settings (plus `/vha server list`). |
+| `/vha server <setting> [on\|off\|status]` | **OP level 4.** Inspect or toggle any of the 119 server/common settings (plus `/vha server list`). |
 
 Each setting also accepts `status`, and `/vha compare`, `/vha timers`,
 `/vha debug`, `/vha jei_audit`, or `/vha updates` reports that setting without

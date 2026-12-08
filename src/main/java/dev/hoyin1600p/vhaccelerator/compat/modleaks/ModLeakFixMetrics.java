@@ -19,6 +19,7 @@ public final class ModLeakFixMetrics {
     private static final AtomicLong SOPHISTICATED_CLIENT_CACHE_CLEARS = new AtomicLong();
     private static final AtomicLong SOPHISTICATED_CLIENT_CACHE_ENTRIES = new AtomicLong();
     private static final AtomicLong JADE_TARGET_CLEARS = new AtomicLong();
+    private static final AtomicLong VAULT_INTEGRATIONS_ALTAR_CONDUIT_GRIDS = new AtomicLong();
 
     private ModLeakFixMetrics() {
     }
@@ -62,6 +63,10 @@ public final class ModLeakFixMetrics {
         JADE_TARGET_CLEARS.incrementAndGet();
     }
 
+    public static void recordVaultIntegrationsAltarConduitGridDestroyed() {
+        VAULT_INTEGRATIONS_ALTAR_CONDUIT_GRIDS.incrementAndGet();
+    }
+
     public static long curiosCloneRevives() {
         return CURIOS_CLONE_REVIVES.get();
     }
@@ -102,6 +107,10 @@ public final class ModLeakFixMetrics {
         return JADE_TARGET_CLEARS.get();
     }
 
+    public static long vaultIntegrationsAltarConduitGridsDestroyed() {
+        return VAULT_INTEGRATIONS_ALTAR_CONDUIT_GRIDS.get();
+    }
+
     public static String summaryLine(String phase) {
         return "[VHA][ModLeaks] (" + phase + ") curiosClone=" + CURIOS_CLONE_REVIVES.get()
                 + "/" + CURIOS_CLONE_INVALIDATES.get()
@@ -112,7 +121,8 @@ public final class ModLeakFixMetrics {
                 + "/" + PNC_CONTROLLER_UNLOAD_UNREGISTERS.get()
                 + ", sophisticatedCache=" + SOPHISTICATED_CLIENT_CACHE_CLEARS.get()
                 + " (entries=" + SOPHISTICATED_CLIENT_CACHE_ENTRIES.get() + ")"
-                + ", jadeTargetClears=" + JADE_TARGET_CLEARS.get();
+                + ", jadeTargetClears=" + JADE_TARGET_CLEARS.get()
+                + ", vaultIntegrationsConduitGrids=" + VAULT_INTEGRATIONS_ALTAR_CONDUIT_GRIDS.get();
     }
 
     public static void logSummary(String phase) {
@@ -130,5 +140,6 @@ public final class ModLeakFixMetrics {
         SOPHISTICATED_CLIENT_CACHE_CLEARS.set(0L);
         SOPHISTICATED_CLIENT_CACHE_ENTRIES.set(0L);
         JADE_TARGET_CLEARS.set(0L);
+        VAULT_INTEGRATIONS_ALTAR_CONDUIT_GRIDS.set(0L);
     }
 }

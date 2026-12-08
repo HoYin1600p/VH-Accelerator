@@ -168,12 +168,30 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
                 Map.entry("compatibility.shortCircuitLootJsRegexFilters", BootstrapCommonConfig.bool("compatibility", "shortCircuitLootJsRegexFilters", true)),
                 Map.entry("compatibility.deferThermalConvertedFuels", BootstrapCommonConfig.bool("compatibility", "deferThermalConvertedFuels", true)),
                 Map.entry("compatibility.lazyCompactVaultLootCdf", BootstrapCommonConfig.bool("compatibility", "lazyCompactVaultLootCdf", true)),
+                Map.entry("compatibility.optimizeVaultGeneration", BootstrapCommonConfig.bool("compatibility", "optimizeVaultGeneration", true)),
+                Map.entry("compatibility.optimizeVaultTemplateLoading", BootstrapCommonConfig.bool("compatibility", "optimizeVaultTemplateLoading", true)),
+                Map.entry("compatibility.optimizeVaultStreamingNbtLoad", BootstrapCommonConfig.bool("compatibility", "optimizeVaultStreamingNbtLoad", true)),
+                Map.entry("compatibility.optimizeVaultRoomCachePrefetch", BootstrapCommonConfig.bool("compatibility", "optimizeVaultRoomCachePrefetch", true)),
+                Map.entry("compatibility.optimizeVaultJigsawPrefetch", BootstrapCommonConfig.bool("compatibility", "optimizeVaultJigsawPrefetch", true)),
+                Map.entry("compatibility.optimizeVaultGeneratorPool", BootstrapCommonConfig.bool("compatibility", "optimizeVaultGeneratorPool", true)),
+                Map.entry("compatibility.optimizeVaultBedrockEmptyEntitySkip", BootstrapCommonConfig.bool("compatibility", "optimizeVaultBedrockEmptyEntitySkip", true)),
+                Map.entry("compatibility.optimizeVaultUniformBedrockFill", BootstrapCommonConfig.bool("compatibility", "optimizeVaultUniformBedrockFill", true)),
+                Map.entry("compatibility.optimizeVaultSectionSlicing", BootstrapCommonConfig.bool("compatibility", "optimizeVaultSectionSlicing", true)),
+                Map.entry("compatibility.optimizeVaultSectionEviction", BootstrapCommonConfig.bool("compatibility", "optimizeVaultSectionEviction", true)),
+                Map.entry("compatibility.optimizeVaultSectionPlacement", BootstrapCommonConfig.bool("compatibility", "optimizeVaultSectionPlacement", true)),
+                Map.entry("compatibility.optimizeVaultPartialBlockState", BootstrapCommonConfig.bool("compatibility", "optimizeVaultPartialBlockState", true)),
+                Map.entry("compatibility.optimizeVaultTileMapper", BootstrapCommonConfig.bool("compatibility", "optimizeVaultTileMapper", true)),
                 Map.entry("optimizations.indexCraftTweakerRecipeRemovals", BootstrapCommonConfig.bool("optimizations", "indexCraftTweakerRecipeRemovals", true)),
                 Map.entry("optimizations.lazyBlockStatePropertyCodecs", BootstrapCommonConfig.bool("optimizations", "lazyBlockStatePropertyCodecs", true)),
                 Map.entry("optimizations.presizeBlockStateIdMap", BootstrapCommonConfig.bool("optimizations", "presizeBlockStateIdMap", true)),
                 Map.entry("compatibility.fixBuddingCrystalChunkLoad", BootstrapCommonConfig.bool("compatibility", "fixBuddingCrystalChunkLoad", true)),
                 Map.entry("compatibility.fixVaultChallengeUnloadHang", BootstrapCommonConfig.bool("compatibility", "fixVaultChallengeUnloadHang", true)),
-                Map.entry("compatibility.fixVaultChallengeControllerNpe", BootstrapCommonConfig.bool("compatibility", "fixVaultChallengeControllerNpe", true))));
+                Map.entry("compatibility.fixVaultChallengeControllerNpe", BootstrapCommonConfig.bool("compatibility", "fixVaultChallengeControllerNpe", true)),
+                Map.entry("compatibility.fixDeadVaultLoginRescue", BootstrapCommonConfig.bool("compatibility", "fixDeadVaultLoginRescue", true)),
+                Map.entry("compatibility.preserveRefinedStorageCraftingTasks", BootstrapCommonConfig.bool("compatibility", "preserveRefinedStorageCraftingTasks", true)),
+                Map.entry("compatibility.skipUnloadedRefinedStorageTicking", BootstrapCommonConfig.bool("compatibility", "skipUnloadedRefinedStorageTicking", true)),
+                Map.entry("compatibility.sortQuarkModuleRegistration", BootstrapCommonConfig.bool("compatibility", "sortQuarkModuleRegistration", true)),
+                Map.entry("diagnostics.fastCompatFirstUseCheck", BootstrapCommonConfig.bool("diagnostics", "fastCompatFirstUseCheck", true))));
         Map<String, String> versions = new LinkedHashMap<>();
         try {
             LoadingModList discovered = LoadingModList.get();

@@ -33,7 +33,26 @@ class SettingsCommandTogglesTest {
             "fixVanillaGameplayBugs",
             "guardTickingCrashExceptions",
             "fixVaultChallengeUnloadHang",
-            "fixVaultChallengeControllerNpe"
+            "fixVaultChallengeControllerNpe",
+            "fixDeadVaultLoginRescue",
+            "preserveRefinedStorageCraftingTasks",
+            "skipUnloadedRefinedStorageTicking",
+            "sortQuarkModuleRegistration",
+            "optimizeVaultGeneration",
+            "optimizeVaultTemplateLoading",
+            "optimizeVaultStreamingNbtLoad",
+            "optimizeVaultRoomCachePrefetch",
+            "optimizeVaultJigsawPrefetch",
+            "optimizeVaultGeneratorPool",
+            "optimizeVaultBedrockEmptyEntitySkip",
+            "optimizeVaultUniformBedrockFill",
+            "optimizeVaultSectionSlicing",
+            "optimizeVaultSectionEviction",
+            "optimizeVaultSectionPlacement",
+            "optimizeVaultPartialBlockState",
+            "optimizeVaultTileMapper",
+            "vaultGenTimers",
+            "fastCompatFirstUseCheck"
     );
 
     @Test

@@ -71,6 +71,43 @@ public final class GateFactsDiscovery {
         b.guardTickingCrashExceptions = b.commonMasterEnabled
                 && BootstrapCommonConfig.bool(
                         "optimizations", "guardTickingCrashExceptions", false);
+        b.fixDeadVaultLoginRescue = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "compatibility", "fixDeadVaultLoginRescue", true);
+        b.preserveRefinedStorageCraftingTasks = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "compatibility", "preserveRefinedStorageCraftingTasks", true);
+        b.skipUnloadedRefinedStorageTicking = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "compatibility", "skipUnloadedRefinedStorageTicking", true);
+        b.sortQuarkModuleRegistration = b.commonMasterEnabled
+                && BootstrapCommonConfig.bool(
+                        "compatibility", "sortQuarkModuleRegistration", true);
+        boolean compareMode = BootstrapCompareMode.enabled();
+        b.optimizeVaultGeneration = resolveOptimizeVaultGeneration(
+                compareMode,
+                b.commonMasterEnabled,
+                BootstrapCommonConfig.bool("compatibility", "optimizeVaultGeneration", true));
+        b.optimizeVaultTemplateLoading = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultTemplateLoading", true);
+        b.optimizeVaultStreamingNbtLoad = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultStreamingNbtLoad", true);
+        b.optimizeVaultRoomCachePrefetch = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultRoomCachePrefetch", true);
+        b.optimizeVaultJigsawPrefetch = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultJigsawPrefetch", true);
+        b.optimizeVaultGeneratorPool = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultGeneratorPool", true);
+        b.optimizeVaultSectionSlicing = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultSectionSlicing", true);
+        b.optimizeVaultSectionEviction = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultSectionEviction", true);
+        b.optimizeVaultSectionPlacement = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultSectionPlacement", true);
+        b.optimizeVaultPartialBlockState = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultPartialBlockState", true);
+        b.optimizeVaultTileMapper = b.optimizeVaultGeneration
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultTileMapper", true);
         try {
             Class.forName(
                     "optifine.OptiFineTransformationService",
@@ -133,12 +170,20 @@ public final class GateFactsDiscovery {
                     && modList.getModFileById("alltheleaks") != null;
             b.putAPlugInItLoaded = modList != null
                     && modList.getModFileById("putapluginit") != null;
+            b.saturnLoaded = modList != null
+                    && modList.getModFileById("saturn") != null;
             b.curiosLoaded = modList != null
                     && modList.getModFileById("curios") != null;
             b.sparkLoaded = modList != null
                     && modList.getModFileById("spark") != null;
             b.pneumaticCraftLoaded = modList != null
                     && modList.getModFileById("pneumaticcraft") != null;
+            b.vaultIntegrationsLoaded = modList != null
+                    && modList.getModFileById("vaultintegrations") != null;
+            b.ae2Loaded = modList != null
+                    && modList.getModFileById("ae2") != null;
+            b.refinedStorageLoaded = modList != null
+                    && modList.getModFileById("refinedstorage") != null;
             b.terraBlenderLoaded = modList != null
                     && modList.getModFileById("terrablender") != null;
             b.terraBlenderFixLoaded = modList != null
@@ -178,6 +223,21 @@ public final class GateFactsDiscovery {
                     modList.getModFileById("neruina") != null
                             || modList.getModFileById("errormanager") != null
             );
+            b.masuCraftFixesLoaded = modList != null
+                    && modList.getModFileById("masucraftfixes") != null;
+            b.rsChunkFixLoaded = modList != null
+                    && modList.getModFileById("rschunkfix") != null;
+            b.quarkLoaded = modList != null
+                    && modList.getModFileById("quark") != null;
+            b.vaultDeadVaultsPresent = b.vaultHuntersLoaded
+                    && ModPresence.hasResourceFailClosed(modList, "the_vault",
+                            "iskallia/vault/world/data/DeadVaults.class");
+            boolean viStorageFixPresent = b.vaultIntegrationsLoaded
+                    && ModPresence.hasResourceFailClosed(modList, "vaultintegrations",
+                            "iskallia/vaultintegrations/storage/StorageFix.class");
+            b.vaultIntegrationsRsChunkFixActive = viStorageFixPresent
+                    && dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts
+                            .isVaultIntegrationsRsChunkFixActive(GateFactsDiscovery.class.getClassLoader(), true);
             // Both sides: Decocraft parses its Blockbench models at block registration.
             b.decocraftCompatible = ModPresence.hasVersion(
                     modList,
@@ -270,14 +330,10 @@ public final class GateFactsDiscovery {
                         && modList.getModFileById("ironfurnaces") != null;
                 b.industrialForegoingLoaded = modList != null
                         && modList.getModFileById("industrialforegoing") != null;
-                b.ae2Loaded = modList != null
-                        && modList.getModFileById("ae2") != null;
                 b.elevatorLoaded = modList != null
                         && modList.getModFileById("elevatorid") != null;
                 b.extraStorageLoaded = modList != null
                         && modList.getModFileById("extrastorage") != null;
-                b.refinedStorageLoaded = modList != null
-                        && modList.getModFileById("refinedstorage") != null;
                 b.sophisticatedCoreLoaded = modList != null
                         && modList.getModFileById("sophisticatedcore") != null;
                 b.supplementariesLoaded = modList != null
@@ -346,11 +402,13 @@ public final class GateFactsDiscovery {
             b.lightEngineOverrideLoaded = true;
             b.forgetMeChunkLoaded = true;
             b.debugifyLoaded = true;
+            b.saturnLoaded = true;
             b.fastIpPingLoaded = true;
             b.serverPingerFixerLoaded = true;
             b.curiosLoaded = false;
             b.sparkLoaded = false;
             b.pneumaticCraftLoaded = false;
+            b.vaultIntegrationsLoaded = false;
             b.terraBlenderLoaded = false;
             b.terraBlenderFixLoaded = true;
             b.crashExploitFixerLoaded = true;
@@ -363,6 +421,11 @@ public final class GateFactsDiscovery {
             b.kryptonLoaded = true;
             b.plutoLoaded = true;
             b.neruinaLoaded = true;
+            b.masuCraftFixesLoaded = true;
+            b.rsChunkFixLoaded = true;
+            b.vaultIntegrationsRsChunkFixActive = true;
+            b.vaultDeadVaultsPresent = true;
+            b.quarkLoaded = false;
             b.launchShapeCache = false;
             b.flatShapeMerger = false;
             b.jeiLoaded = false;
@@ -410,5 +473,12 @@ public final class GateFactsDiscovery {
             LOGGER.debug("Loaded mods could not be queried during mixin selection", exception);
         }
         return b.build();
+    }
+
+    static boolean resolveOptimizeVaultGeneration(
+            boolean compareMode,
+            boolean commonMasterEnabled,
+            boolean settingEnabled) {
+        return !compareMode && commonMasterEnabled && settingEnabled;
     }
 }

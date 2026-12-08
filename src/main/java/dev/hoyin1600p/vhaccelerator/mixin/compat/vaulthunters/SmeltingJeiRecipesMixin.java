@@ -46,7 +46,8 @@ public abstract class SmeltingJeiRecipesMixin {
                             + "Lnet/minecraft/world/Container;"
                             + "Lnet/minecraft/world/level/Level;)Ljava/util/Optional;",
                     remap = true
-            )
+            ),
+            require = 0
     )
     private static <C extends Container, T extends Recipe<C>> Optional<T> vhaccelerator$indexedLookup(
             RecipeManager manager,

@@ -62,6 +62,36 @@ public final class VHAccelerator {
                 .addListener(this::onCommonSetup);
         FMLJavaModLoadingContext.get().getModEventBus()
                 .addListener(this::onDedicatedSetup);
+        FMLJavaModLoadingContext.get().getModEventBus()
+                .addListener((net.minecraftforge.fml.event.config.ModConfigEvent.Loading event) -> {
+                    if (event.getConfig().getSpec() == VHAcceleratorConfig.COMMON_SPEC) {
+                        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenDiagnostics
+                                .setEnabled(VHAcceleratorConfig.vaultGenTimersEnabled());
+                        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.ProtoSectionPlacer
+                                .setSkipEmptyBedrockEntityClear(
+                                        VHAcceleratorConfig.optimizeVaultBedrockEmptyEntitySkipEnabled());
+                        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.ProtoSectionPlacer
+                                .setUniformBedrockFill(
+                                        VHAcceleratorConfig.optimizeVaultUniformBedrockFillEnabled());
+                        dev.hoyin1600p.vhaccelerator.compat.CompatMixinGroups
+                                .setFastFirstUseCheck(VHAcceleratorConfig.fastCompatFirstUseCheckEnabled());
+                    }
+                });
+        FMLJavaModLoadingContext.get().getModEventBus()
+                .addListener((net.minecraftforge.fml.event.config.ModConfigEvent.Reloading event) -> {
+                    if (event.getConfig().getSpec() == VHAcceleratorConfig.COMMON_SPEC) {
+                        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenDiagnostics
+                                .setEnabled(VHAcceleratorConfig.vaultGenTimersEnabled());
+                        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.ProtoSectionPlacer
+                                .setSkipEmptyBedrockEntityClear(
+                                        VHAcceleratorConfig.optimizeVaultBedrockEmptyEntitySkipEnabled());
+                        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.ProtoSectionPlacer
+                                .setUniformBedrockFill(
+                                        VHAcceleratorConfig.optimizeVaultUniformBedrockFillEnabled());
+                        dev.hoyin1600p.vhaccelerator.compat.CompatMixinGroups
+                                .setFastFirstUseCheck(VHAcceleratorConfig.fastCompatFirstUseCheckEnabled());
+                    }
+                });
 
         // Keep every reference to client-only Minecraft classes behind this physical-side gate.
         DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> VHAcceleratorClient::initialize);
@@ -73,6 +103,23 @@ public final class VHAccelerator {
                 dev.hoyin1600p.vhaccelerator.leaks.FakePlayerAdvancementsCleanup::onServerStopped);
         MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultChallengeUnloadEvents::onWorldUnload);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescue::onPlayerLoggedIn);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescue::onPlayerLoggedOut);
+        MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescue::onServerStopped);
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RsUnloadedChunkHandler
+                                .clearOnServerStop());
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.world.WorldEvent.Unload event) -> {
+                    if (event.getWorld() instanceof net.minecraft.server.level.ServerLevel sl) {
+                        dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RsUnloadedChunkHandler
+                                .clearForLevel(sl.dimension());
+                    }
+                });
         MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.modleaks.ModLeakCleanup::onEntityLeaveWorld);
         MinecraftForge.EVENT_BUS.addListener(
@@ -106,6 +153,17 @@ public final class VHAccelerator {
         MinecraftForge.EVENT_BUS.addListener(
                 (net.minecraftforge.event.server.ServerStoppedEvent event) ->
                         dev.hoyin1600p.vhaccelerator.bugfix.TickCrashGuardSupport.logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenDiagnostics
+                                .logSummary("server_stopped"));
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, TickEvent.ServerTickEvent.class,
+                event -> {
+                    if (event.phase == TickEvent.Phase.END) {
+                        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenDiagnostics
+                                .onServerTickEnd();
+                    }
+                });
         if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
             // The event class is given explicitly: Forge infers a lambda's event type from the lambda's
             // generics, and a lambda that fails to resolve is bound to the wrong type and never fires.

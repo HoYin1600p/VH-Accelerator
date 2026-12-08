@@ -158,6 +158,27 @@ final class ModPresence {
         }
     }
 
+    /**
+     * Whether the mod file of {@code modId} contains the resource {@code path}, failing closed
+     * ({@code true}) when {@code modList} is unavailable or probing the installed mod archive throws.
+     * Used for yield checks so a probe error never causes VHA to apply alongside a conflicting fix.
+     */
+    static boolean hasResourceFailClosed(LoadingModList modList, String modId, String path) {
+        if (modList == null) {
+            return true;
+        }
+        try {
+            var modFile = modList.getModFileById(modId);
+            if (modFile == null) {
+                return false;
+            }
+            java.nio.file.Path found = modFile.getFile().findResource(path);
+            return found != null && java.nio.file.Files.exists(found);
+        } catch (Exception | LinkageError failure) {
+            return true;
+        }
+    }
+
     /** Whether {@code modId} is loaded at exactly {@code expectedVersion}. */
     static boolean hasVersion(
             LoadingModList modList,

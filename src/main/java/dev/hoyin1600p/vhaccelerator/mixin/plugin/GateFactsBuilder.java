@@ -17,6 +17,17 @@ final class GateFactsBuilder {
     boolean vhapiLoaded;
     boolean vaultCdfCompatible;
     boolean vaultCdfLazyCompatible;
+    boolean optimizeVaultGeneration;
+    boolean optimizeVaultTemplateLoading;
+    boolean optimizeVaultStreamingNbtLoad;
+    boolean optimizeVaultRoomCachePrefetch;
+    boolean optimizeVaultJigsawPrefetch;
+    boolean optimizeVaultGeneratorPool;
+    boolean optimizeVaultSectionSlicing;
+    boolean optimizeVaultSectionEviction;
+    boolean optimizeVaultSectionPlacement;
+    boolean optimizeVaultPartialBlockState;
+    boolean optimizeVaultTileMapper;
     boolean worldZonesCompaction;
     boolean powahLoaded;
     boolean jeiTweakerLoaded;
@@ -86,12 +97,14 @@ final class GateFactsBuilder {
     boolean memoryLeakFixLoaded;
     boolean allTheLeaksLoaded;
     boolean putAPlugInItLoaded;
+    boolean saturnLoaded;
     boolean fastIpPingLoaded;
     boolean serverPingerFixerLoaded;
     boolean fixModMemoryLeaks;
     boolean curiosLoaded;
     boolean sparkLoaded;
     boolean pneumaticCraftLoaded;
+    boolean vaultIntegrationsLoaded;
     boolean optimizeWorldgen;
     boolean terraBlenderLoaded;
     boolean terraBlenderFixLoaded;
@@ -113,6 +126,15 @@ final class GateFactsBuilder {
     boolean fixVanillaGameplayBugs;
     boolean guardTickingCrashExceptions;
     boolean neruinaLoaded;
+    boolean masuCraftFixesLoaded;
+    boolean rsChunkFixLoaded;
+    boolean vaultIntegrationsRsChunkFixActive;
+    boolean vaultDeadVaultsPresent;
+    boolean quarkLoaded;
+    boolean fixDeadVaultLoginRescue;
+    boolean preserveRefinedStorageCraftingTasks;
+    boolean skipUnloadedRefinedStorageTicking;
+    boolean sortQuarkModuleRegistration;
 
     GateFacts build() {
         return new GateFacts(this);

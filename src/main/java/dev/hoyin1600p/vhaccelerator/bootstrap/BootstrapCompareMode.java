@@ -54,6 +54,9 @@ public final class BootstrapCompareMode {
 
     private static boolean readLaunchValue() {
         Path configDirectory = FMLPaths.CONFIGDIR.get();
+        if (configDirectory == null) {
+            return false;
+        }
         Path configPath = configDirectory.resolve(ConfigMigration.COMMON_CONFIG);
         if (!Files.isRegularFile(configPath)) {
             configPath = configDirectory.resolve(

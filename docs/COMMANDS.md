@@ -205,7 +205,7 @@ Local diagnostic shorthands (run on your client in multiplayer, or in singleplay
 
 ## 2. Server Commands
 
-Server commands run on the dedicated server (console or in-game with operator permissions) and also work in singleplayer when cheats are enabled. Every `/vha server ...` toggle requires **OP level 4**, writes atomically to `config/vhaccelerator-common.toml` through the same service as the OP-4 **Server** settings tab, and records an audit line in the server log. There are **99** toggles available under `/vha server <setting> [on|off|status]`.
+Server commands run on the dedicated server (console or in-game with operator permissions) and also work in singleplayer when cheats are enabled. Every `/vha server ...` toggle requires **OP level 4**, writes atomically to `config/vhaccelerator-common.toml` through the same service as the OP-4 **Server** settings tab, and records an audit line in the server log. There are **119** toggles available under `/vha server <setting> [on|off|status]`.
 
 ### Server Overview & Administrative Commands
 
@@ -241,8 +241,22 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | `/vha server fixBuddingCrystalChunkLoad [on\|off\|status]` | **OP 4** | Fix budding crystal freezes | `ON` | Immediate | Prevents server freezes when budding crystal chunks load. |
 | `/vha server fixVaultChallengeUnloadHang [on\|off\|status]` | **OP 4** | Fix challenge unload freezes | `ON` | Immediate | Stops challenge rooms from freezing the server on Vault unload. |
 | `/vha server fixVaultChallengeControllerNpe [on\|off\|status]` | **OP 4** | Fix challenge controller crashes | `ON` | Immediate | Stops uninitialized challenge controllers from crashing the server. |
+| `/vha server fixDeadVaultLoginRescue [on\|off\|status]` | **OP 4** | Rescue dead-vault logins | `ON` | Restart server | Returns players logging into ended Vaults to a safe spawn point. |
 | `/vha server optimizeVaultLootCdf [on\|off\|status]` | **OP 4** | Faster Vault loot tables | `ON` | Immediate | Speeds up how Vault Hunters builds its loot odds. |
 | `/vha server lazyCompactVaultLootCdf [on\|off\|status]` | **OP 4** | Compact loot odds (servers) | `ON` | Immediate | Saves about 130 MB of server memory. |
+| `/vha server optimizeVaultGeneration [on\|off\|status]` | **OP 4** | Faster Vault generation | `ON` | Restart server | Master switch for all Vault room loading and chunk placement speedups. |
+| `/vha server optimizeVaultTemplateLoading [on\|off\|status]` | **OP 4** | Vault: Parallel room loading | `ON` | Restart server | Speeds up first-vault cold-start `.nbt` room loading. |
+| `/vha server optimizeVaultStreamingNbtLoad [on\|off\|status]` | **OP 4** | Vault: Streaming .nbt loader | `ON` | Restart server | Decodes room `.nbt` files directly into compact block arrays. |
+| `/vha server optimizeVaultRoomCachePrefetch [on\|off\|status]` | **OP 4** | Vault: Parallel room prefetch | `ON` | Restart server | Prefetches room `.nbt` files in parallel during Vault init. |
+| `/vha server optimizeVaultJigsawPrefetch [on\|off\|status]` | **OP 4** | Vault: Jigsaw child prefetch | `ON` | Restart server | Prefetches small-pool jigsaw child pieces in parallel. |
+| `/vha server optimizeVaultGeneratorPool [on\|off\|status]` | **OP 4** | Vault: Multi-thread Vault-Gen | `ON` | Restart server | Lets `Vault-Gen` use multiple workers instead of 1 thread. |
+| `/vha server optimizeVaultBedrockEmptyEntitySkip [on\|off\|status]` | **OP 4** | Vault: Skip empty bedrock clear | `ON` | Immediate | Skips no-op block-entity clearing during bedrock fill. |
+| `/vha server optimizeVaultUniformBedrockFill [on\|off\|status]` | **OP 4** | Vault: Uniform bedrock fill | `ON` | Immediate | Fills solid bedrock sections in O(1) with a single-value palette. |
+| `/vha server optimizeVaultSectionSlicing [on\|off\|status]` | **OP 4** | Vault: Fast section slicing | `ON` | Restart server | Cuts allocations when splitting Vault rooms into 16x16x16 sections. |
+| `/vha server optimizeVaultSectionEviction [on\|off\|status]` | **OP 4** | Vault: Free placed sections | `ON` | Restart server | Frees each 16x16x16 Vault section as soon as it is placed. |
+| `/vha server optimizeVaultSectionPlacement [on\|off\|status]` | **OP 4** | Vault: Direct section fill | `ON` | Restart server | Speeds up ProtoChunk section writes and Vault bedrock filling. |
+| `/vha server optimizeVaultPartialBlockState [on\|off\|status]` | **OP 4** | Vault: Fast state transforms | `ON` | Restart server | Skips redundant property and rotation work on plain blocks. |
+| `/vha server optimizeVaultTileMapper [on\|off\|status]` | **OP 4** | Vault: Fast tile mapper | `ON` | Restart server | Cuts per-tile allocations in `TransformTileProcessor` and `TileMapper`. |
 
 <a id="server-compat"></a>
 ### Server — Mod compatibility
@@ -255,6 +269,9 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | `/vha server indexKubeJsRecipeRemovals [on\|off\|status]` | **OP 4** | Indexed KubeJS recipe removals | `ON` | Restart server | Looks up KubeJS removals by recipe id or output item. |
 | `/vha server shortCircuitLootJsRegexFilters [on\|off\|status]` | **OP 4** | Faster LootJS regex filters | `ON` | Restart server | Stops LootJS regex loot filters from listing every matching item. |
 | `/vha server deferThermalConvertedFuels [on\|off\|status]` | **OP 4** | Defer Thermal fuel lists | `ON` | Restart server | Builds Thermal's JEI-only fuel lists on first use, not each reload. |
+| `/vha server preserveRefinedStorageCraftingTasks [on\|off\|status]` | **OP 4** | Keep RS crafting tasks on save | `ON` | Restart server | Preserves unread Refined Storage crafting tasks across restarts. |
+| `/vha server skipUnloadedRefinedStorageTicking [on\|off\|status]` | **OP 4** | Skip unloaded RS chunk ticking | `ON` | Restart server | Stops Refined Storage from force-loading or ticking unloaded chunks. |
+| `/vha server sortQuarkModuleRegistration [on\|off\|status]` | **OP 4** | Sort Quark module registration | `ON` | Restart server | Orders Quark modules alphabetically for consistent registries. |
 
 <a id="server-memory"></a>
 ### Server — Memory
@@ -267,7 +284,7 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | `/vha server shareAe2ThingsDiskStrings [on\|off\|status]` | **OP 4** | Share AE2Things disk text | `ON` | Restart server | Saves server memory when AE2Things DISK cells hold many items. |
 | `/vha server compactWorldZonesMemberships [on\|off\|status]` | **OP 4** | Compact Vault zone lookup | `ON` | Restart server | Saves memory in Vault zone lookups on servers. Default on. |
 | `/vha server releaseLevelPinningReferences [on\|off\|status]` | **OP 4** | Free worlds after leaving | `ON` | Restart server | Stops leftovers from holding a world in memory after you leave. |
-| `/vha server fixModMemoryLeaks [on\|off\|status]` | **OP 4** | Fix mod memory leaks | `ON` | Restart server | Plugs memory leaks in Curios, Spark, PneumaticCraft, Jade, etc. |
+| `/vha server fixModMemoryLeaks [on\|off\|status]` | **OP 4** | Fix mod memory leaks | `ON` | Restart server | Plugs memory leaks in Curios, Spark, PneumaticCraft, Vault Integrations, Jade, etc. |
 | `/vha server fixVanillaAndForgeMemoryLeaks [on\|off\|status]` | **OP 4** | Fix core game & Forge leaks | `ON` | Restart server | Plugs five core Minecraft and Forge memory leaks. |
 | `/vha server releaseMixinClassTrees [on\|off\|status]` | **OP 4** | Release Mixin class trees | `ON` | Restart server | Servers only: frees memory held by finished mixins. |
 
@@ -296,7 +313,7 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | `/vha server optimizeServerTick [on\|off\|status]` | **OP 4** | Curated server tick speed-ups | `ON` | Restart server | Skips idle mob nav checks, enum clones, and empty brain parsing. |
 | `/vha server optimizeStructureAndChunkGen [on\|off\|status]` | **OP 4** | Faster structures & chunk fill | `ON` | Restart server | Uses a BoxOctree for Jigsaw structures and fast chunk-fill writes. |
 | `/vha server optimizeEntityAndNetwork [on\|off\|status]` | **OP 4** | Entity & network fast paths | `ON` | Restart server | Skips idle collisions, passenger streams, and packet VarInt allocs. |
-| `/vha server fixVanillaGameplayBugs [on\|off\|status]` | **OP 4** | Fix vanilla gameplay bugs | `ON` | Restart server | Fixes cross-dim teleport sync, dead mob targets, and 3 core bugs. |
+| `/vha server fixVanillaGameplayBugs [on\|off\|status]` | **OP 4** | Fix vanilla gameplay bugs | `ON` | Restart server | Fixes cross-dim sync, dead targets, disconnect deadlock & 3 bugs. |
 | `/vha server guardTickingCrashExceptions [on\|off\|status]` | **OP 4** | Quarantine ticking crashes | `OFF` | Restart server | Opt-in. Suspends crashing entities/blocks without deleting them. |
 
 <a id="server-backports"></a>
@@ -366,3 +383,5 @@ All server diagnostics toggles are available under OP-4 `/vha server <setting> [
 | `/vha server debug [on\|off\|status]` | **OP 4** | Debug logging | `OFF` | Restart server | Writes detailed loading and connection diagnostics to the log. |
 | `/vha server jeiRecipeAudit [on\|off\|status]` | **OP 4** | JEI recipe audit log | `OFF` | Immediate | Logs recipe IDs when the saved JEI index repairs a recipe. |
 | `/vha server startupJfr [on\|off\|status]` | **OP 4** | Startup flight recording | `OFF` | Restart server | Dedicated servers: saves a Java Flight Recorder file of the launch. |
+| `/vha server vaultGenTimers [on\|off\|status]` | **OP 4** | Vault gen timing logs | `OFF` | Immediate | Logs Vault generation timing breakdowns after each portal open. |
+| `/vha server fastCompatFirstUseCheck [on\|off\|status]` | **OP 4** | Fast debug callback checks | `ON` | Immediate | Avoids repeated diagnostic lambda work on hot mixins in debug mode. |

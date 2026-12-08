@@ -269,6 +269,13 @@ public final class ConfigSettingCatalog {
             Consumer<Object> setter = switch (entry.id()) {
                 case "compareMode" -> value -> VHAcceleratorConfig.setCompareMode((Boolean) value);
                 case "debug" -> value -> VHAcceleratorConfig.setDebugDiagnosticsEnabled((Boolean) value);
+                case "vaultGenTimers" -> value -> VHAcceleratorConfig.setVaultGenTimersEnabled((Boolean) value);
+                case "optimizeVaultBedrockEmptyEntitySkip" ->
+                        value -> VHAcceleratorConfig.setOptimizeVaultBedrockEmptyEntitySkipEnabled((Boolean) value);
+                case "optimizeVaultUniformBedrockFill" ->
+                        value -> VHAcceleratorConfig.setOptimizeVaultUniformBedrockFillEnabled((Boolean) value);
+                case "fastCompatFirstUseCheck" ->
+                        value -> VHAcceleratorConfig.setFastCompatFirstUseCheckEnabled((Boolean) value);
                 default -> null;
             };
             settings.add(new Setting(entry.id(), Category.valueOf(entry.category().toUpperCase(java.util.Locale.ROOT)),

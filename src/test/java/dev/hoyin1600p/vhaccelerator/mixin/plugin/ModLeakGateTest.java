@@ -13,6 +13,8 @@ class ModLeakGateTest {
             "dev.hoyin1600p.vhaccelerator.mixin.compat.modleaks.SparkServerPluginLeakMixin";
     private static final String PNC =
             "dev.hoyin1600p.vhaccelerator.mixin.compat.modleaks.PncProgrammableControllerLeakMixin";
+    private static final String VAULT_INTEGRATIONS =
+            "dev.hoyin1600p.vhaccelerator.mixin.compat.modleaks.VaultIntegrationsAltarConduitLeakMixin";
 
     private static final GateInputs NO_BACKPORTS = new GateInputs() {
         @Override
@@ -62,6 +64,9 @@ class ModLeakGateTest {
         b.curiosLoaded = true;
         b.sparkLoaded = true;
         b.pneumaticCraftLoaded = true;
+        b.vaultIntegrationsLoaded = true;
+        b.ae2Loaded = true;
+        b.refinedStorageLoaded = true;
         return b;
     }
 
@@ -72,6 +77,7 @@ class ModLeakGateTest {
             assertTrue(rules.shouldApply(CURIOS));
             assertTrue(rules.shouldApply(SPARK));
             assertTrue(rules.shouldApply(PNC));
+            assertTrue(rules.shouldApply(VAULT_INTEGRATIONS));
         }
     }
 
@@ -80,10 +86,20 @@ class ModLeakGateTest {
         GateFactsBuilder onlyCurios = baseline(false);
         onlyCurios.sparkLoaded = false;
         onlyCurios.pneumaticCraftLoaded = false;
+        onlyCurios.vaultIntegrationsLoaded = false;
         MixinGateRules curiosRules = new MixinGateRules(onlyCurios.build(), NO_BACKPORTS);
         assertTrue(curiosRules.shouldApply(CURIOS));
         assertFalse(curiosRules.shouldApply(SPARK));
         assertFalse(curiosRules.shouldApply(PNC));
+        assertFalse(curiosRules.shouldApply(VAULT_INTEGRATIONS));
+
+        GateFactsBuilder noAe2 = baseline(false);
+        noAe2.ae2Loaded = false;
+        assertFalse(new MixinGateRules(noAe2.build(), NO_BACKPORTS).shouldApply(VAULT_INTEGRATIONS));
+
+        GateFactsBuilder noRs = baseline(false);
+        noRs.refinedStorageLoaded = false;
+        assertFalse(new MixinGateRules(noRs.build(), NO_BACKPORTS).shouldApply(VAULT_INTEGRATIONS));
 
         GateFactsBuilder disabled = baseline(true);
         disabled.fixModMemoryLeaks = false;
@@ -91,6 +107,7 @@ class ModLeakGateTest {
         assertFalse(disabledRules.shouldApply(CURIOS));
         assertFalse(disabledRules.shouldApply(SPARK));
         assertFalse(disabledRules.shouldApply(PNC));
+        assertFalse(disabledRules.shouldApply(VAULT_INTEGRATIONS));
 
         GateFactsBuilder withAtl = baseline(true);
         withAtl.allTheLeaksLoaded = true;
@@ -98,5 +115,7 @@ class ModLeakGateTest {
         assertFalse(atlRules.shouldApply(CURIOS));
         assertFalse(atlRules.shouldApply(SPARK));
         assertFalse(atlRules.shouldApply(PNC));
+        assertTrue(atlRules.shouldApply(VAULT_INTEGRATIONS),
+                "AllTheLeaks does not fix vaultintegrations, so VaultIntegrationsAltarConduitLeakMixin stays active");
     }
 }

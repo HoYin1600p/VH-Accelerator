@@ -41,6 +41,17 @@ public final class GateFacts {
     final boolean vhapiLoaded;
     final boolean vaultCdfCompatible;
     final boolean vaultCdfLazyCompatible;
+    public final boolean optimizeVaultGeneration;
+    public final boolean optimizeVaultTemplateLoading;
+    public final boolean optimizeVaultStreamingNbtLoad;
+    public final boolean optimizeVaultRoomCachePrefetch;
+    public final boolean optimizeVaultJigsawPrefetch;
+    public final boolean optimizeVaultGeneratorPool;
+    public final boolean optimizeVaultSectionSlicing;
+    public final boolean optimizeVaultSectionEviction;
+    public final boolean optimizeVaultSectionPlacement;
+    public final boolean optimizeVaultPartialBlockState;
+    public final boolean optimizeVaultTileMapper;
     final boolean worldZonesCompaction;
     final boolean powahLoaded;
     final boolean jeiTweakerLoaded;
@@ -110,12 +121,14 @@ public final class GateFacts {
     final boolean memoryLeakFixLoaded;
     final boolean allTheLeaksLoaded;
     final boolean putAPlugInItLoaded;
+    final boolean saturnLoaded;
     final boolean fastIpPingLoaded;
     final boolean serverPingerFixerLoaded;
     final boolean fixModMemoryLeaks;
     final boolean curiosLoaded;
     final boolean sparkLoaded;
     final boolean pneumaticCraftLoaded;
+    final boolean vaultIntegrationsLoaded;
     final boolean optimizeWorldgen;
     final boolean terraBlenderLoaded;
     final boolean terraBlenderFixLoaded;
@@ -137,6 +150,15 @@ public final class GateFacts {
     final boolean fixVanillaGameplayBugs;
     final boolean guardTickingCrashExceptions;
     final boolean neruinaLoaded;
+    final boolean masuCraftFixesLoaded;
+    final boolean rsChunkFixLoaded;
+    final boolean vaultIntegrationsRsChunkFixActive;
+    final boolean vaultDeadVaultsPresent;
+    final boolean quarkLoaded;
+    final boolean fixDeadVaultLoginRescue;
+    final boolean preserveRefinedStorageCraftingTasks;
+    final boolean skipUnloadedRefinedStorageTicking;
+    final boolean sortQuarkModuleRegistration;
 
     GateFacts(GateFactsBuilder builder) {
         this.modernFixLoaded = builder.modernFixLoaded;
@@ -154,6 +176,17 @@ public final class GateFacts {
         this.vhapiLoaded = builder.vhapiLoaded;
         this.vaultCdfCompatible = builder.vaultCdfCompatible;
         this.vaultCdfLazyCompatible = builder.vaultCdfLazyCompatible;
+        this.optimizeVaultGeneration = builder.optimizeVaultGeneration;
+        this.optimizeVaultTemplateLoading = builder.optimizeVaultTemplateLoading;
+        this.optimizeVaultStreamingNbtLoad = builder.optimizeVaultStreamingNbtLoad;
+        this.optimizeVaultRoomCachePrefetch = builder.optimizeVaultRoomCachePrefetch;
+        this.optimizeVaultJigsawPrefetch = builder.optimizeVaultJigsawPrefetch;
+        this.optimizeVaultGeneratorPool = builder.optimizeVaultGeneratorPool;
+        this.optimizeVaultSectionSlicing = builder.optimizeVaultSectionSlicing;
+        this.optimizeVaultSectionEviction = builder.optimizeVaultSectionEviction;
+        this.optimizeVaultSectionPlacement = builder.optimizeVaultSectionPlacement;
+        this.optimizeVaultPartialBlockState = builder.optimizeVaultPartialBlockState;
+        this.optimizeVaultTileMapper = builder.optimizeVaultTileMapper;
         this.worldZonesCompaction = builder.worldZonesCompaction;
         this.powahLoaded = builder.powahLoaded;
         this.jeiTweakerLoaded = builder.jeiTweakerLoaded;
@@ -223,12 +256,14 @@ public final class GateFacts {
         this.memoryLeakFixLoaded = builder.memoryLeakFixLoaded;
         this.allTheLeaksLoaded = builder.allTheLeaksLoaded;
         this.putAPlugInItLoaded = builder.putAPlugInItLoaded;
+        this.saturnLoaded = builder.saturnLoaded;
         this.fastIpPingLoaded = builder.fastIpPingLoaded;
         this.serverPingerFixerLoaded = builder.serverPingerFixerLoaded;
         this.fixModMemoryLeaks = builder.fixModMemoryLeaks;
         this.curiosLoaded = builder.curiosLoaded;
         this.sparkLoaded = builder.sparkLoaded;
         this.pneumaticCraftLoaded = builder.pneumaticCraftLoaded;
+        this.vaultIntegrationsLoaded = builder.vaultIntegrationsLoaded;
         this.optimizeWorldgen = builder.optimizeWorldgen;
         this.terraBlenderLoaded = builder.terraBlenderLoaded;
         this.terraBlenderFixLoaded = builder.terraBlenderFixLoaded;
@@ -250,5 +285,14 @@ public final class GateFacts {
         this.fixVanillaGameplayBugs = builder.fixVanillaGameplayBugs;
         this.guardTickingCrashExceptions = builder.guardTickingCrashExceptions;
         this.neruinaLoaded = builder.neruinaLoaded;
+        this.masuCraftFixesLoaded = builder.masuCraftFixesLoaded;
+        this.rsChunkFixLoaded = builder.rsChunkFixLoaded;
+        this.vaultIntegrationsRsChunkFixActive = builder.vaultIntegrationsRsChunkFixActive;
+        this.vaultDeadVaultsPresent = builder.vaultDeadVaultsPresent;
+        this.quarkLoaded = builder.quarkLoaded;
+        this.fixDeadVaultLoginRescue = builder.fixDeadVaultLoginRescue;
+        this.preserveRefinedStorageCraftingTasks = builder.preserveRefinedStorageCraftingTasks;
+        this.skipUnloadedRefinedStorageTicking = builder.skipUnloadedRefinedStorageTicking;
+        this.sortQuarkModuleRegistration = builder.sortQuarkModuleRegistration;
     }
 }

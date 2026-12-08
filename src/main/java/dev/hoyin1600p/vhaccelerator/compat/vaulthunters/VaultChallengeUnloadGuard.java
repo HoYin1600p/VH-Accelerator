@@ -2,7 +2,6 @@ package dev.hoyin1600p.vhaccelerator.compat.vaulthunters;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
-import dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.ChallengeDataAccessor;
 import iskallia.vault.core.vault.challenge.base.ChallengeManager;
 import iskallia.vault.core.world.storage.VirtualWorld;
 import iskallia.vault.world.data.ChallengeData;
@@ -106,11 +105,11 @@ public final class VaultChallengeUnloadGuard {
             return;
         }
         try {
-            ChallengeData data = ChallengeData.get(server);
-            if (!(data instanceof ChallengeDataAccessor accessor)) {
+            Map<UUID, ChallengeManager> managers = managersOf(ChallengeData.get(server));
+            if (managers == null) {
                 return;
             }
-            int purged = purgeStaleManagers(server, accessor.vhaccelerator$getManagers());
+            int purged = purgeStaleManagers(server, managers);
             if (purged > 0) {
                 PURGED_ON_START.addAndGet(purged);
                 VHAccelerator.LOGGER.info(
@@ -157,14 +156,15 @@ public final class VaultChallengeUnloadGuard {
             return;
         }
         ChallengeData data = ChallengeData.get(server);
-        if (!(data instanceof ChallengeDataAccessor accessor)) {
+        Map<UUID, ChallengeManager> managers = managersOf(data);
+        if (managers == null) {
             return;
         }
         Set<UUID> affectedPlayers = new HashSet<>();
         int detached = detachManagersForDimension(
                 server,
                 unloadingLevel.dimension(),
-                accessor.vhaccelerator$getManagers(),
+                managers,
                 affectedPlayers);
         if (detached > 0) {
             DETACHED_ON_UNLOAD.addAndGet(detached);
@@ -183,6 +183,13 @@ public final class VaultChallengeUnloadGuard {
                     detached,
                     unloadingLevel.dimension().location());
         }
+    }
+
+    static Map<UUID, ChallengeManager> managersOf(ChallengeData data) {
+        if (data instanceof ChallengeDataManagersAccess access) {
+            return access.vhaccelerator$getChallengeManagers();
+        }
+        return null;
     }
 
     static int detachManagersForDimension(

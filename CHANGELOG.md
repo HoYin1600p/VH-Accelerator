@@ -5,6 +5,26 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.4] - 2026-12-07
+
+Performance and stability release adding the modular Vault Hunters vault-generation optimization suite, Vault Integrations Altar Conduit AE2 `Grid` leak fix, dead-vault login rescue, Refined Storage unloaded-chunk and autocrafting preservation fixes, off-thread disconnect deadlock protection, Quark deterministic module registration ordering, and Saturn / Vault `22.0.1+` compatibility fixes.
+See [1.3.4 release notes](docs/releases/1.3.4.md).
+
+### Added
+
+- **Vault Hunters vault-generation optimization suite (`compatibility.optimizeVaultGeneration` + 12 sub-switches, common/server, default `true` except opt-in bedrock fast paths `optimizeVaultBedrockEmptyEntitySkip` and `optimizeVaultUniformBedrockFill`, plus live `diagnostics.vaultGenTimers` and `diagnostics.fastCompatFirstUseCheck`):** Lazy and streaming NBT `StructureTemplate` loading, asynchronous room-cache and small-pool jigsaw child prefetch, multi-threaded `Vault-Gen` pool cap (2–4 workers), packed-long thread-local section slicing, immediate placed-section eviction (yielding to Vault builds with native eviction), two-pass direct `PalettedContainer` section/bedrock placement, and fast `PartialBlockState` / `PartialBlockProperties` / `TransformTileProcessor` / `TileMapper` paths. Each subgroup runs independent bytecode preflight across Vault `3.21.5`–`3.22.1`, Remastered `20.0.3`–`22.0.1-7237`, Wold's, and `3.21.77`.
+- **Vault Integrations Altar Conduit AE2 `Grid` memory leak fix (under `compatibility.fixModMemoryLeaks`, default `true`):** Prevents Altar Conduits from leaking AE2 `Grid` nodes on Refined Storage disconnect and chunk unload, pausing conduits safely while their chunk is unloaded.
+- **Dead-Vault Login Rescue (`compatibility.fixDeadVaultLoginRescue`, default `true`, restart required):** Redirects players logging into dead, missing, deleting, or finished `the_vault:vault_<uuid>` dimensions to their valid non-vault respawn point (preserving respawn anchor charges) or overworld spawn, dismounts rescued passengers and discards empty nested vault vehicles, restores Adventure mode (Rebirth, Paradox, Herald vaults) to the server default game mode, and sends a gold chat notice. Yields to MasuCraftFixes and Vault builds shipping native `DeadVaults` rescue.
+- **Refined Storage autocrafting task preservation (`compatibility.preserveRefinedStorageCraftingTasks`, default `true`, restart required):** Preserves unread (`tasksToRead`) and queued (`tasksToAdd`) crafting tasks across saves before deserialization finishes so autocrafting jobs survive restarts. Yields to MasuCraftFixes and RSChunkFix.
+- **Refined Storage unloaded-chunk ticking & reconnect guard (`compatibility.skipUnloadedRefinedStorageTicking`, default `true`, restart required):** Skips unloaded RS controller/graph/node ticks on the server thread (falling back to stock ticking inside concurrent Vault worlds), cancels traversal safely at unloaded foreign-network boundaries with a bounded one-time `WARN` instead of merging or dropping blocks, uses `@Shadow`-backed duck accessors on `NetworkNode` to eliminate per-node per-tick reflection, and schedules debounced late-load reconnects. Yields to MasuCraftFixes, RSChunkFix, and active VaultIntegrations `StorageFix`.
+- **Off-thread disconnect deadlock protection (under `optimizations.fixVanillaGameplayBugs`, default `true`, restart required):** Defers off-thread `ServerGamePacketListenerImpl.disconnect` finalization via `server.execute` instead of `executeBlocking`, avoiding watchdog deadlocks from concurrent worker threads while keeping on-thread disconnects synchronous. Yields to MasuCraftFixes.
+- **Quark deterministic module ordering (`compatibility.sortQuarkModuleRegistration`, default `true`, restart required):** Sorts Quark's discovered modules alphabetically by class name in `ModuleFinder.getFoundModules` so client and server registries match across JVMs and operating systems. Yields to MasuCraftFixes.
+
+### Fixed
+
+- **Saturn compatibility:** `TextureUtilBufferLeakMixin` yields automatically when Saturn is installed, avoiding a client startup redirect conflict, and Saturn brain-leak overlap is gated cleanly.
+- **Vault Hunters `22.0.1+` compatibility & preflight isolation:** Marked `SmeltingJeiRecipesMixin` redirect optional (`require = 0`), isolated Vault Hunters compatibility Mixin groups with per-group preflight, and expanded the OP-4 `/vha server` catalog and `docs/COMMANDS.md` to `119` settings.
+
 ## [1.3.2] - 2026-12-01
 
 Stability update fixing Vault Hunters challenge controller null-UUID / null-field server crashes (`compatibility.fixVaultChallengeControllerNpe`) and hardening Vault challenge Mixins to fail soft on older or unknown Vault builds.

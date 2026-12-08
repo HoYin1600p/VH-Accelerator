@@ -43,6 +43,9 @@ public final class BootstrapDebugDiagnostics {
 
     private static boolean readLaunchValue() {
         Path configDirectory = FMLPaths.CONFIGDIR.get();
+        if (configDirectory == null) {
+            return false;
+        }
         Path configPath = configDirectory.resolve(
                 ConfigMigration.COMMON_CONFIG
         );

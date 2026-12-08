@@ -114,6 +114,37 @@ class CompatMixinGroupsTest {
     }
 
     @Test
+    void treatsEachModLeakMixinAsItsOwnIsolatedGroup() {
+        String ml = BASE + "modleaks.";
+        String curios = ml + "CuriosPlayerCloneLeakMixin";
+        String spark = ml + "SparkServerPluginLeakMixin";
+        String pnc = ml + "PncProgrammableControllerLeakMixin";
+        String vi = ml + "VaultIntegrationsAltarConduitLeakMixin";
+        assertEquals(curios, CompatMixinGroups.groupOf(curios));
+        assertEquals(spark, CompatMixinGroups.groupOf(spark));
+        assertEquals(pnc, CompatMixinGroups.groupOf(pnc));
+        assertEquals(vi, CompatMixinGroups.groupOf(vi));
+
+        Map<String, Class<?>> mlFixtures = Map.of(
+                curios, MatchingMixin.class,
+                spark, MatchingMixin.class,
+                pnc, MatchingMixin.class,
+                vi, RemovedMethodMixin.class);
+        CompatMixinGroups mlGroups = new CompatMixinGroups(
+                new ArrayList<>(mlFixtures.keySet()),
+                (target, mixin) -> true,
+                internalName -> {
+                    Class<?> fixture = mlFixtures.get(internalName.replace('/', '.'));
+                    return MixinTargetPreflightTest.read(
+                            fixture != null ? fixture.getName().replace('.', '/') : internalName);
+                });
+        assertTrue(mlGroups.allows(curios), "Curios leak fix must stay active when VaultIntegrations fails preflight");
+        assertTrue(mlGroups.allows(spark), "Spark leak fix must stay active when VaultIntegrations fails preflight");
+        assertTrue(mlGroups.allows(pnc), "PneumaticCraft leak fix must stay active when VaultIntegrations fails preflight");
+        assertFalse(mlGroups.allows(vi), "Broken VaultIntegrations preflight must skip only its own group");
+    }
+
+    @Test
     void leavesNonCompatibilityMixinsToTheExistingGate() {
         CompatMixinGroups groups = groups(List.of());
         assertTrue(groups.allows("dev.hoyin1600p.vhaccelerator.mixin.client.ModelBakeryMixin"));
@@ -298,6 +329,98 @@ class CompatMixinGroupsTest {
         String target = targets.stream().filter(value -> value.startsWith(prefix))
                 .findFirst().orElseThrow().substring(prefix.length());
         groups.applied(mixin, target);
+    }
+
+    @Test
+    void vaultHuntersGroupingIsolatesGroupUtilsWhileKeepingCooperatingPairsAtomic() {
+        String vh = BASE + "vaulthunters.";
+        assertEquals(vh + "GroupUtilsMixin", CompatMixinGroups.groupOf(vh + "GroupUtilsMixin"));
+        assertEquals(vh + "CrystalBuddingChunkLoadMixin", CompatMixinGroups.groupOf(vh + "CrystalBuddingChunkLoadMixin"));
+        assertEquals(vh + "challenge_unload", CompatMixinGroups.groupOf(vh + "ChallengeDataAccessor"));
+        assertEquals(vh + "challenge_unload", CompatMixinGroups.groupOf(vh + "ChallengeDataUnloadGuardMixin"));
+        assertEquals(vh + "challenge_unload", CompatMixinGroups.groupOf(vh + "ChallengeManagerUnloadGuardMixin"));
+        assertEquals(vh + "modifiers_tick", CompatMixinGroups.groupOf(vh + "ModifiersTickIndexMixin"));
+        assertEquals(vh + "modifiers_tick", CompatMixinGroups.groupOf(vh + "VaultDataWatchMixin"));
+        assertEquals(vh + "event_dispatch", CompatMixinGroups.groupOf(vh + "ForgeEventRegisterMixin"));
+        assertEquals(vh + "event_dispatch", CompatMixinGroups.groupOf(vh + "VaultEventDispatchMixin"));
+        assertEquals(vh + "vaultgen.section_placement", CompatMixinGroups.groupOf(vh + "vaultgen.BlocksToSectionFastMixin"));
+        assertEquals(vh + "vaultgen.section_eviction", CompatMixinGroups.groupOf(vh + "vaultgen.SectionedTemplatePlaceEvictionMixin"));
+        assertEquals(vh + "vaultgen.streaming_nbt", CompatMixinGroups.groupOf(vh + "vaultgen.StructureTemplateStreamingLoadMixin"));
+
+        // Simulate VH 7249 where GroupUtilsMixin fails preflight while other VH mixins match,
+        // and verify cooperating pair (modifiers_tick) still skips atomically when one member fails.
+        Map<String, Class<?>> vhFixtures = Map.of(
+                vh + "GroupUtilsMixin", RemovedMethodMixin.class,
+                vh + "ChallengeDataUnloadGuardMixin", MatchingMixin.class,
+                vh + "ChallengeManagerUnloadGuardMixin", MatchingMixin.class,
+                vh + "CrystalBuddingChunkLoadMixin", MatchingMixin.class,
+                vh + "ModifiersTickIndexMixin", MatchingMixin.class,
+                vh + "VaultDataWatchMixin", ChangedPointMixin.class,
+                vh + "ForgeEventRegisterMixin", MatchingMixin.class,
+                vh + "VaultEventDispatchMixin", MatchingMixin.class);
+        CompatMixinGroups vhGroups = new CompatMixinGroups(
+                new ArrayList<>(vhFixtures.keySet()),
+                (target, mixin) -> true,
+                internalName -> {
+                    Class<?> fixture = vhFixtures.get(internalName.replace('/', '.'));
+                    return MixinTargetPreflightTest.read(
+                            fixture != null ? fixture.getName().replace('.', '/') : internalName);
+                });
+        assertFalse(vhGroups.allows(vh + "GroupUtilsMixin"), "missing GroupUtils must skip GroupUtilsMixin");
+        assertTrue(vhGroups.allows(vh + "ChallengeDataUnloadGuardMixin"), "challenge_unload must stay active");
+        assertTrue(vhGroups.allows(vh + "ChallengeManagerUnloadGuardMixin"), "challenge_unload must stay active");
+        assertTrue(vhGroups.allows(vh + "CrystalBuddingChunkLoadMixin"), "standalone VH mixins must stay active");
+        assertTrue(vhGroups.allows(vh + "ForgeEventRegisterMixin"), "matching event_dispatch pair must stay active");
+        assertTrue(vhGroups.allows(vh + "VaultEventDispatchMixin"), "matching event_dispatch pair must stay active");
+        assertFalse(vhGroups.allows(vh + "ModifiersTickIndexMixin"), "cooperating modifiers_tick pair must skip atomically");
+        assertFalse(vhGroups.allows(vh + "VaultDataWatchMixin"), "cooperating modifiers_tick pair must skip atomically");
+    }
+
+    @Test
+    void everyConfiguredVaultGenMixinMapsToAnExplicitSubgroup() {
+        List<String> configured = CompatMixinGroups.readConfiguredMixins(
+                CompatMixinGroupsTest.class.getClassLoader(), "vhaccelerator.mixins.json");
+        String prefix = BASE + "vaulthunters.vaultgen.";
+        long count = 0;
+        for (String mixin : configured) {
+            if (!mixin.startsWith(prefix)) {
+                continue;
+            }
+            count++;
+            String group = CompatMixinGroups.groupOf(mixin);
+            assertNotNull(group, "Vault-Gen mixin must belong to a group: " + mixin);
+            assertNotEquals(BASE + "vaulthunters.vaultgen", group,
+                    "Vault-Gen mixin must map to an explicit subgroup (not aggregate fallback): " + mixin);
+            assertTrue(group.startsWith(prefix), "Unexpected subgroup for " + mixin + ": " + group);
+        }
+        assertTrue(count >= 17, "Expected all configured Vault-Gen mixins, found " + count);
+    }
+
+    @Test
+    void refinedStorageSubgroupsIsolateCraftingSaveFromUnloadedChunks() {
+        String rs = BASE + "refinedstorage.";
+        String craftingSave = rs + "RsCraftingTaskSaveMixin";
+        List<String> unloaded = List.of(
+                rs + "RsNetworkUnloadedSkipMixin",
+                rs + "RsNetworkNodeGraphUnloadedMixin",
+                rs + "RsNetworkNodeGraphOperatorAdoptMixin",
+                rs + "RsNetworkListenerUnloadedMixin",
+                rs + "RsNetworkNodeLoadTrackMixin"
+        );
+        assertEquals(
+                dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.GROUP_CRAFTING_SAVE,
+                CompatMixinGroups.groupOf(craftingSave));
+        for (String mixin : unloaded) {
+            assertEquals(
+                    dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.GROUP_UNLOADED_CHUNKS,
+                    CompatMixinGroups.groupOf(mixin));
+        }
+        assertEquals(
+                dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescueLayouts.GROUP,
+                CompatMixinGroups.groupOf(BASE + "vaulthunters.DeadVaultLoginRescueMixin"));
+        assertEquals(
+                dev.hoyin1600p.vhaccelerator.compat.quark.QuarkCompatLayouts.GROUP,
+                CompatMixinGroups.groupOf(BASE + "quark.QuarkModuleOrderMixin"));
     }
 
     private static final class BrokenCompatibilityMetadata extends AbstractMap<String, Object> {

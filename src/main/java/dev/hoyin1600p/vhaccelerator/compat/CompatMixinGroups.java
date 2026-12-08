@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCommonConfig;
 import dev.hoyin1600p.vhaccelerator.startup.StartupDiagnostics;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -39,6 +40,43 @@ public final class CompatMixinGroups {
     private static final com.google.gson.Gson DIAGNOSTIC_JSON = new com.google.gson.GsonBuilder().serializeNulls().create();
     private static final String COMPAT_PACKAGE = ".mixin.compat.";
     private static final String MODEL_BAKE_PACKAGE = ".mixin.compat.modelbake.";
+    private static final String MOD_LEAKS_PACKAGE = ".mixin.compat.modleaks.";
+    private static final String VAULT_HUNTERS_PACKAGE = ".mixin.compat.vaulthunters.";
+    private static final String VAULT_GEN_PACKAGE = ".mixin.compat.vaulthunters.vaultgen.";
+    private static final String REFINED_STORAGE_PACKAGE = ".mixin.compat.refinedstorage.";
+    private static final Map<String, String> REFINED_STORAGE_SUBGROUPS = Map.of(
+            "RsCraftingTaskSaveMixin", "crafting_save",
+            "RsNetworkUnloadedSkipMixin", "unloaded_chunks",
+            "RsNetworkNodeGraphUnloadedMixin", "unloaded_chunks",
+            "RsNetworkNodeGraphOperatorAdoptMixin", "unloaded_chunks",
+            "RsNetworkListenerUnloadedMixin", "unloaded_chunks",
+            "RsNetworkNodeLoadTrackMixin", "unloaded_chunks");
+    private static final Map<String, String> VAULT_HUNTERS_SUBGROUPS = Map.of(
+            "ChallengeDataAccessor", "challenge_unload",
+            "ChallengeDataUnloadGuardMixin", "challenge_unload",
+            "ChallengeManagerUnloadGuardMixin", "challenge_unload",
+            "ModifiersTickIndexMixin", "modifiers_tick",
+            "VaultDataWatchMixin", "modifiers_tick",
+            "ForgeEventRegisterMixin", "event_dispatch",
+            "VaultEventDispatchMixin", "event_dispatch");
+    private static final Map<String, String> VAULT_GEN_SUBGROUPS = Map.ofEntries(
+            Map.entry("StructureTemplateLazyLoadMixin", "template_loading"),
+            Map.entry("ModConfigsParallelCacheMixin", "template_loading"),
+            Map.entry("StructureTemplateStreamingLoadMixin", "streaming_nbt"),
+            Map.entry("StructureTemplatePrefetchMixin", "prefetch"),
+            Map.entry("RoomCachePrefetchMixin", "prefetch"),
+            Map.entry("JigsawTemplatePrefetchMixin", "prefetch"),
+            Map.entry("GeneratorThreadingPoolMixin", "generator_pool"),
+            Map.entry("SectionedTemplateCollectorMixin", "section_slicing"),
+            Map.entry("SectionedTemplatePlaceEvictionMixin", "section_eviction"),
+            Map.entry("BlocksToSectionFastMixin", "section_placement"),
+            Map.entry("BedrockFillFastMixin", "section_placement"),
+            Map.entry("PalettedContainerUniformFillMixin", "section_placement"),
+            Map.entry("LevelChunkSectionUniformCountsMixin", "section_placement"),
+            Map.entry("PartialBlockPropertiesFastMixin", "partial_block_state"),
+            Map.entry("PartialBlockStateFastMixin", "partial_block_state"),
+            Map.entry("TransformTileProcessorFastMixin", "tile_mapper"),
+            Map.entry("TileMapperFastMixin", "tile_mapper"));
 
     private final List<String> configuredMixins;
     private final BiPredicate<String, String> gate;
@@ -56,6 +94,8 @@ public final class CompatMixinGroups {
     private final Set<String> unsafePartialUse = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean cdfRejectionLogged = new AtomicBoolean();
     private static volatile boolean usageDiagnostics;
+    private static volatile boolean fastFirstUseCheck =
+            BootstrapCommonConfig.bool("diagnostics", "fastCompatFirstUseCheck", true);
     private final Map<String, AtomicBoolean> activated = new ConcurrentHashMap<>();
     private static final Set<String> COUNTED_MIXINS = Set.of(
             dev.hoyin1600p.vhaccelerator.compat.worldzones.WorldZonesLayouts.MIXIN,
@@ -115,8 +155,44 @@ public final class CompatMixinGroups {
                 && !mixinClassName.contains(".mixin.client.compat.")) {
             return null;
         }
-        if (mixinClassName.contains(MODEL_BAKE_PACKAGE)) {
+        if (mixinClassName.contains(MODEL_BAKE_PACKAGE)
+                || mixinClassName.contains(MOD_LEAKS_PACKAGE)) {
             return mixinClassName;
+        }
+        int vgIndex = mixinClassName.indexOf(VAULT_GEN_PACKAGE);
+        if (vgIndex >= 0) {
+            int memberStart = vgIndex + VAULT_GEN_PACKAGE.length();
+            if (mixinClassName.indexOf('.', memberStart) < 0) {
+                String simple = mixinClassName.substring(memberStart);
+                String subgroup = VAULT_GEN_SUBGROUPS.get(simple);
+                if (subgroup != null) {
+                    return mixinClassName.substring(0, memberStart) + subgroup;
+                }
+            }
+        }
+        int vhIndex = mixinClassName.indexOf(VAULT_HUNTERS_PACKAGE);
+        if (vhIndex >= 0) {
+            int memberStart = vhIndex + VAULT_HUNTERS_PACKAGE.length();
+            if (mixinClassName.indexOf('.', memberStart) < 0) {
+                String simple = mixinClassName.substring(memberStart);
+                String subgroup = VAULT_HUNTERS_SUBGROUPS.get(simple);
+                if (subgroup != null) {
+                    return mixinClassName.substring(0, memberStart) + subgroup;
+                }
+                return mixinClassName;
+            }
+        }
+        int rsIndex = mixinClassName.indexOf(REFINED_STORAGE_PACKAGE);
+        if (rsIndex >= 0) {
+            int memberStart = rsIndex + REFINED_STORAGE_PACKAGE.length();
+            if (mixinClassName.indexOf('.', memberStart) < 0) {
+                String simple = mixinClassName.substring(memberStart);
+                String subgroup = REFINED_STORAGE_SUBGROUPS.get(simple);
+                if (subgroup != null) {
+                    return mixinClassName.substring(0, memberStart) + subgroup;
+                }
+                return mixinClassName;
+            }
         }
         int end = mixinClassName.lastIndexOf('.');
         return end < 0 ? mixinClassName : mixinClassName.substring(0, end);
@@ -165,6 +241,29 @@ public final class CompatMixinGroups {
         if (!roots.isEmpty() && CommonCompatibilityLayouts.isCommonGroup(group)) {
             problems.addAll(CommonCompatibilityLayouts.problems(group, lookup));
         }
+        if (!roots.isEmpty() && dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.isGroup(group)) {
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.problems(group, lookup));
+        }
+        if (!roots.isEmpty()
+                && dev.hoyin1600p.vhaccelerator.compat.modleaks.VaultIntegrationsAltarConduitLayouts.GROUP.equals(group)) {
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.modleaks.VaultIntegrationsAltarConduitLayouts.problems(lookup));
+        }
+        if (!roots.isEmpty()
+                && dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescueLayouts.GROUP.equals(group)) {
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescueLayouts.problems(lookup));
+        }
+        if (!roots.isEmpty()
+                && dev.hoyin1600p.vhaccelerator.compat.quark.QuarkCompatLayouts.GROUP.equals(group)) {
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.quark.QuarkCompatLayouts.problems(lookup));
+        }
+        if (!roots.isEmpty()
+                && dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.GROUP_CRAFTING_SAVE.equals(group)) {
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.problemsCraftingSave(lookup));
+        }
+        if (!roots.isEmpty()
+                && dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.GROUP_UNLOADED_CHUNKS.equals(group)) {
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.problemsUnloadedChunks(lookup));
+        }
         if (problems.isEmpty()) {
             reasons.put(group, members.isEmpty()
                     ? "no members selected by side/mod/version/configuration/ownership gates"
@@ -195,6 +294,7 @@ public final class CompatMixinGroups {
         published = this;
         usageDiagnostics = Boolean.TRUE.equals(context.get("debug"));
         StartupDiagnostics.run("compatibility decision evidence", () -> {
+            LOGGER.info("VHA_COMPAT_FIRST_USE_MODE fastCheck={}", fastFirstUseCheck);
             LOGGER.info("VHA_COMPAT_CONTEXT {}", DIAGNOSTIC_JSON.toJson(context));
             for (Map<String, Object> decision : snapshot()) {
                 Map<String, Object> compact = new LinkedHashMap<>(decision);
@@ -303,9 +403,12 @@ public final class CompatMixinGroups {
                     ? "common optimization waits for all target/injector confirmations"
                     : StartupAdapterLayouts.isGroup(group)
                             ? "independent observer callbacks wait for their own target confirmations; final measurement requires the whole group"
-                            : "legacy; partial observed use invalidates diagnostic startup");
+                            : dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.isGroup(group)
+                                    ? "independent vault-gen targets wait for their own target confirmations; lazy vault-entry targets load on first vault"
+                                    : "legacy; partial observed use invalidates diagnostic startup");
             record.put("benchmarkValid", !state.equals("rejected") && !unsafePartialUse.contains(group)
-                    && (required.isEmpty() || confirmed.size() == required.size()));
+                    && (required.isEmpty() || confirmed.size() == required.size()
+                            || dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.isGroup(group)));
             record.put("eligibleForPerformanceCredit", state.equals("applied") && uses != null && uses > 0
                     && !unsafePartialUse.contains(group));
             record.put("useCoverage", measuredUse
@@ -328,8 +431,39 @@ public final class CompatMixinGroups {
         }, List.of());
     }
 
+    public static boolean isFastFirstUseCheckEnabled() {
+        return fastFirstUseCheck;
+    }
+
+    public static void setFastFirstUseCheck(boolean enabled) {
+        fastFirstUseCheck = enabled;
+        if (usageDiagnostics) {
+            LOGGER.info("VHA_COMPAT_FIRST_USE_MODE fastCheck={}", enabled);
+        }
+    }
+
     /** Invoked only by debug-instrumented merged methods; no game objects or throwables retained. */
     public static void recordFirstUse(String mixin) {
+        if (fastFirstUseCheck) {
+            CompatMixinGroups current = published;
+            if (current == null) {
+                return;
+            }
+            AtomicBoolean used = current.firstUses.get(mixin);
+            if (used == null || used.get()) {
+                return;
+            }
+            StartupDiagnostics.run("compatibility callback observation", () -> {
+                if (used.compareAndSet(false, true)) {
+                    current.notePartialInvocation(mixin);
+                    if (usageDiagnostics) {
+                        LOGGER.info("VHA_COMPAT_FIRST_USE contextId={}, group={}, mixin={}, count=1, kind=callback_only",
+                                current.context.get("contextId"), groupOf(mixin), mixin);
+                    }
+                }
+            });
+            return;
+        }
         StartupDiagnostics.run("compatibility callback observation", () -> {
             CompatMixinGroups current = published;
             if (current != null) {
@@ -347,9 +481,10 @@ public final class CompatMixinGroups {
         String group = groupOf(mixin);
         if (withholdsActivation(group)) return;
         Set<String> required = expected.getOrDefault(group, Set.of());
-        if (StartupAdapterLayouts.isGroup(group)) {
-            // Observer targets load independently. A transformed ScriptManager can run
-            // before RecipeEventJS loads, without relying on the latter's observer.
+        if (StartupAdapterLayouts.isGroup(group)
+                || dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.isGroup(group)) {
+            // Targets load independently (for example startup observers or vault-gen targets
+            // loaded at ModConfigs.register() before lazy vault-entry classes load).
             List<String> ownTargets = required.stream()
                     .filter(target -> target.startsWith(mixin + " -> ")).toList();
             if (ownTargets.isEmpty() || !applied.containsAll(ownTargets)) {

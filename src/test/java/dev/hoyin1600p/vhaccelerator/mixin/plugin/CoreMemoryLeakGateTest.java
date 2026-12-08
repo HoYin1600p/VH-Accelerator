@@ -13,6 +13,10 @@ class CoreMemoryLeakGateTest {
             "dev.hoyin1600p.vhaccelerator.mixin.leaks.PlayerListFakeAdvancementsMixin";
     private static final String BRAIN =
             "dev.hoyin1600p.vhaccelerator.mixin.leaks.EntityBrainMemoryLeakMixin";
+    private static final String BRAIN_ACCESSOR =
+            "dev.hoyin1600p.vhaccelerator.mixin.leaks.BrainMemoryAccessor";
+    private static final String LIVING_ACCESSOR =
+            "dev.hoyin1600p.vhaccelerator.mixin.leaks.LivingEntityLeakAccessor";
     private static final String CLIENT_TARGET =
             "dev.hoyin1600p.vhaccelerator.mixin.client.leaks.ClientTargetEntityLeakMixin";
     private static final String TEXTURE_BUFFER =
@@ -100,6 +104,8 @@ class CoreMemoryLeakGateTest {
         assertFalse(failedRules.shouldApply(ENTITY_TICK));
         assertFalse(failedRules.shouldApply(FAKE_PLAYER));
         assertFalse(failedRules.shouldApply(BRAIN));
+        assertFalse(failedRules.shouldApply(BRAIN_ACCESSOR));
+        assertFalse(failedRules.shouldApply(LIVING_ACCESSOR));
         assertFalse(failedRules.shouldApply(CLIENT_TARGET));
         assertFalse(failedRules.shouldApply(TEXTURE_BUFFER));
     }
@@ -121,6 +127,8 @@ class CoreMemoryLeakGateTest {
         assertTrue(mlfRules.shouldApply(ENTITY_TICK));
         assertTrue(mlfRules.shouldApply(FAKE_PLAYER));
         assertFalse(mlfRules.shouldApply(BRAIN));
+        assertFalse(mlfRules.shouldApply(BRAIN_ACCESSOR));
+        assertFalse(mlfRules.shouldApply(LIVING_ACCESSOR));
         assertFalse(mlfRules.shouldApply(CLIENT_TARGET));
         assertFalse(mlfRules.shouldApply(TEXTURE_BUFFER));
 
@@ -130,7 +138,23 @@ class CoreMemoryLeakGateTest {
         assertFalse(papiRules.shouldApply(ENTITY_TICK));
         assertTrue(papiRules.shouldApply(FAKE_PLAYER));
         assertFalse(papiRules.shouldApply(BRAIN));
+        assertFalse(papiRules.shouldApply(BRAIN_ACCESSOR));
+        assertFalse(papiRules.shouldApply(LIVING_ACCESSOR));
         assertFalse(papiRules.shouldApply(CLIENT_TARGET));
         assertFalse(papiRules.shouldApply(TEXTURE_BUFFER));
+
+        // Saturn's @Overwrite TextureUtil.readResource conflicts with TextureUtilBufferLeakMixin,
+        // while Saturn's LivingEntity/Brain memory clear coexists safely with EntityBrainMemoryLeakMixin
+        // (and Saturn never clears lastHurtByMob / lastHurtByPlayer).
+        GateFactsBuilder withSaturn = baseline(true);
+        withSaturn.saturnLoaded = true;
+        MixinGateRules saturnRules = new MixinGateRules(withSaturn.build(), NO_BACKPORTS);
+        assertTrue(saturnRules.shouldApply(ENTITY_TICK));
+        assertTrue(saturnRules.shouldApply(FAKE_PLAYER));
+        assertTrue(saturnRules.shouldApply(BRAIN));
+        assertTrue(saturnRules.shouldApply(BRAIN_ACCESSOR));
+        assertTrue(saturnRules.shouldApply(LIVING_ACCESSOR));
+        assertTrue(saturnRules.shouldApply(CLIENT_TARGET));
+        assertFalse(saturnRules.shouldApply(TEXTURE_BUFFER));
     }
 }

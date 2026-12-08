@@ -30,6 +30,8 @@ public final class VHAcceleratorConfig {
         public final ForgeConfigSpec.BooleanValue debug;
         public final ForgeConfigSpec.BooleanValue jeiRecipeAudit;
         public final ForgeConfigSpec.BooleanValue startupJfr;
+        public final ForgeConfigSpec.BooleanValue vaultGenTimers;
+        public final ForgeConfigSpec.BooleanValue fastCompatFirstUseCheck;
         public final ForgeConfigSpec.BooleanValue enableCommonOptimizations;
         public final ForgeConfigSpec.BooleanValue optimizeVoxelShapeMerging;
         public final ForgeConfigSpec.BooleanValue cacheLaunchVoxelShapes;
@@ -63,9 +65,26 @@ public final class VHAcceleratorConfig {
         public final ForgeConfigSpec.BooleanValue deferTargetDummyDispenserRegistration;
         public final ForgeConfigSpec.BooleanValue optimizeVaultLootCdf;
         public final ForgeConfigSpec.BooleanValue lazyCompactVaultLootCdf;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultGeneration;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultTemplateLoading;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultStreamingNbtLoad;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultRoomCachePrefetch;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultJigsawPrefetch;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultGeneratorPool;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultBedrockEmptyEntitySkip;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultUniformBedrockFill;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultSectionSlicing;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultSectionEviction;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultSectionPlacement;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultPartialBlockState;
+        public final ForgeConfigSpec.BooleanValue optimizeVaultTileMapper;
         public final ForgeConfigSpec.BooleanValue fixBuddingCrystalChunkLoad;
         public final ForgeConfigSpec.BooleanValue fixVaultChallengeUnloadHang;
         public final ForgeConfigSpec.BooleanValue fixVaultChallengeControllerNpe;
+        public final ForgeConfigSpec.BooleanValue fixDeadVaultLoginRescue;
+        public final ForgeConfigSpec.BooleanValue preserveRefinedStorageCraftingTasks;
+        public final ForgeConfigSpec.BooleanValue skipUnloadedRefinedStorageTicking;
+        public final ForgeConfigSpec.BooleanValue sortQuarkModuleRegistration;
         public final ForgeConfigSpec.BooleanValue trimDecocraftModels;
         public final ForgeConfigSpec.BooleanValue compactFerriteCorePropertyMaps;
         public final ForgeConfigSpec.BooleanValue compactBuildingGadgetsTemplates;
@@ -98,6 +117,91 @@ public final class VHAcceleratorConfig {
                     "optimization master switch. Other versions, other owners of the distribution's constructor,",
                     "get or getMap, or changed layouts keep the original eager hash map.")
                     .define("lazyCompactVaultLootCdf", true);
+            optimizeVaultGeneration = builder.comment(
+                    "Master switch for Vault Hunters vault generation optimizations on both clients",
+                    "(singleplayer) and dedicated servers. Turning this off disables all Vault",
+                    "generation sub-switches at once for clean ABBA testing without changing room",
+                    "layouts, RNG, or loot. Restart required. Disabled by Compare Mode and the common",
+                    "optimization master switch.")
+                    .define("optimizeVaultGeneration", true);
+            optimizeVaultTemplateLoading = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): parallelizes lazy",
+                    "StructureTemplate .nbt loading on a conservatively capped lower-priority pool",
+                    "(half of available threads, capped 2-4, 1 on 1-vCPU hosts), caches per-palette",
+                    "BlockState/shape resolution in loadPalette, and parallelizes ModConfigs.cacheTemplates.",
+                    "Targets the first-vault cold-start stall after restart. Restart required.")
+                    .define("optimizeVaultTemplateLoading", true);
+            optimizeVaultStreamingNbtLoad = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): decodes disk-backed",
+                    "StructureTemplate .nbt files through a streaming GZIP/NBT reader directly into",
+                    "primitive block arrays with an inline primitive (Y,X,Z) sorter instead of allocating",
+                    "millions of per-block CompoundTag/ListTag trees. Automatically falls back to vanilla",
+                    "NbtIo.readCompressed on any unexpected NBT layout. Restart required.")
+                    .define("optimizeVaultStreamingNbtLoad", true);
+            optimizeVaultRoomCachePrefetch = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): prefetches the",
+                    "vault's selected root room and start StructureTemplates (plus spawn-adjacent tunnels)",
+                    "asynchronously before RoomCache.initServer loops sequentially, letting Vault-LazyLoading",
+                    "threads decode .nbt files in parallel instead of blocking one room at a time.",
+                    "Read-only prefetch using a local ChunkRandom; zero RNG or layout changes. Restart required.")
+                    .define("optimizeVaultRoomCachePrefetch", true);
+            optimizeVaultJigsawPrefetch = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): asynchronously",
+                    "prefetches small-pool (<=8 leaves) jigsaw child StructureTemplates once a root room",
+                    "template finishes loading and before JigsawTemplate.computeChildren loops sequentially.",
+                    "Never touches RandomSource or vault state; zero RNG or layout changes. Restart required.")
+                    .define("optimizeVaultJigsawPrefetch", true);
+            optimizeVaultGeneratorPool = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): raises Vault-Gen's",
+                    "ThreadPoolExecutor corePoolSize from 1 to VHA's conservative cap (cpus/2 clamped 2-4,",
+                    "with allowCoreThreadTimeOut) so BedrockFill and section placements do not serialize",
+                    "behind a single thread until 135 tasks queue up. Restart required.")
+                    .define("optimizeVaultGeneratorPool", true);
+            optimizeVaultBedrockEmptyEntitySkip = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration and",
+                    "optimizeVaultSectionPlacement): skips Pass 2 per-coordinate removeBlockEntity()",
+                    "loops in BedrockFill direct placement when the fresh ProtoChunk has zero block",
+                    "entities and zero pending block-entity NBTs. Read live; no restart required.")
+                    .define("optimizeVaultBedrockEmptyEntitySkip", true);
+            optimizeVaultUniformBedrockFill = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration and",
+                    "optimizeVaultSectionPlacement): fills full aligned 16x16x16 BedrockFill sections",
+                    "with no room or starter exclusions in O(1) using a 0-bit SingleValuePalette and",
+                    "exact block counts instead of writing 4,096 blocks and scanning recalcBlockCounts().",
+                    "Read live; no restart required.")
+                    .define("optimizeVaultUniformBedrockFill", true);
+            optimizeVaultSectionSlicing = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): replaces",
+                    "SectionedTemplate.createParallelTileCollector() with a packed-long FastUtil",
+                    "thread-local collector to eliminate per-tile SectionPos allocation and synchronized",
+                    "map contention while preserving exact encounter order. Restart required.")
+                    .define("optimizeVaultSectionSlicing", true);
+            optimizeVaultSectionEviction = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): evicts each placed",
+                    "16x16x16 StaticTemplate from SectionedTemplate as soon as it is claimed for",
+                    "placement, freeing cached room tile lists for GC while keeping an equivalent",
+                    "rebuild fallback (processor RNG is re-rolled) if a chunk ever re-places.",
+                    "Note: Vault's SectionedTemplate.getDebugSnapshot() reports unplaced sections.",
+                    "Automatically yields to custom Vault builds that ship native placed-section",
+                    "eviction. Restart required.")
+                    .define("optimizeVaultSectionEviction", true);
+            optimizeVaultSectionPlacement = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): accelerates Vault",
+                    "ProtoChunk section writes in BlocksToSectionTask and BedrockFill using a two-pass",
+                    "direct PalettedContainer writer with single-pass recalcBlockCounts(), cached",
+                    "heightmaps, and precomputed 16x16 room-column exclusion masks. Restart required.")
+                    .define("optimizeVaultSectionPlacement", true);
+            optimizeVaultPartialBlockState = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): fast-paths empty",
+                    "PartialBlockProperties (apply/empty/copy) and identity or empty-property",
+                    "PartialBlockState rotate/mirror transforms during room slicing. Restart required.")
+                    .define("optimizeVaultPartialBlockState", true);
+            optimizeVaultTileMapper = builder.comment(
+                    "Vault generation sub-switch (requires optimizeVaultGeneration): caches the 12",
+                    "primitive integer matrix components in TransformTileProcessor (eliminating 8 Vec4i",
+                    "allocations per rotated tile) and fast-paths TileMapper.mapBlock() empty/single-list",
+                    "dispatch while preserving exact processor order. Restart required.")
+                    .define("optimizeVaultTileMapper", true);
             fixBuddingCrystalChunkLoad = builder.comment(
                     "Prevents Vault Hunters budding crystals from loading neighbouring chunks during chunk loading.",
                     "Schedules initial growth one tick later and skips growth into unloaded chunks.",
@@ -126,6 +230,41 @@ public final class VHAcceleratorConfig {
                     "upgrade on older Vault builds takes effect when ChallengeData is created).",
                     "Independent of Compare Mode and the optimization master switch: this is a correctness fix.")
                     .define("fixVaultChallengeControllerNpe", true);
+            fixDeadVaultLoginRescue = builder.comment(
+                    "Rescues players logging in whose saved dimension is a dead, missing, deleting, or",
+                    "finished Vault Hunters dimension (the_vault:vault_<uuid>) instead of dropping them",
+                    "into the overworld at raw Vault coordinates. Moves them safely to their valid",
+                    "non-vault respawn point or overworld spawn, dismounts rescued passengers, restores",
+                    "Adventure mode (such as Rebirth, Paradox, or Herald vaults) to the server default",
+                    "game mode (pre-vault mode is unavailable once the vault is gone), and sends a chat",
+                    "notice. Integrated and dedicated server. Restart required. Disabled by Compare Mode",
+                    "and the common optimization master switch. Yields automatically to MasuCraftFixes",
+                    "and Vault Hunters builds with native DeadVaults rescue.")
+                    .define("fixDeadVaultLoginRescue", true);
+            preserveRefinedStorageCraftingTasks = builder.comment(
+                    "With Refined Storage installed, preserves unread saved crafting tasks (tasksToRead)",
+                    "and queued pending tasks (tasksToAdd) when CraftingManager.writeToNbt runs before",
+                    "deserialization completes so in-progress autocrafting jobs are not wiped across restarts.",
+                    "Integrated and dedicated server. Restart required. Disabled by Compare Mode and the",
+                    "common optimization master switch. Yields automatically to MasuCraftFixes and RSChunkFix.")
+                    .define("preserveRefinedStorageCraftingTasks", true);
+            skipUnloadedRefinedStorageTicking = builder.comment(
+                    "With Refined Storage installed, skips ticking RS networks, node graphs, and network",
+                    "nodes in unloaded chunks so unloaded controllers never force-load chunks, guards",
+                    "graph traversal against unloaded positions and unloaded foreign-network boundaries",
+                    "without merging foreign networks or dropping blocks, and schedules debounced late-load",
+                    "reconnects when chunks load.",
+                    "Integrated and dedicated server. Restart required. Disabled by Compare Mode and the",
+                    "common optimization master switch. Yields automatically to MasuCraftFixes, RSChunkFix,",
+                    "and VaultIntegrations' RS chunk fix when active.")
+                    .define("skipUnloadedRefinedStorageTicking", true);
+            sortQuarkModuleRegistration = builder.comment(
+                    "With Quark installed, sorts Quark's discovered modules deterministically by class",
+                    "name in ModuleFinder.getFoundModules so servers and clients register Quark modules",
+                    "in the same order across JVMs and operating systems.",
+                    "Clients and dedicated servers. Restart required. Disabled by Compare Mode and the",
+                    "common optimization master switch. Yields automatically to MasuCraftFixes.")
+                    .define("sortQuarkModuleRegistration", true);
             deferTargetDummyDispenserRegistration = builder.comment(
                     "Fixes Target Dummy 1.18-1.5.2 writing the shared dispenser map during parallel setup.",
                     "Queues only its dispenser registration onto Forge's synchronous setup work.",
@@ -194,7 +333,8 @@ public final class VHAcceleratorConfig {
                     "revival (uses reviveCaps + invalidateCaps), Spark server-plugin reference",
                     "retention on disable, PneumaticCraft DroneEntity and ProgrammableController",
                     "EventBus leaks, SophisticatedCore multiplayer client ItemStackKey.CACHE growth,",
-                    "and Jade RayTracing target retention on world leave.",
+                    "Jade RayTracing target retention on world leave, and Vault Integrations Altar",
+                    "Conduit AE2 Grid leaks on RS disconnect/invalidation and chunk unload.",
                     "Yields to AllTheLeaks where overlapping. Restart required.",
                     "Disabled by Compare Mode and the common optimization master switch.")
                     .define("fixModMemoryLeaks", true);
@@ -248,6 +388,22 @@ public final class VHAcceleratorConfig {
                             "Size and age are bounded; it fails soft if the JVM has no JFR.",
                             "Restart required.")
                     .define("startupJfr", false);
+            vaultGenTimers = builder
+                    .comment(
+                            "Logs structured VHA_VAULTGEN_STATS timing breakdowns per Vault generation",
+                            "burst (flushed after 2 seconds of quiet ticks and on server stop): lazy",
+                            "template pool size, generator pool core size, loadPalette time/blocks,",
+                            "cacheTemplates time, room prefetch counts, section slicing finish time,",
+                            "ProtoChunk Pass 1/Pass 2 placement times, and BedrockFill times/skips.",
+                            "Zero overhead when off. Read live; no restart required.")
+                    .define("vaultGenTimers", false);
+            fastCompatFirstUseCheck = builder
+                    .comment(
+                            "Fast-paths repeated CompatMixinGroups.recordFirstUse() calls in debug mode",
+                            "with a lock-free volatile read before allocating diagnostic lambdas or",
+                            "running compareAndSet, eliminating hot-loop debug overhead on millions of",
+                            "Vault tile callbacks while preserving first-use logging. Read live; no restart required.")
+                    .define("fastCompatFirstUseCheck", true);
             builder.pop();
 
             builder.push("optimizations");
@@ -489,8 +645,10 @@ public final class VHAcceleratorConfig {
                             "re-syncs player abilities, potion effects, XP, health, and food after cross-dimension",
                             "ServerPlayer.teleportTo (MC-124177), wakes sleeping players switching to Spectator",
                             "(MC-119417), stops dying pufferfish from stinging players (MC-155509), clears dead",
-                            "Mob.target references (MC-183990), and attributes fishing-rod pulls to the caster",
-                            "(MC-100991). Yields automatically to Debugify if installed. Restart required.")
+                            "Mob.target references (MC-183990), attributes fishing-rod pulls to the caster",
+                            "(MC-100991), and prevents off-thread disconnect deadlocks when disconnect() runs",
+                            "outside the server thread. Yields automatically to Debugify (gameplay fixes) and",
+                            "MasuCraftFixes (disconnect deadlock protection) if installed. Restart required.")
                     .define("fixVanillaGameplayBugs", true);
             guardTickingCrashExceptions = builder
                     .comment(
@@ -670,6 +828,74 @@ public final class VHAcceleratorConfig {
 
     public static boolean startupJfrEnabled() {
         return COMMON.startupJfr.get();
+    }
+
+    public static boolean vaultGenTimersEnabled() {
+        if (COMMON_SPEC.isLoaded()) {
+            return COMMON.vaultGenTimers.get();
+        }
+        return BootstrapCommonConfig.bool("diagnostics", "vaultGenTimers", false);
+    }
+
+    public static void setVaultGenTimersEnabled(boolean enabled) {
+        COMMON.vaultGenTimers.set(enabled);
+        COMMON.vaultGenTimers.save();
+        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenDiagnostics.setEnabled(enabled);
+    }
+
+    public static boolean optimizeVaultBedrockEmptyEntitySkipEnabled() {
+        if (compareModeEnabled()) {
+            return false;
+        }
+        if (COMMON_SPEC.isLoaded()) {
+            return COMMON.enableCommonOptimizations.get()
+                    && COMMON.optimizeVaultGeneration.get()
+                    && COMMON.optimizeVaultBedrockEmptyEntitySkip.get();
+        }
+        return BootstrapCommonConfig.bool("optimizations", "enableCommonOptimizations", true)
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultGeneration", true)
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultBedrockEmptyEntitySkip", true);
+    }
+
+    public static void setOptimizeVaultBedrockEmptyEntitySkipEnabled(boolean enabled) {
+        COMMON.optimizeVaultBedrockEmptyEntitySkip.set(enabled);
+        COMMON.optimizeVaultBedrockEmptyEntitySkip.save();
+        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.ProtoSectionPlacer
+                .setSkipEmptyBedrockEntityClear(optimizeVaultBedrockEmptyEntitySkipEnabled());
+    }
+
+    public static boolean optimizeVaultUniformBedrockFillEnabled() {
+        if (compareModeEnabled()) {
+            return false;
+        }
+        if (COMMON_SPEC.isLoaded()) {
+            return COMMON.enableCommonOptimizations.get()
+                    && COMMON.optimizeVaultGeneration.get()
+                    && COMMON.optimizeVaultUniformBedrockFill.get();
+        }
+        return BootstrapCommonConfig.bool("optimizations", "enableCommonOptimizations", true)
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultGeneration", true)
+                && BootstrapCommonConfig.bool("compatibility", "optimizeVaultUniformBedrockFill", true);
+    }
+
+    public static void setOptimizeVaultUniformBedrockFillEnabled(boolean enabled) {
+        COMMON.optimizeVaultUniformBedrockFill.set(enabled);
+        COMMON.optimizeVaultUniformBedrockFill.save();
+        dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.ProtoSectionPlacer
+                .setUniformBedrockFill(optimizeVaultUniformBedrockFillEnabled());
+    }
+
+    public static boolean fastCompatFirstUseCheckEnabled() {
+        if (COMMON_SPEC.isLoaded()) {
+            return COMMON.fastCompatFirstUseCheck.get();
+        }
+        return BootstrapCommonConfig.bool("diagnostics", "fastCompatFirstUseCheck", true);
+    }
+
+    public static void setFastCompatFirstUseCheckEnabled(boolean enabled) {
+        COMMON.fastCompatFirstUseCheck.set(enabled);
+        COMMON.fastCompatFirstUseCheck.save();
+        dev.hoyin1600p.vhaccelerator.compat.CompatMixinGroups.setFastFirstUseCheck(enabled);
     }
 
     public static boolean instrumentationEnabled() {

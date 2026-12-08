@@ -32,6 +32,90 @@ public final class MixinGateRules {
                             ".compat.vaulthunters.ChallengeControllerNullGuardMixin",
                             ".compat.vaulthunters.EliteControllerNullZoneMixin"),
                     (f, in, n) -> f.vaultHuntersLoaded),
+            // Dead-vault login rescue (both sides); yields to MasuCraftFixes and Vault builds with native DeadVaults.
+            rule(endsWith(".compat.vaulthunters.DeadVaultLoginRescueMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.fixDeadVaultLoginRescue
+                            && !f.masuCraftFixesLoaded && !f.vaultDeadVaultsPresent),
+            // Refined Storage crafting task save preservation (both sides);
+            // yields to MasuCraftFixes and RSChunkFix.
+            rule(endsWith(".compat.refinedstorage.RsCraftingTaskSaveMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.refinedStorageLoaded && f.preserveRefinedStorageCraftingTasks
+                            && !f.masuCraftFixesLoaded && !f.rsChunkFixLoaded),
+            // Refined Storage unloaded-chunk skip, foreign-owner edge guard & reconnect (both sides);
+            // yields to MasuCraftFixes, RSChunkFix, and VaultIntegrations' active RS chunk fix.
+            rule(endsWith(
+                            ".compat.refinedstorage.RsNetworkUnloadedSkipMixin",
+                            ".compat.refinedstorage.RsNetworkNodeGraphUnloadedMixin",
+                            ".compat.refinedstorage.RsNetworkNodeGraphOperatorAdoptMixin",
+                            ".compat.refinedstorage.RsNetworkListenerUnloadedMixin",
+                            ".compat.refinedstorage.RsNetworkNodeLoadTrackMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.refinedStorageLoaded && f.skipUnloadedRefinedStorageTicking
+                            && !f.masuCraftFixesLoaded && !f.rsChunkFixLoaded
+                            && !f.vaultIntegrationsRsChunkFixActive),
+            // Quark deterministic module registration order (both sides); yields to MasuCraftFixes.
+            rule(endsWith(".compat.quark.QuarkModuleOrderMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.quarkLoaded && f.sortQuarkModuleRegistration
+                            && !f.masuCraftFixesLoaded),
+            // Vault Hunters vault generation optimizations (master + per-subsystem ABBA toggles, both sides).
+            rule(endsWith(
+                            ".compat.vaulthunters.vaultgen.StructureTemplateLazyLoadMixin",
+                            ".compat.vaulthunters.vaultgen.ModConfigsParallelCacheMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultTemplateLoading),
+            rule(endsWith(".compat.vaulthunters.vaultgen.StructureTemplateStreamingLoadMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultStreamingNbtLoad),
+            rule(endsWith(".compat.vaulthunters.vaultgen.StructureTemplatePrefetchMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration
+                            && (f.optimizeVaultRoomCachePrefetch || f.optimizeVaultJigsawPrefetch)),
+            rule(endsWith(".compat.vaulthunters.vaultgen.RoomCachePrefetchMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultRoomCachePrefetch),
+            rule(endsWith(".compat.vaulthunters.vaultgen.JigsawTemplatePrefetchMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultJigsawPrefetch),
+            rule(endsWith(".compat.vaulthunters.vaultgen.GeneratorThreadingPoolMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultGeneratorPool),
+            rule(endsWith(".compat.vaulthunters.vaultgen.SectionedTemplateCollectorMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultSectionSlicing),
+            rule(endsWith(".compat.vaulthunters.vaultgen.SectionedTemplatePlaceEvictionMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultSectionEviction),
+            rule(endsWith(
+                            ".compat.vaulthunters.vaultgen.BlocksToSectionFastMixin",
+                            ".compat.vaulthunters.vaultgen.BedrockFillFastMixin",
+                            ".compat.vaulthunters.vaultgen.PalettedContainerUniformFillMixin",
+                            ".compat.vaulthunters.vaultgen.LevelChunkSectionUniformCountsMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultSectionPlacement),
+            rule(endsWith(
+                            ".compat.vaulthunters.vaultgen.PartialBlockPropertiesFastMixin",
+                            ".compat.vaulthunters.vaultgen.PartialBlockStateFastMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultPartialBlockState),
+            rule(endsWith(
+                            ".compat.vaulthunters.vaultgen.TransformTileProcessorFastMixin",
+                            ".compat.vaulthunters.vaultgen.TileMapperFastMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.vaultHuntersLoaded && f.commonMasterEnabled
+                            && f.optimizeVaultGeneration && f.optimizeVaultTileMapper),
             // Both CDF hooks yield to VHAPI, including a present but inactive/pristine overwrite.
             rule(dev.hoyin1600p.vhaccelerator.compat.VaultLootCdfLayouts.MIXIN::equals,
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
@@ -80,6 +164,10 @@ public final class MixinGateRules {
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
                             && !f.memoryLeakFixLoaded && !f.putAPlugInItLoaded),
+            rule(endsWith(".mixin.client.leaks.TextureUtilBufferLeakMixin"),
+                    (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && !f.memoryLeakFixLoaded && !f.putAPlugInItLoaded && !f.saturnLoaded),
             rule(contains(".mixin.client.leaks."),
                     (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
@@ -103,6 +191,11 @@ public final class MixinGateRules {
             rule(endsWith(".compat.modleaks.PncProgrammableControllerLeakMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixModMemoryLeaks && f.pneumaticCraftLoaded && !f.allTheLeaksLoaded),
+            // AllTheLeaks does not patch vaultintegrations; keep active alongside AllTheLeaks.
+            rule(endsWith(".compat.modleaks.VaultIntegrationsAltarConduitLeakMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixModMemoryLeaks && f.vaultIntegrationsLoaded
+                            && f.ae2Loaded && f.refinedStorageLoaded),
             // Bit-exact worldgen & TerraBlender surface-rule optimizations (Piece 5, both sides).
             rule(contains(".mixin.worldgen."),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed && f.optimizeWorldgen),
@@ -150,6 +243,11 @@ public final class MixinGateRules {
             rule(contains(".mixin.entitynet."),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.optimizeEntityAndNetwork && !f.kryptonLoaded && !f.plutoLoaded),
+            // Off-thread disconnect deadlock protection (both sides).
+            // Yields to MasuCraftFixes only (neither Debugify nor Neruina ships this fix).
+            rule(endsWith(".mixin.bugfix.OffThreadDisconnectDeadlockMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaGameplayBugs && !f.masuCraftFixesLoaded),
             // Curated non-render vanilla 1.18.2 gameplay & engine bug fixes (Piece 11, both sides).
             // Yields automatically to Debugify if installed.
             rule(contains(".mixin.bugfix."),

@@ -22,7 +22,7 @@ final class GateScenarios {
     static final List<String> FLAGS = List.of(
             "modernFixLoaded", "modDiscoveryFailed", "modListKnown",
             "ferriteCoreLoaded", "canaryLoaded", "lithiumLoaded",
-            "optifinePresent", "jeiLoaded", "vaultHuntersLoaded", "vhapiLoaded", "vaultCdfCompatible", "vaultCdfLazyCompatible", "powahLoaded",
+            "optifinePresent", "jeiLoaded", "vaultHuntersLoaded", "vhapiLoaded", "vaultCdfCompatible", "vaultCdfLazyCompatible", "optimizeVaultGeneration", "optimizeVaultTemplateLoading", "optimizeVaultRoomCachePrefetch", "optimizeVaultGeneratorPool", "optimizeVaultSectionSlicing", "optimizeVaultSectionEviction", "optimizeVaultSectionPlacement", "optimizeVaultPartialBlockState", "powahLoaded",
             "jeiTweakerLoaded", "jerLoaded", "craftTweakerLoaded",
             "craftTweakerRemovalsCompatible", "indexCraftTweakerRecipeRemovals",
             "thermalLoaded", "ironFurnacesLoaded", "industrialForegoingLoaded",
@@ -43,8 +43,12 @@ final class GateScenarios {
             "targetDummySetupFix", "smoothBootPriorityRestore",
             "skipReturningPlayerSpawnSearch", "optimizeChunkLighting", "lightEngineOverrideLoaded",
             "forgetMeChunkLoaded", "debugifyLoaded", "fixVanillaAndForgeMemoryLeaks",
-            "memoryLeakFixLoaded", "allTheLeaksLoaded", "putAPlugInItLoaded", "fastIpPingLoaded", "serverPingerFixerLoaded", "fixModMemoryLeaks", "curiosLoaded", "sparkLoaded", "pneumaticCraftLoaded", "optimizeWorldgen", "terraBlenderLoaded", "terraBlenderFixLoaded", "hardenPacketAndNbtParsing", "crashExploitFixerLoaded", "indexCraftingRecipes", "fastSuiteLoaded", "optimizeServerTick", "radiumLoaded", "optimizeStructureAndChunkGen", "structureLayoutOptimizerLoaded", "noisiumLoaded", "c2meLoaded", "optimizeEntityAndNetwork", "vmpLoaded", "kryptonLoaded", "plutoLoaded", "packetSizeModLoaded", "fixVanillaGameplayBugs", "guardTickingCrashExceptions", "neruinaLoaded", "ae2ThingsStringSharing", "lootJsRegexShortCircuit", "thermalDeferredFuelLists", "indexObjectHolderDispatch", "lazyStatePropertyCodecs", "presizeBlockStateIdMap",
-            "launchShapeCache", "flatShapeMerger", "architecturyLoaded"
+            "memoryLeakFixLoaded", "allTheLeaksLoaded", "saturnLoaded", "putAPlugInItLoaded", "fastIpPingLoaded", "serverPingerFixerLoaded", "fixModMemoryLeaks", "curiosLoaded", "sparkLoaded", "pneumaticCraftLoaded", "vaultIntegrationsLoaded", "optimizeWorldgen", "terraBlenderLoaded", "terraBlenderFixLoaded", "hardenPacketAndNbtParsing", "crashExploitFixerLoaded", "indexCraftingRecipes", "fastSuiteLoaded", "optimizeServerTick", "radiumLoaded", "optimizeStructureAndChunkGen", "structureLayoutOptimizerLoaded", "noisiumLoaded", "c2meLoaded", "optimizeEntityAndNetwork", "vmpLoaded", "kryptonLoaded", "plutoLoaded", "packetSizeModLoaded", "fixVanillaGameplayBugs", "guardTickingCrashExceptions", "neruinaLoaded", "ae2ThingsStringSharing", "lootJsRegexShortCircuit", "thermalDeferredFuelLists", "indexObjectHolderDispatch", "lazyStatePropertyCodecs", "presizeBlockStateIdMap",
+            "launchShapeCache", "flatShapeMerger", "architecturyLoaded",
+            "masuCraftFixesLoaded", "rsChunkFixLoaded", "vaultIntegrationsRsChunkFixActive",
+            "vaultDeadVaultsPresent",
+            "quarkLoaded", "fixDeadVaultLoginRescue", "preserveRefinedStorageCraftingTasks",
+            "skipUnloadedRefinedStorageTicking", "sortQuarkModuleRegistration"
     );
 
     /** How the scripted ModernFix plugin answers option queries. */
@@ -119,6 +123,26 @@ final class GateScenarios {
                 "modListKnown", true), "ctmInstalled", true)));
         variants.add(new Facts("client-discovery-failed", with(with(allFalse, "physicalClient", true),
                 "modDiscoveryFailed", true)));
+        Map<String, Object> optionBActive = new LinkedHashMap<>(allFalse);
+        optionBActive.put("modListKnown", true);
+        optionBActive.put("commonMasterEnabled", true);
+        optionBActive.put("vaultHuntersLoaded", true);
+        optionBActive.put("refinedStorageLoaded", true);
+        optionBActive.put("quarkLoaded", true);
+        optionBActive.put("fixVanillaGameplayBugs", true);
+        optionBActive.put("fixDeadVaultLoginRescue", true);
+        optionBActive.put("preserveRefinedStorageCraftingTasks", true);
+        optionBActive.put("skipUnloadedRefinedStorageTicking", true);
+        optionBActive.put("sortQuarkModuleRegistration", true);
+        variants.add(new Facts("optionb-active", optionBActive));
+        variants.add(new Facts("optionb-yield-masucraftfixes",
+                with(optionBActive, "masuCraftFixesLoaded", true)));
+        variants.add(new Facts("optionb-yield-rschunkfix",
+                with(optionBActive, "rsChunkFixLoaded", true)));
+        variants.add(new Facts("optionb-yield-vi-rs",
+                with(optionBActive, "vaultIntegrationsRsChunkFixActive", true)));
+        variants.add(new Facts("optionb-yield-dead-vaults",
+                with(optionBActive, "vaultDeadVaultsPresent", true)));
         return variants;
     }
 

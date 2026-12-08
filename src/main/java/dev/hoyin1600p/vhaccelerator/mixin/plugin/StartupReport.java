@@ -14,6 +14,12 @@ public final class StartupReport {
         if (facts.modernFixLoaded) {
             LOGGER.info("ModernFix detected; disabling overlapping VH Accelerator mixins");
         }
+        if (facts.masuCraftFixesLoaded) {
+            LOGGER.info("MasuCraftFixes detected; disabling overlapping VH Accelerator fixes");
+        }
+        if (facts.rsChunkFixLoaded) {
+            LOGGER.info("RSChunkFix detected; disabling overlapping Refined Storage fixes");
+        }
         if (facts.smoothBootPriorityRestore) {
             LOGGER.info(
                     "Smooth Boot detected; VH Accelerator will restore normal priority for the "

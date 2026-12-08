@@ -39,6 +39,28 @@ public final class ForgeServerSettings implements ServerSettingsService.Store {
         // These are the common setters' live side effects, after the one successful spec save.
         if (key.equals("diagnostics.compareMode")) BootstrapCompareMode.set((Boolean) value);
         if (key.equals("diagnostics.debug")) BootstrapDebugDiagnostics.set((Boolean) value);
+        if (key.equals("diagnostics.vaultGenTimers")) {
+            dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenDiagnostics.setEnabled((Boolean) value);
+        }
+        if (key.equals("compatibility.optimizeVaultBedrockEmptyEntitySkip")
+                || key.equals("compatibility.optimizeVaultGeneration")
+                || key.equals("optimizations.enableCommonOptimizations")
+                || key.equals("diagnostics.compareMode")) {
+            dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.ProtoSectionPlacer
+                    .setSkipEmptyBedrockEntityClear(
+                            VHAcceleratorConfig.optimizeVaultBedrockEmptyEntitySkipEnabled());
+        }
+        if (key.equals("compatibility.optimizeVaultUniformBedrockFill")
+                || key.equals("compatibility.optimizeVaultGeneration")
+                || key.equals("optimizations.enableCommonOptimizations")
+                || key.equals("diagnostics.compareMode")) {
+            dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.ProtoSectionPlacer
+                    .setUniformBedrockFill(
+                            VHAcceleratorConfig.optimizeVaultUniformBedrockFillEnabled());
+        }
+        if (key.equals("diagnostics.fastCompatFirstUseCheck")) {
+            dev.hoyin1600p.vhaccelerator.compat.CompatMixinGroups.setFastFirstUseCheck((Boolean) value);
+        }
     }
     @Override public void audit(String player, String key, Object before, Object after) {
         VHAccelerator.LOGGER.info("Server settings: {} changed {} from {} to {}", player, key, before, after);

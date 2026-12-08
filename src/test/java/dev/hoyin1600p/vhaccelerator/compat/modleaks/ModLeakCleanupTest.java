@@ -60,6 +60,7 @@ final class ModLeakCleanupTest {
         ModLeakFixMetrics.recordPncControllerUnloadUnregister();
         ModLeakFixMetrics.recordSophisticatedClientCacheClear(12);
         ModLeakFixMetrics.recordJadeTargetClear();
+        ModLeakFixMetrics.recordVaultIntegrationsAltarConduitGridDestroyed();
 
         String line = ModLeakFixMetrics.summaryLine("test");
         assertTrue(line.contains("[VHA][ModLeaks] (test)"));
@@ -69,5 +70,6 @@ final class ModLeakCleanupTest {
         assertTrue(line.contains("pncControllers=1/1/1"));
         assertTrue(line.contains("sophisticatedCache=1 (entries=12)"));
         assertTrue(line.contains("jadeTargetClears=1"));
+        assertTrue(line.contains("vaultIntegrationsConduitGrids=1"));
     }
 }

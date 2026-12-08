@@ -160,6 +160,12 @@ class VaultChallengeUnloadGuardTest {
 
         ClassNode dataMixin = readClass("mixin/compat/vaulthunters/ChallengeDataUnloadGuardMixin");
         assertMixinTargets(dataMixin, "iskallia/vault/world/data/ChallengeData");
+        assertTrue(dataMixin.interfaces.contains(
+                "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/ChallengeDataManagersAccess"),
+                "ChallengeDataUnloadGuardMixin must implement non-mixin ChallengeDataManagersAccess duck interface");
+        assertTrue(dataMixin.fields.stream().anyMatch(
+                f -> "managers".equals(f.name) && "Ljava/util/Map;".equals(f.desc)),
+                "ChallengeDataUnloadGuardMixin must shadow ChallengeData.managers");
         assertTrue(hasInjectTargetMethod(dataMixin, "onServerStart"));
         assertTrue(hasInjectTargetMethod(dataMixin, "add"));
 
@@ -268,6 +274,21 @@ class VaultChallengeUnloadGuardTest {
         assertEquals(2, removed);
         assertEquals(2, detachedCallbacks.get());
         assertEquals(Set.of(active), managers.keySet());
+    }
+
+    @Test
+    void unloadGuardNeverReferencesMixinPackageBytecodeDirectly() throws Exception {
+        // Non-mixin runtime code must never load a @Mixin interface (such as ChallengeDataAccessor)
+        // because Mixin throws IllegalClassLoadError if the mixin group was skipped.
+        try (InputStream stream = getClass().getResourceAsStream(
+                "/dev/hoyin1600p/vhaccelerator/compat/vaulthunters/VaultChallengeUnloadGuard.class")) {
+            assertNotNull(stream, "Missing VaultChallengeUnloadGuard.class");
+            String raw = new String(stream.readAllBytes(), StandardCharsets.ISO_8859_1);
+            assertFalse(raw.contains("dev/hoyin1600p/vhaccelerator/mixin/"),
+                    "VaultChallengeUnloadGuard must not reference any @Mixin class directly");
+            assertTrue(raw.contains("dev/hoyin1600p/vhaccelerator/compat/vaulthunters/ChallengeDataManagersAccess"),
+                    "VaultChallengeUnloadGuard must read managers through ChallengeDataManagersAccess");
+        }
     }
 
     @Test
