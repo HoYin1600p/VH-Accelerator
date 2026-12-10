@@ -69,12 +69,17 @@ public final class StructureTemplateFastLoader {
         PartialBlockState[] partialStates = new PartialBlockState[paletteSize];
         BlockState[] resolvedStates = new BlockState[paletteSize];
         boolean[] isNormalShape = new boolean[paletteSize];
+        boolean legacySpawnerActive = LegacySpawnerTileBridge.isActive();
+        boolean[] mayUpgradeLegacySpawner = legacySpawnerActive ? new boolean[paletteSize] : null;
 
         for (int i = 0; i < paletteSize; i++) {
             PartialBlockState state = Adapters.PARTIAL_BLOCK_STATE.readNbt(paletteNBT.getCompound(i)).orElse(null);
             if (state != null) {
                 idPalette.addMapping(state, i);
                 partialStates[i] = state;
+                if (legacySpawnerActive) {
+                    mayUpgradeLegacySpawner[i] = LegacySpawnerTileBridge.mayUpgradeState(state);
+                }
                 BlockState resolved = state.asWhole().orElse(null);
                 if (resolved != null) {
                     resolvedStates[i] = resolved;
@@ -95,11 +100,13 @@ public final class StructureTemplateFastLoader {
             PartialBlockState pState;
             boolean hasCachedState = false;
             boolean normalShape = false;
+            boolean checkLegacySpawner = legacySpawnerActive;
 
             if (blockNBT.contains("state", 3)) {
                 int stateIdx = blockNBT.getInt("state");
                 if (stateIdx >= 0 && stateIdx < paletteSize && partialStates[stateIdx] != null) {
                     pState = partialStates[stateIdx];
+                    checkLegacySpawner = legacySpawnerActive && mayUpgradeLegacySpawner[stateIdx];
                     if (resolvedStates[stateIdx] != null) {
                         hasCachedState = true;
                         normalShape = isNormalShape[stateIdx];
@@ -109,6 +116,7 @@ public final class StructureTemplateFastLoader {
                 }
             } else {
                 pState = PartialBlockState.of(ModBlocks.ERROR_BLOCK.defaultBlockState());
+                checkLegacySpawner = false;
             }
 
             BlockPos pos = null;
@@ -122,7 +130,20 @@ public final class StructureTemplateFastLoader {
                     ? PartialCompoundNbt.of(blockNBT.getCompound("nbt"))
                     : PartialCompoundNbt.empty();
 
-            PartialTile tile = PartialTile.of(pState, nbt, pos);
+            PartialTile rawTile = PartialTile.of(pState, nbt, pos);
+            final PartialTile tile;
+            if (checkLegacySpawner) {
+                PartialTile upgraded = LegacySpawnerTileBridge.upgrade(rawTile);
+                if (upgraded != rawTile) {
+                    tile = upgraded;
+                    hasCachedState = false;
+                    hasEntity = tile.getEntity().asWhole().isPresent();
+                } else {
+                    tile = rawTile;
+                }
+            } else {
+                tile = rawTile;
+            }
 
             if (!hasCachedState) {
                 BlockState fallbackState = tile.getState().asWhole().orElseGet(() -> {

@@ -1,5 +1,6 @@
 package dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.vaultgen;
 
+import dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.LegacySpawnerTileBridge;
 import dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.StructureTemplateFastLoader;
 import dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenExecutors;
 import iskallia.vault.core.world.data.tile.PartialTile;
@@ -45,6 +46,9 @@ public abstract class StructureTemplateLazyLoadMixin {
 
     @Inject(method = "loadPalette", at = @At("HEAD"), cancellable = true, remap = false)
     private void vha$loadPaletteFast(ListTag paletteNBT, ListTag blocksNBT, CallbackInfo ci) {
+        if (LegacySpawnerTileBridge.isFailClosed()) {
+            return;
+        }
         this.palette = new StructureTemplate.IdPalette();
         StructureTemplateFastLoader.loadPalette(
                 this.palette,

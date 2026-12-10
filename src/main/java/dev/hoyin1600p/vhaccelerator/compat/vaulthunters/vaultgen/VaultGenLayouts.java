@@ -56,6 +56,8 @@ public final class VaultGenLayouts {
     private static final String STRUCTURE_TEMPLATE = "iskallia/vault/core/world/template/StructureTemplate";
     private static final String JIGSAW_METADATA =
             "iskallia/vault/core/world/template/StructureTemplate$JigsawMetadata";
+    private static final String LEGACY_SPAWNER_TILES =
+            "iskallia/vault/core/vault/wave/LegacySpawnerTiles";
     private static final String MOD_CONFIGS = "iskallia/vault/init/ModConfigs";
     private static final String SECTIONED_TEMPLATE = "iskallia/vault/core/world/template/configured/SectionedTemplate";
     private static final String BLOCKS_TO_SECTION = "iskallia/vault/core/world/template/tasks/BlocksToSectionTask";
@@ -73,9 +75,20 @@ public final class VaultGenLayouts {
             "iskallia/vault/core/world/processor/tile/TransformTileProcessor";
     private static final String TILE_MAPPER = "iskallia/vault/core/world/processor/TileMapper";
 
-    private static final Set<String> FP_LOAD_PALETTE = Set.of(
+    private static final Set<String> FP_LOAD_PALETTE_LEGACY = Set.of(
             "3846a9b293cdd4106ba5bd2158d6919bf2b319616266086c89089fa33c3a5c48",
             "3d07d8ab3843421d0fb50d9189d029aa1dbb3e9d6e08ae1d9dcd7269bc335a1b");
+    private static final Set<String> FP_LOAD_PALETTE_WITH_LEGACY_SPAWNER = Set.of(
+            "fd3f055ec9d2bad75814cc218238e4f433862204c797c9685e297d90fe80a253");
+    private static final Set<String> FP_LOAD_PALETTE = union(
+            FP_LOAD_PALETTE_LEGACY, FP_LOAD_PALETTE_WITH_LEGACY_SPAWNER);
+    private static final Set<String> FP_LEGACY_SPAWNER_UPGRADE = Set.of(
+            "3417431391ac6303cf6cc1ffdf87e8f1e85032bc120e9150914996f57c1803c3");
+    private static final Set<String> FP_FROM_PALETTE_NBT = Set.of(
+            "992364aa428429f7d5f83d925cde17acfe4bf0153d8323bb5544d7765462d616");
+    private static final Set<String> FP_DESERIALIZE_NBT = Set.of(
+            "7979a9be031db2b41896c9d69d93a8198356084358ab2899dd01ce6912cc30a4",
+            "cc4996d072f935c995fc7818673aa15f3fd0127dd2e325a03139b2da2b977b38");
     private static final Set<String> FP_INITIALIZE_IF_NOT = Set.of(
             "de0cb5c8575fcca996f11187977325b3c925dc4ab4000b2d56e85c1c11fc3309",
             "9f9c7ff6e2c480d31969e76c177a30b20728f197c619a7f3ef7eeaff011ad448");
@@ -113,10 +126,12 @@ public final class VaultGenLayouts {
 
     private static final List<String> HELPERS_TEMPLATE_LOADING = List.of(
             "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/VaultGenExecutors",
-            "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/StructureTemplateFastLoader");
+            "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/StructureTemplateFastLoader",
+            "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/LegacySpawnerTileBridge");
     private static final List<String> HELPERS_STREAMING_NBT = List.of(
             "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/StructureTemplateStreamingLoader",
-            "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/StructureTemplateOptionalBridge");
+            "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/StructureTemplateOptionalBridge",
+            "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/LegacySpawnerTileBridge");
     private static final List<String> HELPERS_PREFETCH = List.of(
             "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/RoomCachePrefetcher",
             "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/vaultgen/JigsawTemplatePrefetcher",
@@ -155,9 +170,7 @@ public final class VaultGenLayouts {
         boolean all = GROUP.equals(group);
 
         if (all || SUBGROUP_TEMPLATE_LOADING.equals(group)) {
-            requireMethodFingerprint(lookup, cache, problems,
-                    STRUCTURE_TEMPLATE, "loadPalette", "(Lnet/minecraft/nbt/ListTag;Lnet/minecraft/nbt/ListTag;)V",
-                    FP_LOAD_PALETTE);
+            verifyLoadPaletteShape(lookup, cache, problems, checkedMembers);
             requireSingleCall(lookup, cache, problems,
                     STRUCTURE_TEMPLATE, "<clinit>", "()V",
                     "java/util/concurrent/Executors", "newSingleThreadExecutor",
@@ -175,6 +188,7 @@ public final class VaultGenLayouts {
         }
 
         if (all || SUBGROUP_STREAMING_NBT.equals(group)) {
+            verifyLoadPaletteShape(lookup, cache, problems, checkedMembers);
             checkVaultField(lookup, cache, problems, checkedMembers, STRUCTURE_TEMPLATE, "path", "Ljava/lang/String;");
             checkVaultField(lookup, cache, problems, checkedMembers, STRUCTURE_TEMPLATE, "tiles", "Ljava/util/Map;");
             checkVaultField(lookup, cache, problems, checkedMembers, STRUCTURE_TEMPLATE, "entities", "Ljava/util/Map;");
@@ -189,8 +203,9 @@ public final class VaultGenLayouts {
             checkVaultField(lookup, cache, problems, checkedMembers,
                     STRUCTURE_TEMPLATE, "LAZY_LOADING_EXECUTOR", "Ljava/util/concurrent/ExecutorService;");
             verifyStructureTemplateInitShape(lookup, cache, problems, checkedMembers);
-            checkVaultMethod(lookup, cache, problems, checkedMembers,
-                    STRUCTURE_TEMPLATE, "deserializeNBT", "(Lnet/minecraft/nbt/CompoundTag;)V");
+            requireMethodFingerprint(lookup, cache, problems,
+                    STRUCTURE_TEMPLATE, "deserializeNBT", "(Lnet/minecraft/nbt/CompoundTag;)V",
+                    FP_DESERIALIZE_NBT);
             verifyHelperVaultReferences(HELPERS_STREAMING_NBT, lookup, cache, problems);
         }
 
@@ -327,7 +342,7 @@ public final class VaultGenLayouts {
         map.put("modId", "the_vault");
         map.put("supportedVersions", List.of(
                 "any Vault Hunters 1.18.2 build matching the reviewed vault-gen method fingerprints "
-                        + "(reviewed: 20.0.3-remastered through 22.0.1-remastered.7249, 3.21.5 through 3.22.1, "
+                        + "(reviewed: 20.0.3-remastered through 22.0.1-remastered.7271, 3.21.5 through 3.22.1, "
                         + "and Paradise 3.21.77 custom Vault-Gen shapes)"));
         map.put("setting", "compatibility.optimizeVaultGeneration");
         map.put("settingDefault", true);
@@ -353,6 +368,54 @@ public final class VaultGenLayouts {
                 "TransformTileProcessor.<init> RETURN & process HEAD primitive matrix transform",
                 "TileMapper.mapBlock HEAD fast conditional/universal dispatch"));
         return map;
+    }
+
+    private static void verifyLoadPaletteShape(
+            MixinTargetPreflight.ClassLookup lookup,
+            Map<String, ClassNode> cache,
+            List<String> problems,
+            Set<String> checkedMembers) {
+        String key = STRUCTURE_TEMPLATE + ".loadPalette(Lnet/minecraft/nbt/ListTag;Lnet/minecraft/nbt/ListTag;)V#shape";
+        if (!checkedMembers.add(key)) {
+            return;
+        }
+        ClassNode node = find(lookup, cache, STRUCTURE_TEMPLATE);
+        if (node == null) {
+            problems.add("missing target class: " + STRUCTURE_TEMPLATE);
+            return;
+        }
+        MethodNode method = findDeclaredMethod(
+                node, "loadPalette", "(Lnet/minecraft/nbt/ListTag;Lnet/minecraft/nbt/ListTag;)V");
+        if (method == null) {
+            problems.add("missing reviewed method: " + STRUCTURE_TEMPLATE
+                    + ".loadPalette(Lnet/minecraft/nbt/ListTag;Lnet/minecraft/nbt/ListTag;)V");
+            return;
+        }
+        String fp = fingerprint(method);
+        if (!FP_LOAD_PALETTE.contains(fp)) {
+            problems.add("reviewed method bytecode changed: " + STRUCTURE_TEMPLATE
+                    + ".loadPalette(Lnet/minecraft/nbt/ListTag;Lnet/minecraft/nbt/ListTag;)V");
+            return;
+        }
+        if (FP_LOAD_PALETTE_WITH_LEGACY_SPAWNER.contains(fp)) {
+            requireMethodFingerprint(lookup, cache, problems,
+                    LEGACY_SPAWNER_TILES, "upgrade",
+                    "(Liskallia/vault/core/world/data/tile/PartialTile;)Liskallia/vault/core/world/data/tile/PartialTile;",
+                    FP_LEGACY_SPAWNER_UPGRADE);
+        } else if (FP_LOAD_PALETTE_LEGACY.contains(fp) && find(lookup, cache, LEGACY_SPAWNER_TILES) != null) {
+            problems.add("unreviewed hybrid: LegacySpawnerTiles present but loadPalette does not call it");
+        }
+        requireMethodFingerprint(lookup, cache, problems,
+                STRUCTURE_TEMPLATE, "fromPaletteNBT",
+                "(Lnet/minecraft/nbt/CompoundTag;Ljava/util/function/Function;)Liskallia/vault/core/world/data/tile/PartialTile;",
+                FP_FROM_PALETTE_NBT);
+    }
+
+    private static Set<String> union(Set<String> first, Set<String> second) {
+        Set<String> merged = new HashSet<>(first.size() + second.size());
+        merged.addAll(first);
+        merged.addAll(second);
+        return Set.copyOf(merged);
     }
 
     private static void verifyStructureTemplateInitShape(

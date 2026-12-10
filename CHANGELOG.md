@@ -5,6 +5,16 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.5] - 2026-12-10
+
+Critical Vault Hunters `3.22.2` / `Remastered 4.0.2` (`the_vault 22.0.1-remastered.7271+`, `22.0.2-remastered.7275`, `3.22.2.7276`) compatibility hotfix ensuring legacy `ispawner:spawner` vault room tiles upgrade to `the_vault:vault_spawner` instead of placing `the_vault:error_block` when fast or streaming template loading is enabled, while remaining fully backward-compatible with older Vault Hunters builds.
+See [1.3.5 release notes](docs/releases/1.3.5.md).
+
+### Fixed
+
+- **Vault Hunters `3.22.2` / `Remastered 4.0.2` legacy spawner upgrade in fast & streaming NBT template loaders (`optimizeVaultTemplateLoading`, `optimizeVaultStreamingNbtLoad`):** Vault builds from `7271+` removed the `ispawner` mod and added `LegacySpawnerTiles.upgrade(PartialTile)` inside `StructureTemplate.loadPalette`. VHA's fast/streaming loaders previously bypassed `loadPalette` without running that upgrade, turning legacy `ispawner:spawner` tiles into `the_vault:error_block` (`Missing: ispawner:spawner[...]`) in generated vaults. Added `LegacySpawnerTileBridge` (reflective `MethodHandle` lookup with a per-call palette pre-filter so non-spawner templates stay on the zero-overhead fast path), wired both `StructureTemplateFastLoader` and `StructureTemplateStreamingLoader` to upgrade matching tiles while resetting `hasCachedState` and recomputing `hasEntity`, and added fail-closed fallback to stock `StructureTemplate.load` if an upgrade target is present but cannot be bound.
+- **Bytecode preflight coverage (`VaultGenLayouts`):** Fingerprinted `StructureTemplate.loadPalette` (accepting both pre-`7271` and `7271+` layouts), `LegacySpawnerTiles.upgrade`, `PartialTile.fromPaletteNBT`, and `PartialTile.deserializeNBT` (stock and `3.21.77`), rejecting hybrid builds where `loadPalette` calls `LegacySpawnerTiles.upgrade` without a matching method signature. Verified across Vault `3.21.5`–`3.22.2.7276`, Remastered `20.0.3`–`22.0.2-remastered.7275`, Wold's `0.32.2`–`0.34.3`, and `3.21.77`.
+
 ## [1.3.4] - 2026-12-07
 
 Performance and stability release adding the modular Vault Hunters vault-generation optimization suite, Vault Integrations Altar Conduit AE2 `Grid` leak fix, dead-vault login rescue, Refined Storage unloaded-chunk and autocrafting preservation fixes, off-thread disconnect deadlock protection, Quark deterministic module registration ordering, and Saturn / Vault `22.0.1+` compatibility fixes.

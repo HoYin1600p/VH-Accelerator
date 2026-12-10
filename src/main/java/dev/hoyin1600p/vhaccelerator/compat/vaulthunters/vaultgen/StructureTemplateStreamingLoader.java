@@ -83,6 +83,11 @@ public final class StructureTemplateStreamingLoader {
             TilePredicate filter,
             Map<TilePredicate, List<PartialTile>> tiles,
             Map<EntityPredicate, List<PartialEntity>> entities) throws IOException {
+        if (LegacySpawnerTileBridge.isFailClosed()) {
+            VaultGenDiagnostics.recordStreamingLoadFallback(templatePath);
+            return null;
+        }
+
         boolean timing = VaultGenDiagnostics.isEnabled();
         long startNanos = timing ? System.nanoTime() : 0L;
 
@@ -108,12 +113,17 @@ public final class StructureTemplateStreamingLoader {
         PartialBlockState[] partialStates = new PartialBlockState[paletteSize];
         BlockState[] resolvedStates = new BlockState[paletteSize];
         boolean[] isNormalShape = new boolean[paletteSize];
+        boolean legacySpawnerActive = LegacySpawnerTileBridge.isActive();
+        boolean[] mayUpgradeLegacySpawner = legacySpawnerActive ? new boolean[paletteSize] : null;
 
         for (int i = 0; i < paletteSize; i++) {
             PartialBlockState state = Adapters.PARTIAL_BLOCK_STATE.readNbt(paletteNBT.getCompound(i)).orElse(null);
             if (state != null) {
                 idPalette.addMapping(state, i);
                 partialStates[i] = state;
+                if (legacySpawnerActive) {
+                    mayUpgradeLegacySpawner[i] = LegacySpawnerTileBridge.mayUpgradeState(state);
+                }
                 BlockState resolved = state.asWhole().orElse(null);
                 if (resolved != null) {
                     resolvedStates[i] = resolved;
@@ -142,10 +152,12 @@ public final class StructureTemplateStreamingLoader {
             PartialBlockState pState;
             boolean hasCachedState = false;
             boolean normalShape = false;
+            boolean checkLegacySpawner = legacySpawnerActive;
 
             if (stateIdx != StreamingNbtStructureParser.MISSING_STATE) {
                 if (stateIdx >= 0 && stateIdx < paletteSize && partialStates[stateIdx] != null) {
                     pState = partialStates[stateIdx];
+                    checkLegacySpawner = legacySpawnerActive && mayUpgradeLegacySpawner[stateIdx];
                     if (resolvedStates[stateIdx] != null) {
                         hasCachedState = true;
                         normalShape = isNormalShape[stateIdx];
@@ -158,6 +170,7 @@ public final class StructureTemplateStreamingLoader {
                     errorPartialState = PartialBlockState.of(ModBlocks.ERROR_BLOCK.defaultBlockState());
                 }
                 pState = errorPartialState;
+                checkLegacySpawner = false;
             }
 
             BlockPos pos = hasPos[j] ? new BlockPos(posX[j], posY[j], posZ[j]) : null;
@@ -165,7 +178,20 @@ public final class StructureTemplateStreamingLoader {
             boolean hasEntity = rawNbt != null;
             PartialCompoundNbt nbt = hasEntity ? PartialCompoundNbt.of(rawNbt) : PartialCompoundNbt.empty();
 
-            PartialTile tile = PartialTile.of(pState, nbt, pos);
+            PartialTile rawTile = PartialTile.of(pState, nbt, pos);
+            final PartialTile tile;
+            if (checkLegacySpawner) {
+                PartialTile upgraded = LegacySpawnerTileBridge.upgrade(rawTile);
+                if (upgraded != rawTile) {
+                    tile = upgraded;
+                    hasCachedState = false;
+                    hasEntity = tile.getEntity().asWhole().isPresent();
+                } else {
+                    tile = rawTile;
+                }
+            } else {
+                tile = rawTile;
+            }
 
             if (!hasCachedState) {
                 int loggedStateIdx = stateIdx == StreamingNbtStructureParser.MISSING_STATE ? 0 : stateIdx;

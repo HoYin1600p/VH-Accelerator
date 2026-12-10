@@ -13,10 +13,11 @@
     "1.3.0": "Chunk-light lag fix, worldgen/tick/recipe/network speedups, leak fixes & /vha commands",
     "1.3.1": "[CRITICAL] Fixes Vault unload crash loop (FakePlayer NPE) and challenge room unload server freezes",
     "1.3.2": "Fixes Vault Hunters challenge controller null-UUID crashes and hardens challenge Mixins",
-    "1.3.4": "Vault generation speedups, Altar Conduit AE2 leak fix, dead-vault rescue, RS/Quark & disconnect fixes"
+    "1.3.4": "Vault generation speedups, Altar Conduit AE2 leak fix, dead-vault rescue, RS/Quark & disconnect fixes",
+    "1.3.5": "[CRITICAL] Fixes Vault Hunters 3.22.2 / Remastered 4.0.2 legacy spawners turning into error blocks"
   },
   "promos": {
-    "1.18.2-latest": "1.3.4",
-    "1.18.2-recommended": "1.3.4"
+    "1.18.2-latest": "1.3.5",
+    "1.18.2-recommended": "1.3.5"
   }
 }
