@@ -23,6 +23,8 @@ import dev.hoyin1600p.vhaccelerator.client.compat.jer.JerCompatibilityCache;
 import dev.hoyin1600p.vhaccelerator.client.compat.thermal.PersistentStirlingFuelCache;
 import dev.hoyin1600p.vhaccelerator.client.compat.xaero.XaeroOnlineCheckDeferrer;
 import dev.hoyin1600p.vhaccelerator.client.config.ConfigScreenKey;
+import dev.hoyin1600p.vhaccelerator.client.config.ui.VaultOptionsIntegration;
+import dev.hoyin1600p.vhaccelerator.client.config.ui.VaultSettingsScreen;
 import dev.hoyin1600p.vhaccelerator.client.diagnostics.ClientTextureSafetyAudit;
 import dev.hoyin1600p.vhaccelerator.client.model.DeferredBlockStateBaking;
 import dev.hoyin1600p.vhaccelerator.client.model.parse.ModelLocationPaths;
@@ -47,6 +49,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraftforge.client.ConfigGuiHandler;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -92,10 +95,19 @@ public final class VHAcceleratorClient {
         FMLJavaModLoadingContext.get()
                 .getModEventBus()
                 .addListener(ClientConfigReloadObserver::onLoadComplete);
-        // Settings screen: an unbound key under VH Accelerator in Controls.
+        // Settings screen: keybind, Vault Hunters Options button (3.22.2+), and Forge Mods Config button.
         FMLJavaModLoadingContext.get()
                 .getModEventBus()
-                .addListener((FMLClientSetupEvent event) -> event.enqueueWork(ConfigScreenKey::register));
+                .addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> {
+                    ConfigScreenKey.register();
+                    VaultOptionsIntegration.registerIfAvailable();
+                }));
+        ModLoadingContext.get().registerExtensionPoint(
+                ConfigGuiHandler.ConfigGuiFactory.class,
+                () -> new ConfigGuiHandler.ConfigGuiFactory(
+                        (minecraft, parent) -> VaultSettingsScreen.createForFactory(parent)
+                )
+        );
         MinecraftForge.EVENT_BUS.addListener(ConfigScreenKey::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(VHAcceleratorClient::onScreenOpened);
         MinecraftForge.EVENT_BUS.addListener(SingleplayerLevelPruner::onServerStopped);

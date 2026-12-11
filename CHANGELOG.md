@@ -5,6 +5,12 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Native Vault Hunters-themed settings screen (Cloth Config removed):** Replaced the optional Cloth Config UI with a built-in settings screen (`VaultSettingsScreen`), dialogs (`VaultDialogs`), and restyled bug-report preview (`BugReportScreen`) matching Vault Hunters' live `GuiStyle` palettes (with automatic dark fallback on older Vault builds and non-Vault packs). Added live cross-tab search, per-row reset, numeric input validation, Forge Mods-list **Config** button support, and a native **VH Accelerator** button inside Vault Hunters' **Options > Vault** tab (`the_vault 3.22.2+`). Removed the optional `cloth_config` dependency and obsolete Cloth fallback messages.
+
 ## [1.3.5] - 2026-12-10
 
 Critical Vault Hunters `3.22.2` / `Remastered 4.0.2` (`the_vault 22.0.1-remastered.7271+`, `22.0.2-remastered.7275`, `3.22.2.7276`) compatibility hotfix ensuring legacy `ispawner:spawner` vault room tiles upgrade to `the_vault:vault_spawner` instead of placing `the_vault:error_block` when fast or streaming template loading is enabled, while remaining fully backward-compatible with older Vault Hunters builds.

@@ -39,24 +39,28 @@ setting also avoids VHA's use of that API and leaves the original stock race pos
 
 ## Settings screen
 
-VH Accelerator has an in-game settings screen. Open it with the **Open VH Accelerator settings**
-key, which is unbound by default: set it in Options > Controls, under **VH Accelerator**. The key
-works while you are in a world. There is no Mods-list or pause-menu button.
+VH Accelerator includes a built-in, Vault Hunters-themed in-game settings screen with no extra mod
+dependencies (Cloth Config is no longer required). You can open it in three ways:
+
+- **Forge Mods list:** select **VH Accelerator** and click **Config** (from the title screen or the
+  in-game pause menu).
+- **Vault Hunters Options (`the_vault 3.22.2+`):** click **VH Accelerator > Settings...** under the
+  **Vault** tab.
+- **Keybind:** bind **Open VH Accelerator settings** in Options > Controls, under **VH Accelerator**
+  (unbound by default; works while in a world).
 
 VH Accelerator's screens (the settings screen, its dialogs and the bug-report preview) look the
 same at every resolution and GUI scale setting. While one of them is open, VH Accelerator lays it
 out at a fixed virtual size of 960 x 540 GUI units, scaling it to fill the window (2x at 1080p,
 about 2.67x at 1440p, 4x at 4K; windows smaller than 960 x 540 pixels use 1x). Your own GUI scale
-is restored as soon as you leave these screens.
-
-The screen needs [Cloth Config](https://www.curseforge.com/minecraft/mc-mods/cloth-config)
-(Forge, 6.5.102 or newer). Cloth is an optional dependency. Without it VH Accelerator loads and
-runs normally, and pressing the key prints a chat message saying that the settings can still be
-changed in `config/vhaccelerator-client.toml` and `config/vhaccelerator-common.toml`.
+is restored as soon as you leave these screens. On Vault Hunters `3.22+`, the screen automatically
+follows your active Vault GUI style palette (Normal, Dark, Slate, Warm, Deep, Soft, Rose, Blossom).
 
 Every setting in both files is on the screen, grouped into tabs by what it affects rather than by
 `.toml` section: General, Launch & loading, Joining worlds, Vault Hunters, Mod compatibility,
-Memory, Server & engine, Backports and Diagnostics. While disconnected, common-file controls edit this computer's file for future launches. While connected, common controls move to the Server tab.
+Memory, Server & engine, Backports, Server and Diagnostics, with live cross-tab search. While
+disconnected, common-file controls edit this computer's file for future launches. While connected,
+common controls move to the Server tab.
 
 Each setting is a toggle, a slider (within the `.toml` range) or a selector. A grey line under it
 summarises it; click that line to show or hide the full explanation underneath. A `(restart)`

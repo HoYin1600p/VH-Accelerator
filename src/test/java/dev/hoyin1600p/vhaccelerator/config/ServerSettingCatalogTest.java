@@ -71,7 +71,7 @@ class ServerSettingCatalogTest {
         }
     }
 
-    @Test void serverCodeHasNoClientOrClothReferencesEvenInItsBytecode() throws Exception {
+    @Test void serverCodeHasNoClientOrUiReferencesEvenInItsBytecode() throws Exception {
         for (String name : java.util.List.of("config/ServerSettingCatalog", "config/ServerSettingsService",
                 "config/ServerSettingsCommand", "config/ForgeServerSettings",
                 "network/ServerSettingsProtocol", "network/ServerSettingsNetwork")) {
@@ -79,7 +79,9 @@ class ServerSettingCatalogTest {
                 assertNotNull(input);
                 String bytes = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
                 assertFalse(bytes.contains("net/minecraft/client/"), name);
+                assertFalse(bytes.contains("net/minecraftforge/client/"), name);
                 assertFalse(bytes.contains("vhaccelerator/client/"), name);
+                assertFalse(bytes.contains("vhaccelerator/client/config/ui/"), name);
                 assertFalse(bytes.contains("me/shedaniel/"), name);
             }
         }
@@ -88,7 +90,9 @@ class ServerSettingCatalogTest {
     @Test void dedicatedClassLoaderCanInitializeAndLinkTheServerEntryPointsWithoutClientClasses() throws Exception {
         ClassLoader isolated = new ClassLoader(getClass().getClassLoader()) {
             @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-                if (name.startsWith("net.minecraft.client.") || name.startsWith("dev.hoyin1600p.vhaccelerator.client.")
+                if (name.startsWith("net.minecraft.client.")
+                        || name.startsWith("net.minecraftforge.client.")
+                        || name.startsWith("dev.hoyin1600p.vhaccelerator.client.")
                         || name.startsWith("me.shedaniel.")) throw new ClassNotFoundException("Client class blocked: " + name);
                 boolean owned = name.startsWith("dev.hoyin1600p.vhaccelerator.config.ServerSetting")
                         || name.startsWith("dev.hoyin1600p.vhaccelerator.config.ForgeServerSettings")
