@@ -18,6 +18,7 @@ class VaultVersionTest {
         assertEquals(7285, remastered.build());
         assertTrue(remastered.isRemastered());
         assertFalse(remastered.isOriginal());
+        assertTrue(remastered.isKnownTrack());
 
         VaultVersion original = VaultVersion.parse("1.18.2-3.22.3.7286").orElseThrow();
         assertEquals(3, original.major());
@@ -27,15 +28,20 @@ class VaultVersionTest {
         assertEquals(7286, original.build());
         assertTrue(original.isOriginal());
         assertFalse(original.isRemastered());
+        assertTrue(original.isKnownTrack());
 
         VaultVersion baseRemastered = VaultVersion.parse("1.18.2-20.0.3-remastered").orElseThrow();
         assertEquals(-1, baseRemastered.build());
         assertTrue(baseRemastered.isRemastered());
 
-        VaultVersion wolds = VaultVersion.parse("1.18.2-3.21.62").orElseThrow();
-        assertEquals(-1, wolds.build());
-        assertTrue(wolds.isOriginal());
-        assertTrue(wolds.mayShipDeadVaults());
+        VaultVersion v32162 = VaultVersion.parse("1.18.2-3.21.62").orElseThrow();
+        assertEquals(-1, v32162.build());
+        assertTrue(v32162.isOriginal());
+        assertFalse(v32162.hasModifierStackIndex());
+        assertFalse(v32162.hasModifierStackIndex(false));
+        assertTrue(v32162.hasModifierStackIndex(true));
+        assertFalse(v32162.mayShipDeadVaults(false));
+        assertTrue(v32162.mayShipDeadVaults(true));
     }
 
     @Test
@@ -44,13 +50,13 @@ class VaultVersionTest {
         assertTrue(remasteredNoBuild.hasCachedEventListeners());
         assertTrue(remasteredNoBuild.hasModifierStackIndex());
         assertTrue(remasteredNoBuild.hasEmptyItemStackEntityFix());
-        assertFalse(remasteredNoBuild.mayShipDeadVaults());
+        assertFalse(remasteredNoBuild.mayShipDeadVaults(true));
 
         VaultVersion originalNoBuild = VaultVersion.parse("1.18.2-3.22.2").orElseThrow();
         assertTrue(originalNoBuild.hasCachedEventListeners());
         assertTrue(originalNoBuild.hasModifierStackIndex());
         assertTrue(originalNoBuild.hasEmptyItemStackEntityFix());
-        assertFalse(originalNoBuild.mayShipDeadVaults());
+        assertFalse(originalNoBuild.mayShipDeadVaults(true));
 
         // Same patch without build number does not claim a build-gated fix.
         VaultVersion remastered2201NoBuild = VaultVersion.parse("1.18.2-22.0.1-remastered").orElseThrow();
@@ -75,9 +81,10 @@ class VaultVersionTest {
         VaultVersion custom = VaultVersion.parse("1.18.2-22.0.3-custom.9000").orElseThrow();
         assertFalse(custom.isRemastered());
         assertFalse(custom.isOriginal());
+        assertFalse(custom.isKnownTrack());
         assertFalse(custom.hasCachedEventListeners());
-        assertFalse(custom.hasModifierStackIndex());
+        assertFalse(custom.hasModifierStackIndex(true));
         assertFalse(custom.hasEmptyItemStackEntityFix());
-        assertFalse(custom.mayShipDeadVaults());
+        assertFalse(custom.mayShipDeadVaults(true));
     }
 }

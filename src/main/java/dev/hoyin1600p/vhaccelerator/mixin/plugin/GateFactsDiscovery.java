@@ -7,6 +7,7 @@ import dev.hoyin1600p.vhaccelerator.compat.farsight.FarsightBoundOwner;
 import dev.hoyin1600p.vhaccelerator.compat.ferritecore.FerriteCorePropertyMaps;
 import dev.hoyin1600p.vhaccelerator.compat.smoothboot.SmoothBootThreadPriorities;
 import dev.hoyin1600p.vhaccelerator.compat.targetdummy.TargetDummySetupFix;
+import dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultVersion;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.LoadingModList;
@@ -130,6 +131,15 @@ public final class GateFactsDiscovery {
             b.modListKnown = modList != null;
             // Budding crystal correctness hooks run on both physical sides.
             b.vaultHuntersLoaded = modList != null && modList.getModFileById("the_vault") != null;
+            if (b.vaultHuntersLoaded) {
+                var parsedVault = VaultVersion.fromLoadingModList(modList);
+                if (parsedVault.isEmpty() || !parsedVault.get().isKnownTrack()) {
+                    LOGGER.info(
+                            "Unrecognized the_vault version '{}'; keeping conservative Vault version gates",
+                            VaultVersion.rawFromLoadingModList(modList).orElse("<missing>")
+                    );
+                }
+            }
             b.vhapiLoaded = modList != null && modList.getModFileById("vhapi") != null;
             b.vaultCdfCompatible = !b.vhapiLoaded && ModPresence.vaultCdfCompatible(modList);
             b.vaultCdfLazyCompatible = ModPresence.vaultCdfLazyCompatible(modList);

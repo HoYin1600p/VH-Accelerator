@@ -73,18 +73,18 @@
       ],
       "gatePolicy": {
         "classSha256": {
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d"
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433"
         },
         "competingOwner": "VHAPI presence always yields; reviewed archive/preflight and final method bodies plus standard Mixin ownership; replacements retain original/external behavior",
         "injectionSites": [
           "CDF.compute HEAD; constructor still eagerly assigns complete map on servers"
         ],
         "methodStructureSha256": {
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc"
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae"
         },
         "modId": "the_vault",
         "runtimePolicy": "common master and Compare Mode; physical clients also require client master; next build/reload",
@@ -560,18 +560,18 @@
       ],
       "gatePolicy": {
         "classSha256": {
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d"
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433"
         },
         "competingOwner": "VHAPI may own compute and getProbability and is left untouched; no other owner of compute, getProbability, the constructor, get or getMap; reviewed archive, preflight and final method bodies",
         "injectionSites": [
           "CDF.\u003cinit\u003e redirect of compute() (deferred to first use); CDF.get HEAD; CDF.getMap HEAD"
         ],
         "methodStructureSha256": {
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc"
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae"
         },
         "modId": "the_vault",
         "runtimePolicy": "common master and Compare Mode; read per constructed distribution; computed once under a per-distribution lock and stored as a compact array after a bit-for-bit self-check",
@@ -35884,7 +35884,7 @@
   },
   "gatePolicySourceSha256": {
     "MixinGateRules.java": "b1224e1d0017533036ffc7dfd387cbf0102c88325361b2f642cff99cbbe5d42a",
-    "GateFactsDiscovery.java": "bfb9e6eece3e5e049a762ea2a1e5124a7b636cb2028dfa6e67c43992d13181ac",
+    "GateFactsDiscovery.java": "50e5373ec0acdc5df49d505d60757c64c51173d2e1ff20fb2dad4224a912a792",
     "LiveGateInputs.java": "f272c807b5038519177302cea5f72e3808d8c6c3cdc476b8d617fd24c30312f8"
   },
   "runtimeEvidence": "Per-boot versions, gate facts, settings, preflight and application/use records are authoritative; declarations do not authorize a server exception",

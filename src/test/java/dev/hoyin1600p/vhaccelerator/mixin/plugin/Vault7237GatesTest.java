@@ -12,7 +12,7 @@ class Vault7237GatesTest {
             "dev.hoyin1600p.vhaccelerator.mixin.compat.leaks.ItemStackEmptyRepresentationMixin";
 
     @Test
-    void cascadeGateFollowsVaultVersionAcrossRemasteredOriginalAndWolds() {
+    void cascadeGateFollowsVaultVersionAcrossRemasteredOriginalMvpAndAsgard() {
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-20.0.3-remastered.6883"));
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-22.0.0-remastered.7152"));
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-22.0.0-remastered.7209"));
@@ -24,16 +24,21 @@ class Vault7237GatesTest {
 
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.21.5.6573"));
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.21.6.6884"));
-        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.21.62"));
-        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.21.77"));
+        // Custom MVP 3.21.62 (no bblib dependency) still scans and needs VHA's cascade index.
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.21.62"));
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.21.62", false));
+        // Asgard / Wold's 3.21.62+ (declares bblib dependency) already indexes modifiers.
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.21.62", true));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.21.77", true));
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.22.0.7210"));
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.22.1.7227"));
         assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.22.2.7276"));
         assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.22.3.7286"));
 
-        // Unknown / unparseable version fails closed (does not apply VHA's cascade mixin).
+        // Unknown / unparseable / unknown-flavor versions fail closed (do not apply VHA's mixin).
         assertFalse(ModPresence.cascadeStacksScanned(null));
         assertFalse(ModPresence.cascadeStacksScanned("0.0NONE"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-22.0.0-custom.7100"));
     }
 
     @Test

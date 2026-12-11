@@ -14,23 +14,35 @@ import net.minecraftforge.fml.loading.LoadingModList;
  * builds its search index on the render thread.
  */
 public final class JeiSearchThreadSafety {
+    private static volatile Boolean cachedVaultLoaded;
+
     private JeiSearchThreadSafety() {
     }
 
     /**
      * Checks whether {@code the_vault} is installed using Forge's {@link ModList#getModContainerById}
      * (falling back to {@link LoadingModList} only if called before {@link ModList} exists).
+     * Caches the immutable runtime result once {@link ModList} is available and fails closed
+     * ({@code true}) if querying Forge throws unexpectedly.
      */
     public static boolean isVaultHuntersLoaded() {
+        Boolean cached = cachedVaultLoaded;
+        if (cached != null) {
+            return cached;
+        }
         try {
             ModList modList = ModList.get();
             if (modList != null) {
-                return modList.getModContainerById(VaultVersion.MOD_ID).isPresent();
+                boolean loaded = modList.getModContainerById(VaultVersion.MOD_ID).isPresent();
+                cachedVaultLoaded = loaded;
+                return loaded;
             }
             LoadingModList loading = LoadingModList.get();
             return loading != null && loading.getModFileById(VaultVersion.MOD_ID) != null;
         } catch (RuntimeException | LinkageError unavailable) {
-            return false;
+            // Fail closed: never run potentially unsafe tooltips off the render thread if Forge
+            // cannot confirm whether the_vault is loaded.
+            return true;
         }
     }
 

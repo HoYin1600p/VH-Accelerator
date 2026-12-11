@@ -84,24 +84,36 @@ final class ModPresence {
     }
 
     private static boolean eventDispatchCopies(Optional<VaultVersion> version) {
-        return version.map(v -> !v.hasCachedEventListeners()).orElse(false);
+        return version.filter(VaultVersion::isKnownTrack)
+                .map(v -> !v.hasCachedEventListeners())
+                .orElse(false);
     }
 
     /**
-     * Newer Vault builds (22.0.1-remastered.7237+, 3.22.1.7237+/3.22.2+, and Wold's 3.21.62+)
-     * index modifier stacks themselves and need no VHA cascade-stack index. Detected from Forge's
-     * mod metadata.
+     * Newer Vault builds (22.0.1-remastered.7237+, 3.22.1.7237+/3.22.2+, and bblib-backed 3.21.62+
+     * forks such as Asgard/Wold's) index modifier stacks themselves and need no VHA cascade-stack
+     * index. Plain custom MVP 3.21.62 (no {@code bblib} dependency) still scans and keeps VHA's
+     * index. Detected from Forge's mod metadata without reading class files.
      */
     static boolean vaultStillScansCascadeStacks(LoadingModList modList) {
-        return cascadeStacksScanned(VaultVersion.fromLoadingModList(modList));
+        return cascadeStacksScanned(
+                VaultVersion.fromLoadingModList(modList),
+                VaultVersion.declaresBblibDependency(modList)
+        );
     }
 
     static boolean cascadeStacksScanned(String version) {
-        return cascadeStacksScanned(VaultVersion.parse(version));
+        return cascadeStacksScanned(version, false);
     }
 
-    private static boolean cascadeStacksScanned(Optional<VaultVersion> version) {
-        return version.map(v -> !v.hasModifierStackIndex()).orElse(false);
+    static boolean cascadeStacksScanned(String version, boolean hasBblibDependency) {
+        return cascadeStacksScanned(VaultVersion.parse(version), hasBblibDependency);
+    }
+
+    private static boolean cascadeStacksScanned(Optional<VaultVersion> version, boolean hasBblibDependency) {
+        return version.filter(VaultVersion::isKnownTrack)
+                .map(v -> !v.hasModifierStackIndex(hasBblibDependency))
+                .orElse(false);
     }
 
     /**
@@ -122,13 +134,14 @@ final class ModPresence {
     }
 
     /**
-     * Official VH3 (3.21.5/3.21.6, 3.22.x+) and Remastered (20.0.x+, 22.0.x+) builds never ship a
-     * {@code DeadVaults} class; only custom 3.21.62+ forks (or unparseable custom builds) require a
-     * resource presence check.
+     * Official VH3, Remastered, and custom MVP 3.21.62 builds never ship a {@code DeadVaults}
+     * class; only bblib-backed 3.21.62+ forks (or unparseable custom builds) require a resource
+     * presence check.
      */
     static boolean vaultDeadVaultsPresent(LoadingModList modList) {
         Optional<VaultVersion> version = VaultVersion.fromLoadingModList(modList);
-        if (version.isPresent() && !version.get().mayShipDeadVaults()) {
+        boolean hasBblib = VaultVersion.declaresBblibDependency(modList);
+        if (version.isPresent() && version.get().isKnownTrack() && !version.get().mayShipDeadVaults(hasBblib)) {
             return false;
         }
         return hasResourceFailClosed(modList, VaultVersion.MOD_ID,
