@@ -13,6 +13,8 @@ import dev.hoyin1600p.vhaccelerator.client.config.catalog.ConfigSettingCatalog.S
 import dev.hoyin1600p.vhaccelerator.client.config.catalog.ConfigSettingStore;
 import dev.hoyin1600p.vhaccelerator.client.config.ui.VaultSettingsState.SettingEntry;
 import dev.hoyin1600p.vhaccelerator.client.config.ui.VaultSettingsState.ValueType;
+import dev.hoyin1600p.vhaccelerator.client.update.UpdateNotice;
+import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeService;
 import dev.hoyin1600p.vhaccelerator.config.ServerSettingsService;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
 import java.util.ArrayList;
@@ -22,8 +24,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -85,6 +89,8 @@ public final class VaultSettingsScreen extends Screen {
     private Rect btnBugReport;
     private Rect btnCancel;
     private Rect btnSave;
+    private Rect updateBadgeRect;
+    private UpdateNotice hoveredUpdateNotice;
 
     private final List<TabRect> tabRects = new ArrayList<>();
     private final List<RowItem> rows = new ArrayList<>();
@@ -632,9 +638,12 @@ public final class VaultSettingsScreen extends Screen {
         renderTabs(pose, mouseX, mouseY, p);
         renderList(pose, mouseX, mouseY, partialTick, p);
         renderFooter(pose, mouseX, mouseY, p);
+        renderUpdateTooltip(pose, mouseX, mouseY, p);
     }
 
     private void renderHeader(PoseStack pose, int mouseX, int mouseY, float partialTick, VaultUiTheme.Palette p) {
+        updateBadgeRect = null;
+        hoveredUpdateNotice = null;
         int tx = panelX + 12;
         int ty = headerY + 5;
         String titleStr = title.getString();
@@ -647,11 +656,13 @@ public final class VaultSettingsScreen extends Screen {
             badgeX += bw + 5;
         }
         if (VHAcceleratorConfig.compareModeEnabled()) {
-            VaultUiTheme.drawPillBadge(pose, font, badgeX, headerY + 4,
+            int cw = VaultUiTheme.drawPillBadge(pose, font, badgeX, headerY + 4,
                     I18n.get("vhaccelerator.config.badge.compare"), p.restartBadgeRgb(), p);
+            badgeX += cw + 5;
         }
 
         // Match count badge to the left of the search box
+        int headerRightLimit = searchX - 6;
         if (state.isSearching()) {
             int count = state.searchMatchCount();
             String matchStr = count == 1
@@ -662,6 +673,28 @@ public final class VaultSettingsScreen extends Screen {
             if (mx > badgeX + 4) {
                 int accent = count > 0 ? p.sectionAccentRgb() : p.invalidRgb();
                 VaultUiTheme.drawPillBadge(pose, font, mx, headerY + 5, matchStr, accent, p);
+                headerRightLimit = mx - 6;
+            }
+        }
+
+        // Clickable Update Available pill right beside the mod version number
+        UpdateNotice updateNotice = UpdateNoticeService.currentNotice();
+        if (updateNotice != null) {
+            int availW = headerRightLimit - badgeX;
+            if (availW >= 48) {
+                boolean critical = updateNotice.severity() == UpdateNotice.Severity.CRITICAL;
+                int accent = VaultUiTheme.updateAccentRgb(critical, p);
+                String fullLabel = formatUpdateBadgeLabel(updateNotice, I18n::get);
+                String fitted = fitPillText(fullLabel, availW - 8);
+                int pillW = font.width(fitted) + 8;
+                int pillY = headerY + 4;
+                Rect rect = new Rect(badgeX, pillY, pillW, 11);
+                boolean hovered = rect.contains(mouseX, mouseY);
+                VaultUiTheme.drawInteractivePillBadge(pose, font, badgeX, pillY, fitted, accent, hovered, p);
+                updateBadgeRect = rect;
+                if (hovered) {
+                    hoveredUpdateNotice = updateNotice;
+                }
             }
         }
 
@@ -1115,8 +1148,81 @@ public final class VaultSettingsScreen extends Screen {
         RenderSystem.enableScissor(sx, sy, sw, sh);
     }
 
+    private void renderUpdateTooltip(PoseStack pose, int mouseX, int mouseY, VaultUiTheme.Palette p) {
+        UpdateNotice notice = hoveredUpdateNotice;
+        if (notice == null) {
+            return;
+        }
+        boolean critical = notice.severity() == UpdateNotice.Severity.CRITICAL;
+        int headerRgb = VaultUiTheme.updateAccentRgb(critical, p);
+        String header = I18n.get(
+                critical ? "vhaccelerator.config.update.tooltip.critical" : "vhaccelerator.config.update.tooltip.normal",
+                notice.targetVersion()
+        );
+        List<FormattedCharSequence> body = notice.message().isBlank()
+                ? List.of()
+                : font.split(new TextComponent(notice.message()), 260);
+        String hint = UpdateNoticeService.isSafeDownloadUrl(notice.downloadUrl())
+                ? I18n.get("vhaccelerator.config.update.tooltip.click")
+                : null;
+        int hintRgb = p.light() ? 0x1A6B8A : 0x55FFFF;
+        VaultUiTheme.drawTooltipBox(
+                pose, font, mouseX, mouseY, panelX, panelY, panelW, panelH,
+                header, headerRgb, body, hint, hintRgb, p
+        );
+    }
+
+    private String fitPillText(String text, int maxTextWidth) {
+        if (maxTextWidth <= 0) {
+            return "";
+        }
+        if (font.width(text) <= maxTextWidth) {
+            return text;
+        }
+        String ellipsis = "...";
+        int ellipsisW = font.width(ellipsis);
+        if (maxTextWidth <= ellipsisW) {
+            return font.plainSubstrByWidth(text, maxTextWidth);
+        }
+        return font.plainSubstrByWidth(text, maxTextWidth - ellipsisW) + ellipsis;
+    }
+
+    static String formatUpdateBadgeLabel(
+            UpdateNotice notice,
+            java.util.function.BiFunction<String, Object[], String> translator
+    ) {
+        String key = notice.severity() == UpdateNotice.Severity.CRITICAL
+                ? "vhaccelerator.config.update.badge.critical"
+                : "vhaccelerator.config.update.badge.normal";
+        String base = translator.apply(key, new Object[] {notice.targetVersion()});
+        if (notice.message() != null && !notice.message().isBlank()) {
+            return base + " - " + notice.message().trim();
+        }
+        return base;
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // Clickable title-bar update badge -> confirm & open CurseForge download page
+        if (button == 0 && updateBadgeRect != null && updateBadgeRect.contains(mouseX, mouseY)) {
+            UpdateNotice notice = UpdateNoticeService.currentNotice();
+            if (notice != null && UpdateNoticeService.isSafeDownloadUrl(notice.downloadUrl())) {
+                VaultDialogs.playClick();
+                clearActiveField();
+                if (searchBox != null && searchBox.isFocused()) {
+                    searchBox.setFocus(false);
+                }
+                String url = notice.downloadUrl();
+                minecraft.setScreen(new ConfirmLinkScreen(confirmed -> {
+                    if (confirmed) {
+                        Util.getPlatform().openUri(url);
+                    }
+                    minecraft.setScreen(this);
+                }, url, true));
+                return true;
+            }
+        }
+
         // Clear search 'x' button
         if (button == 0 && state.isSearching() && VaultDialogs.hit(mouseX, mouseY, clearBtnX, clearBtnY, 15, 16)) {
             VaultDialogs.playClick();

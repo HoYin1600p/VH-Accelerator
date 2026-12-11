@@ -350,21 +350,126 @@ public final class VaultUiTheme {
             int accentRgb,
             Palette p
     ) {
+        return drawInteractivePillBadge(pose, font, x, y, text, accentRgb, false, p);
+    }
+
+    public static int drawInteractivePillBadge(
+            PoseStack pose,
+            Font font,
+            int x,
+            int y,
+            String text,
+            int accentRgb,
+            boolean hovered,
+            Palette p
+    ) {
         int tw = font.width(text);
         int w = tw + 8;
         int h = 11;
-        int border = opaque(accentRgb);
+        int border = hovered
+                ? (p.light() ? opaque(accentRgb) : blend(accentRgb, 0xFFFFFF, 0.35f))
+                : opaque(accentRgb);
         int bg = p.light()
-                ? blend(p.panel(), accentRgb, 0.16f)
-                : blend(p.slotShadow(), accentRgb, 0.24f);
+                ? blend(p.panel(), accentRgb, hovered ? 0.28f : 0.16f)
+                : blend(p.slotShadow(), accentRgb, hovered ? 0.38f : 0.24f);
         GuiComponent.fill(pose, x, y, x + w, y + h, border);
         GuiComponent.fill(pose, x + 1, y + 1, x + w - 1, y + h - 1, bg);
+        int textRgb = hovered && !p.light()
+                ? (blend(accentRgb, 0xFFFFFF, 0.20f) & 0xFFFFFF)
+                : (accentRgb & 0xFFFFFF);
         if (p.light()) {
-            font.draw(pose, text, x + 4, y + 2, accentRgb & 0xFFFFFF);
+            font.draw(pose, text, x + 4, y + 2, textRgb);
         } else {
-            font.drawShadow(pose, text, x + 4, y + 2, accentRgb & 0xFFFFFF);
+            font.drawShadow(pose, text, x + 4, y + 2, textRgb);
         }
         return w;
+    }
+
+    public static int updateAccentRgb(boolean critical, Palette p) {
+        if (critical) {
+            return p.light() ? 0xB82424 : 0xFF5555;
+        }
+        return p.light() ? 0x9E5800 : 0xFFAA00;
+    }
+
+    public static void drawTooltipBox(
+            PoseStack pose,
+            Font font,
+            int mouseX,
+            int mouseY,
+            int boundsX,
+            int boundsY,
+            int boundsW,
+            int boundsH,
+            String header,
+            int headerRgb,
+            java.util.List<net.minecraft.util.FormattedCharSequence> bodyLines,
+            String hint,
+            int hintRgb,
+            Palette p
+    ) {
+        int padX = 7;
+        int padY = 6;
+        int lineH = 10;
+        int maxW = font.width(header);
+        for (net.minecraft.util.FormattedCharSequence line : bodyLines) {
+            maxW = Math.max(maxW, font.width(line));
+        }
+        if (hint != null && !hint.isEmpty()) {
+            maxW = Math.max(maxW, font.width(hint));
+        }
+        int boxW = maxW + padX * 2;
+        int lineCount = 1 + bodyLines.size() + (hint != null && !hint.isEmpty() ? 1 : 0);
+        int gapExtras = (!bodyLines.isEmpty() ? 3 : 0) + (hint != null && !hint.isEmpty() ? 3 : 0);
+        int boxH = padY * 2 + lineCount * lineH + gapExtras - 2;
+
+        int bx = mouseX + 8;
+        int by = mouseY + 12;
+        if (bx + boxW > boundsX + boundsW - 4) {
+            bx = boundsX + boundsW - 4 - boxW;
+        }
+        if (bx < boundsX + 4) {
+            bx = boundsX + 4;
+        }
+        if (by + boxH > boundsY + boundsH - 4) {
+            by = mouseY - boxH - 8;
+        }
+        if (by < boundsY + 4) {
+            by = boundsY + 4;
+        }
+
+        int bg = p.light() ? 0xF5EFECE4 : 0xF514141A;
+        int border = opaque(headerRgb);
+        GuiComponent.fill(pose, bx - 1, by - 1, bx + boxW + 1, by + boxH + 1, p.outlineArgb());
+        GuiComponent.fill(pose, bx, by, bx + boxW, by + boxH, border);
+        GuiComponent.fill(pose, bx + 1, by + 1, bx + boxW - 1, by + boxH - 1, bg);
+
+        int y = by + padY;
+        if (p.light()) {
+            font.draw(pose, header, bx + padX, y, headerRgb & 0xFFFFFF);
+        } else {
+            font.drawShadow(pose, header, bx + padX, y, headerRgb & 0xFFFFFF);
+        }
+        y += lineH;
+        if (!bodyLines.isEmpty()) {
+            y += 3;
+            for (net.minecraft.util.FormattedCharSequence line : bodyLines) {
+                if (p.light()) {
+                    font.draw(pose, line, bx + padX, y, p.labelRgb());
+                } else {
+                    font.drawShadow(pose, line, bx + padX, y, p.labelRgb());
+                }
+                y += lineH;
+            }
+        }
+        if (hint != null && !hint.isEmpty()) {
+            y += 3;
+            if (p.light()) {
+                font.draw(pose, hint, bx + padX, y, hintRgb & 0xFFFFFF);
+            } else {
+                font.drawShadow(pose, hint, bx + padX, y, hintRgb & 0xFFFFFF);
+            }
+        }
     }
 
     static int opaque(int rgb) {

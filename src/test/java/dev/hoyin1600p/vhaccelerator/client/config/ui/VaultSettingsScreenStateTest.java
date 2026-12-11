@@ -14,7 +14,9 @@ import dev.hoyin1600p.vhaccelerator.client.config.catalog.ConfigSettingCatalog.S
 import dev.hoyin1600p.vhaccelerator.client.config.catalog.ConfigSettingCatalog.Storage;
 import dev.hoyin1600p.vhaccelerator.client.config.catalog.ConfigSettingStore;
 import dev.hoyin1600p.vhaccelerator.client.config.ui.VaultSettingsState.SettingEntry;
+import dev.hoyin1600p.vhaccelerator.client.update.UpdateNotice;
 import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeFilter;
+import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeService;
 import dev.hoyin1600p.vhaccelerator.config.ServerSettingsService;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -307,5 +309,37 @@ class VaultSettingsScreenStateTest {
         loader.onTick();
         loader.onTick();
         assertEquals(1, requests.get(), "ServerLoadingScreen must be strictly one-shot");
+    }
+
+    @Test
+    void updateBadgeFormatsCriticalAndNormalNoticesAndValidatesCurseForgeUrls() {
+        UpdateNotice critical = new UpdateNotice(
+                "vhaccelerator",
+                "VH Accelerator",
+                "1.4.1",
+                UpdateNotice.Severity.CRITICAL,
+                "Fixes crash on Vault 3.22.4",
+                "https://www.curseforge.com/minecraft/mc-mods/vh-accelerator"
+        );
+        UpdateNotice normal = new UpdateNotice(
+                "vhaccelerator",
+                "VH Accelerator",
+                "1.4.1",
+                UpdateNotice.Severity.NORMAL,
+                "",
+                "https://curseforge.com/minecraft/mc-mods/vh-accelerator"
+        );
+
+        assertEquals("Critical Update (v1.4.1) - Fixes crash on Vault 3.22.4",
+                VaultSettingsScreen.formatUpdateBadgeLabel(critical, english));
+        assertEquals("Update Available (v1.4.1)",
+                VaultSettingsScreen.formatUpdateBadgeLabel(normal, english));
+
+        assertTrue(UpdateNoticeService.isSafeDownloadUrl(critical.downloadUrl()));
+        assertTrue(UpdateNoticeService.isSafeDownloadUrl(normal.downloadUrl()));
+        assertFalse(UpdateNoticeService.isSafeDownloadUrl("http://www.curseforge.com/minecraft/mc-mods/vh-accelerator"));
+        assertFalse(UpdateNoticeService.isSafeDownloadUrl("https://example.com/vh-accelerator"));
+        assertFalse(UpdateNoticeService.isSafeDownloadUrl("not a uri"));
+        assertFalse(UpdateNoticeService.isSafeDownloadUrl(null));
     }
 }

@@ -139,6 +139,26 @@ public final class UpdateNoticeService {
         }
     }
 
+    public static synchronized UpdateNotice currentNotice() {
+        return enabled ? currentNotice : null;
+    }
+
+    public static boolean isSafeDownloadUrl(String downloadUrl) {
+        if (downloadUrl == null || downloadUrl.isBlank()) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(downloadUrl);
+            String host = uri.getHost();
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && host != null
+                    && (host.equalsIgnoreCase("curseforge.com")
+                    || host.toLowerCase(Locale.ROOT).endsWith(".curseforge.com"));
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
     public static synchronized void setEnabled(boolean requestedEnabled) {
         if (registration == null || enabled == requestedEnabled) {
             return;
@@ -456,13 +476,7 @@ public final class UpdateNoticeService {
 
             validateManifestUri(manifestUri);
 
-            URI downloadUri = URI.create(downloadUrl);
-            String host = downloadUri.getHost();
-            if (!"https".equalsIgnoreCase(downloadUri.getScheme())
-                    || host == null
-                    || !(host.equalsIgnoreCase("curseforge.com")
-                    || host.toLowerCase(Locale.ROOT)
-                    .endsWith(".curseforge.com"))) {
+            if (!isSafeDownloadUrl(downloadUrl)) {
                 throw new IllegalArgumentException(
                         "Update download URL must be an HTTPS CurseForge URL"
                 );
