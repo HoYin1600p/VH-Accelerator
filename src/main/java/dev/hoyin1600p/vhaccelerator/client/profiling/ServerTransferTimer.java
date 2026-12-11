@@ -2,6 +2,7 @@ package dev.hoyin1600p.vhaccelerator.client.profiling;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.client.VHAcceleratorClientConfig;
+import dev.hoyin1600p.vhaccelerator.client.compat.jei.JeiSearchThreadSafety;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
 import dev.hoyin1600p.vhaccelerator.util.TimeFormat;
 
@@ -34,7 +35,8 @@ public final class ServerTransferTimer {
                         + "parallelJeiTweakerMatching={}]",
                 attempt,
                 trigger,
-                VHAcceleratorClientConfig.VALUES.asyncJeiSearchIndex.get(),
+                JeiSearchThreadSafety.asyncSearchIndexEffective(
+                        VHAcceleratorClientConfig.VALUES.asyncJeiSearchIndex.get()),
                 VHAcceleratorClientConfig.VALUES.parallelVanillaRecipeValidation.get(),
                 VHAcceleratorClientConfig.VALUES
                         .optimizeJeiIngredientFilterConstruction

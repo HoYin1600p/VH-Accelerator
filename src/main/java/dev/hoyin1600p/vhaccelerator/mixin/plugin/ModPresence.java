@@ -1,5 +1,7 @@
 package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 
+import dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultVersion;
+import java.util.Optional;
 import net.minecraftforge.fml.loading.LoadingModList;
 
 /** Questions about the early loaded-mod list that need more than a mod-id lookup. */
@@ -70,68 +72,67 @@ final class ModPresence {
     }
 
     /**
-     * Vault 22.0.0 caches its listeners in firing order (Event.orderedListeners, invalidated
-     * on every add and release, ForgeEvent included), so VHA's dispatch snapshot is redundant.
+     * Vault 22.0.0-remastered+ and 3.22.0+ cache listeners in firing order, so VHA's dispatch
+     * snapshot is only needed on older Vault releases. Detected from Forge's mod metadata.
      */
     static boolean vaultEventDispatchCopies(LoadingModList modList) {
-        try {
-            java.nio.file.Path event = modList.getModFileById("the_vault").getFile()
-                    .findResource("iskallia/vault/core/event/Event.class");
-            if (event == null || !java.nio.file.Files.exists(event)) {
-                return false;
-            }
-            return eventDispatchCopies(java.nio.file.Files.readAllBytes(event));
-        } catch (Exception failure) {
-            return false;
-        }
+        return eventDispatchCopies(VaultVersion.fromLoadingModList(modList));
     }
 
-    /** Whether Vault's Event bytecode lacks its own listener cache. */
-    static boolean eventDispatchCopies(byte[] eventClass) {
-        return !new String(eventClass, java.nio.charset.StandardCharsets.ISO_8859_1).contains("orderedListeners");
+    static boolean eventDispatchCopies(String version) {
+        return eventDispatchCopies(VaultVersion.parse(version));
     }
 
-    /** Newer Vault builds index modifiers (Modifiers.getModifierGroup or Modifiers.stacksOf) and need no index. */
+    private static boolean eventDispatchCopies(Optional<VaultVersion> version) {
+        return version.map(v -> !v.hasCachedEventListeners()).orElse(false);
+    }
+
+    /**
+     * Newer Vault builds (22.0.1-remastered.7237+, 3.22.1.7237+/3.22.2+, and Wold's 3.21.62+)
+     * index modifier stacks themselves and need no VHA cascade-stack index. Detected from Forge's
+     * mod metadata.
+     */
     static boolean vaultStillScansCascadeStacks(LoadingModList modList) {
-        try {
-            java.nio.file.Path modifiers = modList.getModFileById("the_vault").getFile()
-                    .findResource("iskallia/vault/core/vault/Modifiers.class");
-            if (modifiers == null || !java.nio.file.Files.exists(modifiers)) {
-                return false;
-            }
-            return cascadeStacksScanned(java.nio.file.Files.readAllBytes(modifiers));
-        } catch (Exception failure) {
-            return false;
-        }
+        return cascadeStacksScanned(VaultVersion.fromLoadingModList(modList));
     }
 
-    /** Whether Vault's Modifiers bytecode lacks its own modifier stack index. */
-    static boolean cascadeStacksScanned(byte[] modifiersClass) {
-        String bytes = new String(modifiersClass, java.nio.charset.StandardCharsets.ISO_8859_1);
-        return !bytes.contains("getModifierGroup") && !bytes.contains("stacksOf");
+    static boolean cascadeStacksScanned(String version) {
+        return cascadeStacksScanned(VaultVersion.parse(version));
     }
 
-    /** Vault 22.0.1-7237+ cancels ItemStack.setEntityRepresentation on empty stacks directly in MixinItemStack. */
+    private static boolean cascadeStacksScanned(Optional<VaultVersion> version) {
+        return version.map(v -> !v.hasModifierStackIndex()).orElse(false);
+    }
+
+    /**
+     * Vault 22.0.1-remastered.7237+ and 3.22.1.7237+/3.22.2+ cancel
+     * {@code ItemStack.setEntityRepresentation} on empty stacks directly in Vault's own mixin.
+     * Detected from Forge's mod metadata.
+     */
     static boolean vaultEmptyItemStackFixed(LoadingModList modList) {
-        try {
-            if (modList == null || modList.getModFileById("the_vault") == null) {
-                return false;
-            }
-            java.nio.file.Path mixin = modList.getModFileById("the_vault").getFile()
-                    .findResource("iskallia/vault/mixin/MixinItemStack.class");
-            if (mixin == null || !java.nio.file.Files.exists(mixin)) {
-                return false;
-            }
-            return emptyItemStackFixed(java.nio.file.Files.readAllBytes(mixin));
-        } catch (Exception failure) {
-            return false;
-        }
+        return emptyItemStackFixed(VaultVersion.fromLoadingModList(modList));
     }
 
-    /** Whether Vault's MixinItemStack already blocks entity links on empty stacks. */
-    static boolean emptyItemStackFixed(byte[] mixinItemStackClass) {
-        return new String(mixinItemStackClass, java.nio.charset.StandardCharsets.ISO_8859_1)
-                .contains("keepEmptyStacksFreeOfEntityLinks");
+    static boolean emptyItemStackFixed(String version) {
+        return emptyItemStackFixed(VaultVersion.parse(version));
+    }
+
+    private static boolean emptyItemStackFixed(Optional<VaultVersion> version) {
+        return version.map(VaultVersion::hasEmptyItemStackEntityFix).orElse(false);
+    }
+
+    /**
+     * Official VH3 (3.21.5/3.21.6, 3.22.x+) and Remastered (20.0.x+, 22.0.x+) builds never ship a
+     * {@code DeadVaults} class; only custom 3.21.62+ forks (or unparseable custom builds) require a
+     * resource presence check.
+     */
+    static boolean vaultDeadVaultsPresent(LoadingModList modList) {
+        Optional<VaultVersion> version = VaultVersion.fromLoadingModList(modList);
+        if (version.isPresent() && !version.get().mayShipDeadVaults()) {
+            return false;
+        }
+        return hasResourceFailClosed(modList, VaultVersion.MOD_ID,
+                "iskallia/vault/world/data/DeadVaults.class");
     }
 
     /** The data-owner optimization admits one reviewed physical archive and Guava layout. */

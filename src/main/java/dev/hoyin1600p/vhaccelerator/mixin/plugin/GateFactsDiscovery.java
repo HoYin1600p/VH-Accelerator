@@ -230,8 +230,7 @@ public final class GateFactsDiscovery {
             b.quarkLoaded = modList != null
                     && modList.getModFileById("quark") != null;
             b.vaultDeadVaultsPresent = b.vaultHuntersLoaded
-                    && ModPresence.hasResourceFailClosed(modList, "the_vault",
-                            "iskallia/vault/world/data/DeadVaults.class");
+                    && ModPresence.vaultDeadVaultsPresent(modList);
             boolean viStorageFixPresent = b.vaultIntegrationsLoaded
                     && ModPresence.hasResourceFailClosed(modList, "vaultintegrations",
                             "iskallia/vaultintegrations/storage/StorageFix.class");

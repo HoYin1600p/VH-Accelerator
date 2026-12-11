@@ -64,8 +64,8 @@ value compatibility.jeiTweakerParallelThreshold | default=256 | range=32 ~ 10000
 value compatibility.stagedVaultGroupLoading | default=true | range=null | restart=false | translation=null | comment=Builds Vault block and entity groups in bounded main-thread slices.\nOnly complete group maps are published; no worker ever touches live entities.
 value compatibility.lazyVaultLootCdf | default=true | range=null | restart=false | translation=null | comment=Computes each Vault Hunters tiered-loot distribution the first time\nloot generation needs it instead of on every config load. Vault\nbuilds 53 per supported loot table (about 110 MB in Asgard); a\nmultiplayer client never reads them, and each takes about 2 ms.
 value compatibility.vaultGroupTickBudgetMillis | default=4 | range=1 ~ 25 | restart=false | translation=null | comment=Maximum main-thread time used by staged Vault group loading per client tick.\nRange: 1 ~ 25
-value compatibility.asyncJeiSearchIndex | default=true | range=null | restart=false | translation=null | comment=Builds JEI's ingredient search index as a private worker-owned object.\nPlugin registration and JEI lifecycle work stay on Minecraft's main thread.\nThe complete index is published with one main-thread reference swap.\nRuntime ingredient additions are journaled and merged before publication.\nA failed worker build automatically retries on the main thread.
-value compatibility.parallelJeiSearchPrefixes | default=true | range=null | restart=false | translation=null | comment=Populates each independent JEI search-prefix storage in parallel.\nIngredient order inside every prefix remains sequential and the private\nindex is published only after all prefixes complete.\nAny failure discards the private index and uses the sequential fallback.
+value compatibility.asyncJeiSearchIndex | default=true | range=null | restart=false | translation=null | comment=Builds JEI's ingredient search index as a private worker-owned object.\nPlugin registration and JEI lifecycle work stay on Minecraft's main thread.\nThe complete index is published with one main-thread reference swap.\nRuntime ingredient additions are journaled and merged before publication.\nA failed worker build automatically retries on the main thread.\nAutomatically disabled when Vault Hunters (the_vault) is installed because\nVault item tooltips require the render thread.
+value compatibility.parallelJeiSearchPrefixes | default=true | range=null | restart=false | translation=null | comment=Populates each independent JEI search-prefix storage in parallel.\nIngredient order inside every prefix remains sequential and the private\nindex is published only after all prefixes complete.\nAny failure discards the private index and uses the sequential fallback.\nAutomatically disabled when Vault Hunters (the_vault) is installed because\nVault item tooltips require the render thread.
 value compatibility.optimizeJeiIngredientFilterConstruction | default=true | range=null | restart=false | translation=null | comment=Avoids repeated UID and cache-invalidation work while JEI constructs\nits initial ingredient filter. The UID shortcut is used only for\nitem stacks when both JEI blacklist sets are empty; otherwise JEI's\noriginal visibility checks run unchanged.
 value compatibility.persistentVanillaIngredientCache | default=true | range=null | restart=false | translation=null | comment=Persists JEI's completed vanilla item ingredient list between launches.\nA cached list is restored only when the server address, JEI generation,\ninstalled mods/files, item registry, registered client/common configs,\nsynchronized item tags, and Forge server configs match.\nA miss runs JEI's original factory.\nItem stacks are reconstructed on the client thread before JEI sees them.
 value compatibility.parallelVanillaRecipeValidation | default=true | range=null | restart=false | translation=null | comment=Validates JEI's vanilla crafting, furnace, smoking, blasting,\ncampfire, stonecutting, and smithing recipe lists in a bounded pool.\nResult ordering is preserved and any failure retries JEI's original\nsequential validation path.
@@ -174,6 +174,8 @@ value updates.updateTypes | default=CRITICAL | range=null | restart=false | tran
 	#The complete index is published with one main-thread reference swap.
 	#Runtime ingredient additions are journaled and merged before publication.
 	#A failed worker build automatically retries on the main thread.
+	#Automatically disabled when Vault Hunters (the_vault) is installed because
+	#Vault item tooltips require the render thread.
 	asyncJeiSearchIndex = true
 	#Uses a dedicated adaptive worker pool for JEI's ingredient pre-sort.
 	#Worker count is derived from available processors and reduced after
@@ -200,6 +202,8 @@ value updates.updateTypes | default=CRITICAL | range=null | restart=false | tran
 	#Ingredient order inside every prefix remains sequential and the private
 	#index is published only after all prefixes complete.
 	#Any failure discards the private index and uses the sequential fallback.
+	#Automatically disabled when Vault Hunters (the_vault) is installed because
+	#Vault item tooltips require the render thread.
 	parallelJeiSearchPrefixes = true
 	#Xaero's Minimap and World Map open a full-screen update notice on the
 	#title screen when a newer version exists. Vault Hunters packs cannot

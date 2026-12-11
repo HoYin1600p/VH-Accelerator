@@ -4,27 +4,57 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.hoyin1600p.vhaccelerator.backport.BackportFeature;
-import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
-/** Verifies Vault 22.0.1-7237+ bytecode gates for cascade stack indexing and empty ItemStack links. */
+/** Verifies Forge-version gates for Vault cascade stack indexing and empty ItemStack links. */
 class Vault7237GatesTest {
     private static final String EMPTY_STACK_MIXIN =
             "dev.hoyin1600p.vhaccelerator.mixin.compat.leaks.ItemStackEmptyRepresentationMixin";
 
     @Test
-    void cascadeGateSkipsBothModifierGroupAndStacksOfIndexes() {
-        assertFalse(ModPresence.cascadeStacksScanned(bytes("\u0000getModifierGroup\u0000")));
-        assertFalse(ModPresence.cascadeStacksScanned(bytes("\u0000stackIndex\u0000stacksOf\u0000")));
-        assertTrue(ModPresence.cascadeStacksScanned(bytes("\u0000getEntries\u0000getModifiers\u0000")));
+    void cascadeGateFollowsVaultVersionAcrossRemasteredOriginalAndWolds() {
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-20.0.3-remastered.6883"));
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-22.0.0-remastered.7152"));
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-22.0.0-remastered.7209"));
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-22.0.1-remastered.7226"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-22.0.1-remastered.7237"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-22.0.1-remastered.7249"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-22.0.2-remastered.7275"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-22.0.3-remastered.7285"));
+
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.21.5.6573"));
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.21.6.6884"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.21.62"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.21.77"));
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.22.0.7210"));
+        assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.22.1.7227"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.22.2.7276"));
+        assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.22.3.7286"));
+
+        // Unknown / unparseable version fails closed (does not apply VHA's cascade mixin).
+        assertFalse(ModPresence.cascadeStacksScanned(null));
+        assertFalse(ModPresence.cascadeStacksScanned("0.0NONE"));
     }
 
     @Test
-    void emptyItemStackGateDetectsVault7237MixinMarker() {
-        assertTrue(ModPresence.emptyItemStackFixed(
-                bytes("\u0000keepEmptyStacksFreeOfEntityLinks\u0000setEntityRepresentation\u0000")));
-        assertFalse(ModPresence.emptyItemStackFixed(
-                bytes("\u0000useGearRarity\u0000getGearHoverName\u0000")));
+    void emptyItemStackGateDetectsVault7237AndLaterByVersion() {
+        assertFalse(ModPresence.emptyItemStackFixed("1.18.2-20.0.3-remastered.6883"));
+        assertFalse(ModPresence.emptyItemStackFixed("1.18.2-22.0.0-remastered.7209"));
+        assertFalse(ModPresence.emptyItemStackFixed("1.18.2-22.0.1-remastered.7226"));
+        assertTrue(ModPresence.emptyItemStackFixed("1.18.2-22.0.1-remastered.7237"));
+        assertTrue(ModPresence.emptyItemStackFixed("1.18.2-22.0.1-remastered.7249"));
+        assertTrue(ModPresence.emptyItemStackFixed("1.18.2-22.0.2-remastered.7275"));
+        assertTrue(ModPresence.emptyItemStackFixed("1.18.2-22.0.3-remastered.7285"));
+
+        assertFalse(ModPresence.emptyItemStackFixed("1.18.2-3.21.6.6884"));
+        assertFalse(ModPresence.emptyItemStackFixed("1.18.2-3.21.62"));
+        assertFalse(ModPresence.emptyItemStackFixed("1.18.2-3.22.0.7210"));
+        assertFalse(ModPresence.emptyItemStackFixed("1.18.2-3.22.1.7227"));
+        assertTrue(ModPresence.emptyItemStackFixed("1.18.2-3.22.2.7276"));
+        assertTrue(ModPresence.emptyItemStackFixed("1.18.2-3.22.3.7286"));
+
+        assertFalse(ModPresence.emptyItemStackFixed(null));
+        assertFalse(ModPresence.emptyItemStackFixed("0.0NONE"));
     }
 
     @Test
@@ -43,10 +73,6 @@ class Vault7237GatesTest {
 
         assertTrue(new MixinGateRules(withoutFix.build(), NO_OP_INPUTS).shouldApply(EMPTY_STACK_MIXIN));
         assertFalse(new MixinGateRules(withFix.build(), NO_OP_INPUTS).shouldApply(EMPTY_STACK_MIXIN));
-    }
-
-    private static byte[] bytes(String text) {
-        return text.getBytes(StandardCharsets.ISO_8859_1);
     }
 
     private static final GateInputs NO_OP_INPUTS = new GateInputs() {

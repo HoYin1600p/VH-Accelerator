@@ -566,14 +566,18 @@ public final class ClientConfigValues {
                         "Plugin registration and JEI lifecycle work stay on Minecraft's main thread.",
                         "The complete index is published with one main-thread reference swap.",
                         "Runtime ingredient additions are journaled and merged before publication.",
-                        "A failed worker build automatically retries on the main thread.")
+                        "A failed worker build automatically retries on the main thread.",
+                        "Automatically disabled when Vault Hunters (the_vault) is installed because",
+                        "Vault item tooltips require the render thread.")
                 .define("asyncJeiSearchIndex", true);
         parallelJeiSearchPrefixes = builder
                 .comment(
                         "Populates each independent JEI search-prefix storage in parallel.",
                         "Ingredient order inside every prefix remains sequential and the private",
                         "index is published only after all prefixes complete.",
-                        "Any failure discards the private index and uses the sequential fallback.")
+                        "Any failure discards the private index and uses the sequential fallback.",
+                        "Automatically disabled when Vault Hunters (the_vault) is installed because",
+                        "Vault item tooltips require the render thread.")
                 .define("parallelJeiSearchPrefixes", true);
         optimizeJeiIngredientFilterConstruction = builder
                 .comment(

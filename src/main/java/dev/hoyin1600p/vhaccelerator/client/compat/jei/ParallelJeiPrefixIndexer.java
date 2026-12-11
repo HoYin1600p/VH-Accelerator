@@ -26,6 +26,11 @@ public final class ParallelJeiPrefixIndexer {
     }
 
     public static <T> Result populate(Object privateIndex, List<T> ingredients) {
+        if (!JeiSearchThreadSafety.offThreadSearchAllowed()) {
+            throw new IllegalStateException(
+                    "Parallel JEI prefix indexing is disabled while Vault Hunters (the_vault) is installed"
+            );
+        }
         long started = System.nanoTime();
         List<PrefixedSearchable<T>> prefixes = activePrefixes(privateIndex);
         if (prefixes.isEmpty()) {

@@ -74,8 +74,8 @@
       "gatePolicy": {
         "classSha256": {
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433"
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d"
         },
         "competingOwner": "VHAPI presence always yields; reviewed archive/preflight and final method bodies plus standard Mixin ownership; replacements retain original/external behavior",
         "injectionSites": [
@@ -83,8 +83,8 @@
         ],
         "methodStructureSha256": {
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae"
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc"
         },
         "modId": "the_vault",
         "runtimePolicy": "common master and Compare Mode; physical clients also require client master; next build/reload",
@@ -561,8 +561,8 @@
       "gatePolicy": {
         "classSha256": {
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433"
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d"
         },
         "competingOwner": "VHAPI may own compute and getProbability and is left untouched; no other owner of compute, getProbability, the constructor, get or getMap; reviewed archive, preflight and final method bodies",
         "injectionSites": [
@@ -570,8 +570,8 @@
         ],
         "methodStructureSha256": {
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae"
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc"
         },
         "modId": "the_vault",
         "runtimePolicy": "common master and Compare Mode; read per constructed distribution; computed once under a per-distribution lock and stored as a compact array after a bit-for-bit self-check",
@@ -15913,7 +15913,8 @@
             "vhaccelerator$deferredMutations:Ljava/util/List;",
             "vhaccelerator$visibilityStateChecked:Z",
             "vhaccelerator$initialItemsVisible:Z",
-            "vhaccelerator$skippedVisibilityChecks:I"
+            "vhaccelerator$skippedVisibilityChecks:I",
+            "vhaccelerator$loggedVaultTooltipGuard:Z"
           ],
           "injectionSites": [
             {
@@ -16509,8 +16510,9 @@
         "dev/hoyin1600p/vhaccelerator/mixin/compat/jei/v9/VanillaRecipesMixin",
         "dev/hoyin1600p/vhaccelerator/client/VHAcceleratorClientConfig",
         "dev/hoyin1600p/vhaccelerator/client/ClientConfigValues",
-        "dev/hoyin1600p/vhaccelerator/client/compat/jei/InitialJeiVisibilityFastPath",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety",
         "dev/hoyin1600p/vhaccelerator/VHAccelerator",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/InitialJeiVisibilityFastPath",
         "dev/hoyin1600p/vhaccelerator/client/ClientWorkSession",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiRuntimeEpoch",
         "dev/hoyin1600p/vhaccelerator/client/profiling/PostLoginWorkTimer",
@@ -16741,6 +16743,12 @@
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiRuntimeEpoch.current()J",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiRuntimeEpoch.isCurrent(J)Z",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiRuntimeEpoch.lambda$static$0()V",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.\u003cclinit\u003e()V",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.isVaultHuntersLoaded()Z",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.offThreadSearchAllowed()Z",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.offThreadSearchAllowed(Z)Z",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.parallelSearchPrefixesEffective(Z)Z",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.parallelSearchPrefixesEffective(ZZ)Z",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/ParallelJeiPrefixIndexer$Result.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/ParallelJeiPrefixIndexer$Result.\u003cinit\u003e(IIIJ)V",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/ParallelJeiPrefixIndexer$Result.elapsedMillis()J",
@@ -17421,6 +17429,7 @@
         "java/util/Map.values()Ljava/util/Collection;",
         "java/util/Objects.equals(Ljava/lang/Object;Ljava/lang/Object;)Z",
         "java/util/Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;",
+        "java/util/Optional.isPresent()Z",
         "java/util/Set.add(Ljava/lang/Object;)Z",
         "java/util/Set.contains(Ljava/lang/Object;)Z",
         "java/util/Set.containsAll(Ljava/util/Collection;)Z",
@@ -17575,6 +17584,7 @@
         "net/minecraftforge/common/ForgeConfigSpec$Builder.pop()Lnet/minecraftforge/common/ForgeConfigSpec$Builder;",
         "net/minecraftforge/common/ForgeConfigSpec$Builder.push(Ljava/lang/String;)Lnet/minecraftforge/common/ForgeConfigSpec$Builder;",
         "net/minecraftforge/fml/ModList.get()Lnet/minecraftforge/fml/ModList;",
+        "net/minecraftforge/fml/ModList.getModContainerById(Ljava/lang/String;)Ljava/util/Optional;",
         "net/minecraftforge/fml/ModList.getMods()Ljava/util/List;",
         "net/minecraftforge/fml/config/ConfigTracker.INSTANCE:Lnet/minecraftforge/fml/config/ConfigTracker;",
         "net/minecraftforge/fml/config/ConfigTracker.configSets()Ljava/util/Map;",
@@ -17588,6 +17598,8 @@
         "net/minecraftforge/fml/loading/FMLPaths.CONFIGDIR:Lnet/minecraftforge/fml/loading/FMLPaths;",
         "net/minecraftforge/fml/loading/FMLPaths.GAMEDIR:Lnet/minecraftforge/fml/loading/FMLPaths;",
         "net/minecraftforge/fml/loading/FMLPaths.get()Ljava/nio/file/Path;",
+        "net/minecraftforge/fml/loading/LoadingModList.get()Lnet/minecraftforge/fml/loading/LoadingModList;",
+        "net/minecraftforge/fml/loading/LoadingModList.getModFileById(Ljava/lang/String;)Lnet/minecraftforge/fml/loading/moddiscovery/ModFileInfo;",
         "net/minecraftforge/forgespi/language/IModInfo.getModId()Ljava/lang/String;",
         "net/minecraftforge/forgespi/language/IModInfo.getVersion()Lorg/apache/maven/artifact/versioning/ArtifactVersion;",
         "net/minecraftforge/registries/ForgeRegistries.ITEMS:Lnet/minecraftforge/registries/IForgeRegistry;",
@@ -17713,7 +17725,8 @@
             "vhaccelerator$deferredMutations:Ljava/util/List;",
             "vhaccelerator$visibilityStateChecked:Z",
             "vhaccelerator$initialItemsVisible:Z",
-            "vhaccelerator$skippedVisibilityChecks:I"
+            "vhaccelerator$skippedVisibilityChecks:I",
+            "vhaccelerator$loggedVaultTooltipGuard:Z"
           ],
           "injectionSites": [
             {
@@ -18344,8 +18357,9 @@
         "dev/hoyin1600p/vhaccelerator/mixin/compat/jei/v10/VanillaRecipesMixin",
         "dev/hoyin1600p/vhaccelerator/client/VHAcceleratorClientConfig",
         "dev/hoyin1600p/vhaccelerator/client/ClientConfigValues",
-        "dev/hoyin1600p/vhaccelerator/client/compat/jei/InitialJeiVisibilityFastPath",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety",
         "dev/hoyin1600p/vhaccelerator/VHAccelerator",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/InitialJeiVisibilityFastPath",
         "dev/hoyin1600p/vhaccelerator/client/ClientWorkSession",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiRuntimeEpoch",
         "dev/hoyin1600p/vhaccelerator/client/profiling/PostLoginWorkTimer",
@@ -18581,6 +18595,12 @@
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiRuntimeEpoch.current()J",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiRuntimeEpoch.isCurrent(J)Z",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiRuntimeEpoch.lambda$static$0()V",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.\u003cclinit\u003e()V",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.isVaultHuntersLoaded()Z",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.offThreadSearchAllowed()Z",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.offThreadSearchAllowed(Z)Z",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.parallelSearchPrefixesEffective(Z)Z",
+        "dev/hoyin1600p/vhaccelerator/client/compat/jei/JeiSearchThreadSafety.parallelSearchPrefixesEffective(ZZ)Z",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/ParallelJeiPrefixIndexer$Result.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/ParallelJeiPrefixIndexer$Result.\u003cinit\u003e(IIIJ)V",
         "dev/hoyin1600p/vhaccelerator/client/compat/jei/ParallelJeiPrefixIndexer$Result.elapsedMillis()J",
@@ -19265,6 +19285,7 @@
         "java/util/Map.values()Ljava/util/Collection;",
         "java/util/Objects.equals(Ljava/lang/Object;Ljava/lang/Object;)Z",
         "java/util/Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;",
+        "java/util/Optional.isPresent()Z",
         "java/util/Set.add(Ljava/lang/Object;)Z",
         "java/util/Set.contains(Ljava/lang/Object;)Z",
         "java/util/Set.containsAll(Ljava/util/Collection;)Z",
@@ -19420,6 +19441,7 @@
         "net/minecraftforge/common/ForgeConfigSpec$Builder.pop()Lnet/minecraftforge/common/ForgeConfigSpec$Builder;",
         "net/minecraftforge/common/ForgeConfigSpec$Builder.push(Ljava/lang/String;)Lnet/minecraftforge/common/ForgeConfigSpec$Builder;",
         "net/minecraftforge/fml/ModList.get()Lnet/minecraftforge/fml/ModList;",
+        "net/minecraftforge/fml/ModList.getModContainerById(Ljava/lang/String;)Ljava/util/Optional;",
         "net/minecraftforge/fml/ModList.getMods()Ljava/util/List;",
         "net/minecraftforge/fml/config/ConfigTracker.INSTANCE:Lnet/minecraftforge/fml/config/ConfigTracker;",
         "net/minecraftforge/fml/config/ConfigTracker.configSets()Ljava/util/Map;",
@@ -19433,6 +19455,8 @@
         "net/minecraftforge/fml/loading/FMLPaths.CONFIGDIR:Lnet/minecraftforge/fml/loading/FMLPaths;",
         "net/minecraftforge/fml/loading/FMLPaths.GAMEDIR:Lnet/minecraftforge/fml/loading/FMLPaths;",
         "net/minecraftforge/fml/loading/FMLPaths.get()Ljava/nio/file/Path;",
+        "net/minecraftforge/fml/loading/LoadingModList.get()Lnet/minecraftforge/fml/loading/LoadingModList;",
+        "net/minecraftforge/fml/loading/LoadingModList.getModFileById(Ljava/lang/String;)Lnet/minecraftforge/fml/loading/moddiscovery/ModFileInfo;",
         "net/minecraftforge/forgespi/language/IModInfo.getModId()Ljava/lang/String;",
         "net/minecraftforge/forgespi/language/IModInfo.getVersion()Lorg/apache/maven/artifact/versioning/ArtifactVersion;",
         "net/minecraftforge/registries/ForgeRegistries.ITEMS:Lnet/minecraftforge/registries/IForgeRegistry;",
@@ -35860,7 +35884,7 @@
   },
   "gatePolicySourceSha256": {
     "MixinGateRules.java": "b1224e1d0017533036ffc7dfd387cbf0102c88325361b2f642cff99cbbe5d42a",
-    "GateFactsDiscovery.java": "b1fd9fe376c9f8ca47b5c7e26ceed756d8cc5b3929c838c74a5aaf6117aa8471",
+    "GateFactsDiscovery.java": "bfb9e6eece3e5e049a762ea2a1e5124a7b636cb2028dfa6e67c43992d13181ac",
     "LiveGateInputs.java": "f272c807b5038519177302cea5f72e3808d8c6c3cdc476b8d617fd24c30312f8"
   },
   "runtimeEvidence": "Per-boot versions, gate facts, settings, preflight and application/use records are authoritative; declarations do not authorize a server exception",

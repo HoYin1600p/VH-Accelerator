@@ -9,6 +9,7 @@ import dev.hoyin1600p.vhaccelerator.client.compat.jei.InitialJeiVisibilityFastPa
 import dev.hoyin1600p.vhaccelerator.client.compat.jei.JeiIndexCompleteness;
 import dev.hoyin1600p.vhaccelerator.client.compat.jei.JeiRecoveryReload;
 import dev.hoyin1600p.vhaccelerator.client.compat.jei.JeiRuntimeEpoch;
+import dev.hoyin1600p.vhaccelerator.client.compat.jei.JeiSearchThreadSafety;
 import dev.hoyin1600p.vhaccelerator.client.compat.jei.ParallelJeiPrefixIndexer;
 import dev.hoyin1600p.vhaccelerator.client.profiling.PostLoginWorkTimer;
 import java.util.ArrayList;
@@ -83,6 +84,8 @@ public abstract class IngredientFilterMixin implements DeferredIngredientMutatio
     private boolean vhaccelerator$initialItemsVisible;
     @Unique
     private int vhaccelerator$skippedVisibilityChecks;
+    @Unique
+    private boolean vhaccelerator$loggedVaultTooltipGuard;
 
     @Override
     public boolean vhaccelerator$deferIngredientMutation(Runnable mutation) {
@@ -110,11 +113,21 @@ public abstract class IngredientFilterMixin implements DeferredIngredientMutatio
                 && vhaccelerator$optimizationsEnabled()
                 && VHAcceleratorClientConfig.VALUES.asyncJeiSearchIndex.get()
                 && ignoredReceiver instanceof ElementSearch) {
-            if (vhaccelerator$initialIngredients == null) {
-                vhaccelerator$initialIngredients = new ArrayList<>();
+            if (!JeiSearchThreadSafety.offThreadSearchAllowed()) {
+                if (!vhaccelerator$loggedVaultTooltipGuard) {
+                    vhaccelerator$loggedVaultTooltipGuard = true;
+                    VHAccelerator.LOGGER.info(
+                            "Keeping JEI 9 search indexing on the render thread because "
+                                    + "Vault Hunters (the_vault) tooltips require the render thread"
+                    );
+                }
+            } else {
+                if (vhaccelerator$initialIngredients == null) {
+                    vhaccelerator$initialIngredients = new ArrayList<>();
+                }
+                vhaccelerator$initialIngredients.add(info);
+                return;
             }
-            vhaccelerator$initialIngredients.add(info);
-            return;
         }
 
         synchronized (vhaccelerator$indexLock) {
@@ -234,7 +247,8 @@ public abstract class IngredientFilterMixin implements DeferredIngredientMutatio
         );
         AdaptiveJeiWorkScheduler.submitIsolated(() -> {
             IElementSearch privateIndex = new ElementSearch(elementPrefixParser);
-            if (VHAcceleratorClientConfig.VALUES.parallelJeiSearchPrefixes.get()
+            if (JeiSearchThreadSafety.parallelSearchPrefixesEffective(
+                    VHAcceleratorClientConfig.VALUES.parallelJeiSearchPrefixes.get())
                     && AdaptiveJeiWorkScheduler.currentParallelism() > 1
                     && !workerSafe.isEmpty()) {
                 ParallelJeiPrefixIndexer.populate(privateIndex, workerSafe);

@@ -1,0 +1,83 @@
+package dev.hoyin1600p.vhaccelerator.compat.vaulthunters;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class VaultVersionTest {
+    @Test
+    void parsesOfficialRemasteredAndOriginalFormats() {
+        VaultVersion remastered = VaultVersion.parse("1.18.2-22.0.3-remastered.7285").orElseThrow();
+        assertEquals(22, remastered.major());
+        assertEquals(0, remastered.minor());
+        assertEquals(3, remastered.patch());
+        assertEquals("remastered", remastered.flavor());
+        assertEquals(7285, remastered.build());
+        assertTrue(remastered.isRemastered());
+        assertFalse(remastered.isOriginal());
+
+        VaultVersion original = VaultVersion.parse("1.18.2-3.22.3.7286").orElseThrow();
+        assertEquals(3, original.major());
+        assertEquals(22, original.minor());
+        assertEquals(3, original.patch());
+        assertEquals("", original.flavor());
+        assertEquals(7286, original.build());
+        assertTrue(original.isOriginal());
+        assertFalse(original.isRemastered());
+
+        VaultVersion baseRemastered = VaultVersion.parse("1.18.2-20.0.3-remastered").orElseThrow();
+        assertEquals(-1, baseRemastered.build());
+        assertTrue(baseRemastered.isRemastered());
+
+        VaultVersion wolds = VaultVersion.parse("1.18.2-3.21.62").orElseThrow();
+        assertEquals(-1, wolds.build());
+        assertTrue(wolds.isOriginal());
+        assertTrue(wolds.mayShipDeadVaults());
+    }
+
+    @Test
+    void futureReleasesWithoutBuildNumbersSatisfyEarlierThresholds() {
+        VaultVersion remasteredNoBuild = VaultVersion.parse("1.18.2-22.0.2-remastered").orElseThrow();
+        assertTrue(remasteredNoBuild.hasCachedEventListeners());
+        assertTrue(remasteredNoBuild.hasModifierStackIndex());
+        assertTrue(remasteredNoBuild.hasEmptyItemStackEntityFix());
+        assertFalse(remasteredNoBuild.mayShipDeadVaults());
+
+        VaultVersion originalNoBuild = VaultVersion.parse("1.18.2-3.22.2").orElseThrow();
+        assertTrue(originalNoBuild.hasCachedEventListeners());
+        assertTrue(originalNoBuild.hasModifierStackIndex());
+        assertTrue(originalNoBuild.hasEmptyItemStackEntityFix());
+        assertFalse(originalNoBuild.mayShipDeadVaults());
+
+        // Same patch without build number does not claim a build-gated fix.
+        VaultVersion remastered2201NoBuild = VaultVersion.parse("1.18.2-22.0.1-remastered").orElseThrow();
+        assertTrue(remastered2201NoBuild.hasCachedEventListeners());
+        assertFalse(remastered2201NoBuild.hasModifierStackIndex());
+        assertFalse(remastered2201NoBuild.hasEmptyItemStackEntityFix());
+    }
+
+    @Test
+    void rejectsNullBlankAndMalformedVersions() {
+        assertEquals(Optional.empty(), VaultVersion.parse(null));
+        assertEquals(Optional.empty(), VaultVersion.parse(""));
+        assertEquals(Optional.empty(), VaultVersion.parse("   "));
+        assertEquals(Optional.empty(), VaultVersion.parse("0.0NONE"));
+        assertEquals(Optional.empty(), VaultVersion.parse("${file.jarVersion}"));
+        assertEquals(Optional.empty(), VaultVersion.parse("1.18.2-22.0"));
+        assertEquals(Optional.empty(), VaultVersion.parse("1.18.2-999999999999.0.0"));
+    }
+
+    @Test
+    void unknownFlavorDoesNotClaimOfficialFixes() {
+        VaultVersion custom = VaultVersion.parse("1.18.2-22.0.3-custom.9000").orElseThrow();
+        assertFalse(custom.isRemastered());
+        assertFalse(custom.isOriginal());
+        assertFalse(custom.hasCachedEventListeners());
+        assertFalse(custom.hasModifierStackIndex());
+        assertFalse(custom.hasEmptyItemStackEntityFix());
+        assertFalse(custom.mayShipDeadVaults());
+    }
+}
