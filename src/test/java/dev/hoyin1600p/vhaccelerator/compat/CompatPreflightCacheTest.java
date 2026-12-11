@@ -386,6 +386,18 @@ class CompatPreflightCacheTest {
         warm.applicationRejected(COMPAT_MIXIN_B, TARGET_B.replace('/', '.'), List.of("missing injector"));
         assertFalse(Files.exists(cacheFile),
                 "later rejection must not re-create a cache file deleted by CompatPreflightErrorHandler");
+
+        // Cross-classloader simulation: clear static fields but leave system property set -> still poisoned.
+        CompatPreflightErrorHandler.setActiveCacheFile(null);
+        System.setProperty(CompatPreflightErrorHandler.POISONED_PATH_PROPERTY,
+                cacheFile.toAbsolutePath().normalize().toString());
+        CompatPreflightCache crossLoaderCache = new CompatPreflightCache(cacheFile, "env-poison", resolver);
+        assertTrue(crossLoaderCache.isPoisoned());
+        crossLoaderCache.recordEvaluated("dev.hoyin1600p.vhaccelerator.mixin.compat.demoa",
+                true, "ok", Set.of(), Map.of(), true);
+        crossLoaderCache.persistIfDirty();
+        assertFalse(Files.exists(cacheFile),
+                "cross-classloader system property poison must also prevent cache persistence");
     }
 
     @Test

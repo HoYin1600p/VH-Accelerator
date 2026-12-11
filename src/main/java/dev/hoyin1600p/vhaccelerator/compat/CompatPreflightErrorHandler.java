@@ -21,6 +21,7 @@ public final class CompatPreflightErrorHandler implements IMixinErrorHandler {
     private static final Logger LOGGER = LogManager.getLogger("VH Accelerator");
     private static final String VHA_MIXIN_CONFIG = "vhaccelerator.mixins.json";
     private static final String VHA_PACKAGE_PREFIX = "dev.hoyin1600p.vhaccelerator.";
+    static final String POISONED_PATH_PROPERTY = "vhaccelerator.preflightCache.poisoned";
     private static volatile CompatPreflightCache activeCache;
     private static volatile Path activeCacheFile;
     private static volatile Path poisonedCacheFile;
@@ -32,12 +33,14 @@ public final class CompatPreflightErrorHandler implements IMixinErrorHandler {
         activeCache = cache;
         activeCacheFile = cache != null ? normalizePath(cache.cacheFile()) : null;
         poisonedCacheFile = null;
+        System.clearProperty(POISONED_PATH_PROPERTY);
     }
 
     public static void setActiveCacheFile(Path cacheFile) {
         activeCache = null;
         activeCacheFile = normalizePath(cacheFile);
         poisonedCacheFile = null;
+        System.clearProperty(POISONED_PATH_PROPERTY);
     }
 
     static Path activeCacheFile() {
@@ -45,11 +48,16 @@ public final class CompatPreflightErrorHandler implements IMixinErrorHandler {
     }
 
     static boolean isSessionPoisonedFor(Path cacheFile) {
-        Path poisoned = poisonedCacheFile;
-        if (poisoned == null || cacheFile == null) {
+        if (cacheFile == null) {
             return false;
         }
-        return poisoned.equals(normalizePath(cacheFile));
+        Path normalized = normalizePath(cacheFile);
+        Path poisoned = poisonedCacheFile;
+        if (poisoned != null && poisoned.equals(normalized)) {
+            return true;
+        }
+        String prop = System.getProperty(POISONED_PATH_PROPERTY);
+        return prop != null && prop.equals(normalized.toString());
     }
 
     @Override
@@ -101,7 +109,9 @@ public final class CompatPreflightErrorHandler implements IMixinErrorHandler {
         if (path == null) {
             return;
         }
-        poisonedCacheFile = normalizePath(path);
+        Path normalized = normalizePath(path);
+        poisonedCacheFile = normalized;
+        System.setProperty(POISONED_PATH_PROPERTY, normalized.toString());
         try {
             if (Files.deleteIfExists(path)) {
                 LOGGER.warn(

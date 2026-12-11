@@ -430,6 +430,10 @@ public final class CompatPreflightCache {
             } catch (AtomicMoveNotSupportedException fallback) {
                 Files.move(tempFile, cacheFile, StandardCopyOption.REPLACE_EXISTING);
             }
+            if (isPoisoned()) {
+                // Error handler poisoned and deleted concurrently between our entry check and move.
+                Files.deleteIfExists(cacheFile);
+            }
             dirty = false;
         } catch (IOException | RuntimeException failure) {
             LOGGER.debug("Could not persist compatibility preflight cache to {}", cacheFile, failure);
@@ -485,6 +489,7 @@ public final class CompatPreflightCache {
 
         /** Marks the group uncacheable after a non-CNFE bytecode read failure. */
         public void recordReadFailure(String internalName) {
+            LOGGER.debug("Marking compatibility group uncacheable after bytecode read failure on {}", internalName);
             cacheable = false;
         }
 
