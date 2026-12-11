@@ -98,7 +98,7 @@ public record VaultVersion(int major, int minor, int patch, String flavor, int b
 
     /**
      * Whether {@code the_vault}'s Forge metadata declares a {@code bblib} dependency. Used solely
-     * to distinguish bblib-backed 3.21.62+ forks (Asgard/Wold's) from the custom MVP 3.21.62
+     * to distinguish bblib-backed 3.21.62+ forks (such as Asgard) from the custom MVP 3.21.62
      * baseline, which shares the exact same version string {@code 1.18.2-3.21.62}.
      */
     public static boolean declaresBblibDependency(LoadingModList modList) {
@@ -173,17 +173,10 @@ public record VaultVersion(int major, int minor, int patch, String flavor, int b
     }
 
     /**
-     * Official Vault 22.0.1-remastered.7237+ and 3.22.1.7237+ (shipped publicly in 3.22.2+) index
-     * modifier stacks themselves, so VHA's cascade-stack index is unnecessary.
-     */
-    public boolean hasModifierStackIndex() {
-        return hasModifierStackIndex(false);
-    }
-
-    /**
-     * Like {@link #hasModifierStackIndex()}, additionally recognizing bblib-backed 3.21.62+ forks
-     * (Asgard/Wold's) while preserving VHA's cascade-stack index for the custom MVP 3.21.62
-     * baseline (which has no {@code bblib} dependency and no modifier index).
+     * Official Vault 22.0.1-remastered.7237+, 3.22.1.7237+ (shipped publicly in 3.22.2+), and
+     * bblib-backed 3.21.62+ forks (such as Asgard) index modifier stacks themselves, so VHA's
+     * cascade-stack index is unnecessary. Plain custom MVP 3.21.62 (no {@code bblib} dependency)
+     * lacks a modifier index and keeps VHA's cascade-stack index.
      */
     public boolean hasModifierStackIndex(boolean hasBblibDependency) {
         if (isRemastered()) {
@@ -206,10 +199,11 @@ public record VaultVersion(int major, int minor, int patch, String flavor, int b
     }
 
     /**
-     * Only bblib-backed 3.21.62+ forks (such as Wold's Vaults) may ship a {@code DeadVaults}
-     * class; official VH3, official Remastered, and custom MVP 3.21.62 builds never do.
+     * Custom 3.21.62+ forks (such as custom 3.21.77 builds) may ship a native {@code DeadVaults}
+     * class; official VH3 (3.21.5/3.21.6, 3.22.x+) and Remastered (20.0.x+, 22.0.x+) builds never
+     * do.
      */
-    public boolean mayShipDeadVaults(boolean hasBblibDependency) {
-        return hasBblibDependency && isOriginal() && major == 3 && minor == 21 && patch >= 62;
+    public boolean mayShipDeadVaults() {
+        return isOriginal() && major == 3 && minor == 21 && patch >= 62;
     }
 }

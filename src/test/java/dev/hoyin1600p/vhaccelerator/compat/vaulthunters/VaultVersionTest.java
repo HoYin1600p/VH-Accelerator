@@ -37,31 +37,29 @@ class VaultVersionTest {
         VaultVersion v32162 = VaultVersion.parse("1.18.2-3.21.62").orElseThrow();
         assertEquals(-1, v32162.build());
         assertTrue(v32162.isOriginal());
-        assertFalse(v32162.hasModifierStackIndex());
         assertFalse(v32162.hasModifierStackIndex(false));
         assertTrue(v32162.hasModifierStackIndex(true));
-        assertFalse(v32162.mayShipDeadVaults(false));
-        assertTrue(v32162.mayShipDeadVaults(true));
+        assertTrue(v32162.mayShipDeadVaults());
     }
 
     @Test
     void futureReleasesWithoutBuildNumbersSatisfyEarlierThresholds() {
         VaultVersion remasteredNoBuild = VaultVersion.parse("1.18.2-22.0.2-remastered").orElseThrow();
         assertTrue(remasteredNoBuild.hasCachedEventListeners());
-        assertTrue(remasteredNoBuild.hasModifierStackIndex());
+        assertTrue(remasteredNoBuild.hasModifierStackIndex(false));
         assertTrue(remasteredNoBuild.hasEmptyItemStackEntityFix());
-        assertFalse(remasteredNoBuild.mayShipDeadVaults(true));
+        assertFalse(remasteredNoBuild.mayShipDeadVaults());
 
         VaultVersion originalNoBuild = VaultVersion.parse("1.18.2-3.22.2").orElseThrow();
         assertTrue(originalNoBuild.hasCachedEventListeners());
-        assertTrue(originalNoBuild.hasModifierStackIndex());
+        assertTrue(originalNoBuild.hasModifierStackIndex(false));
         assertTrue(originalNoBuild.hasEmptyItemStackEntityFix());
-        assertFalse(originalNoBuild.mayShipDeadVaults(true));
+        assertFalse(originalNoBuild.mayShipDeadVaults());
 
         // Same patch without build number does not claim a build-gated fix.
         VaultVersion remastered2201NoBuild = VaultVersion.parse("1.18.2-22.0.1-remastered").orElseThrow();
         assertTrue(remastered2201NoBuild.hasCachedEventListeners());
-        assertFalse(remastered2201NoBuild.hasModifierStackIndex());
+        assertFalse(remastered2201NoBuild.hasModifierStackIndex(false));
         assertFalse(remastered2201NoBuild.hasEmptyItemStackEntityFix());
     }
 
@@ -85,6 +83,6 @@ class VaultVersionTest {
         assertFalse(custom.hasCachedEventListeners());
         assertFalse(custom.hasModifierStackIndex(true));
         assertFalse(custom.hasEmptyItemStackEntityFix());
-        assertFalse(custom.mayShipDeadVaults(true));
+        assertFalse(custom.mayShipDeadVaults());
     }
 }

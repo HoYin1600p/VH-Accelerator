@@ -91,7 +91,7 @@ final class ModPresence {
 
     /**
      * Newer Vault builds (22.0.1-remastered.7237+, 3.22.1.7237+/3.22.2+, and bblib-backed 3.21.62+
-     * forks such as Asgard/Wold's) index modifier stacks themselves and need no VHA cascade-stack
+     * forks such as Asgard) index modifier stacks themselves and need no VHA cascade-stack
      * index. Plain custom MVP 3.21.62 (no {@code bblib} dependency) still scans and keeps VHA's
      * index. Detected from Forge's mod metadata without reading class files.
      */
@@ -134,14 +134,13 @@ final class ModPresence {
     }
 
     /**
-     * Official VH3, Remastered, and custom MVP 3.21.62 builds never ship a {@code DeadVaults}
-     * class; only bblib-backed 3.21.62+ forks (or unparseable custom builds) require a resource
+     * Official VH3 (3.21.5/3.21.6, 3.22.x+) and Remastered (20.0.x+, 22.0.x+) builds never ship a
+     * {@code DeadVaults} class; custom 3.21.62+ forks (or unparseable builds) retain the resource
      * presence check.
      */
     static boolean vaultDeadVaultsPresent(LoadingModList modList) {
         Optional<VaultVersion> version = VaultVersion.fromLoadingModList(modList);
-        boolean hasBblib = VaultVersion.declaresBblibDependency(modList);
-        if (version.isPresent() && version.get().isKnownTrack() && !version.get().mayShipDeadVaults(hasBblib)) {
+        if (version.isPresent() && version.get().isKnownTrack() && !version.get().mayShipDeadVaults()) {
             return false;
         }
         return hasResourceFailClosed(modList, VaultVersion.MOD_ID,

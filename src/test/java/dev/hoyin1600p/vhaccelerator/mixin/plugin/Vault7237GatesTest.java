@@ -27,7 +27,7 @@ class Vault7237GatesTest {
         // Custom MVP 3.21.62 (no bblib dependency) still scans and needs VHA's cascade index.
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.21.62"));
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.21.62", false));
-        // Asgard / Wold's 3.21.62+ (declares bblib dependency) already indexes modifiers.
+        // Asgard and other bblib-backed 3.21.62+ forks already index modifiers.
         assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.21.62", true));
         assertFalse(ModPresence.cascadeStacksScanned("1.18.2-3.21.77", true));
         assertTrue(ModPresence.cascadeStacksScanned("1.18.2-3.22.0.7210"));
