@@ -10,6 +10,8 @@ import dev.hoyin1600p.vhaccelerator.backport.modernfix.thread.BackgroundWorkerLi
 import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode;
 import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapDebugDiagnostics;
 import dev.hoyin1600p.vhaccelerator.compat.CompatMixinGroups;
+import dev.hoyin1600p.vhaccelerator.compat.CompatPreflightCache;
+import dev.hoyin1600p.vhaccelerator.compat.CompatPreflightErrorHandler;
 import dev.hoyin1600p.vhaccelerator.compat.CompatibilityApplicationObserver;
 import dev.hoyin1600p.vhaccelerator.compat.VaultLootCdfLayouts;
 import dev.hoyin1600p.vhaccelerator.startup.StartupDiagnostics;
@@ -34,6 +36,7 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
@@ -151,9 +154,37 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
 
 
         StartupReport.logDetections(facts);
+        List<String> configuredMixins = CompatMixinGroups.readConfiguredMixins(
+                getClass().getClassLoader(),
+                "vhaccelerator.mixins.json"
+        );
+        // Memoize compat-mixin gate evaluation so cache-key construction and preflight scanning
+        // invoke side-effecting gate rules at most once per compat mixin on both hits and misses.
+        Map<String, Boolean> compatGateMemo = new ConcurrentHashMap<>();
+        java.util.function.BiPredicate<String, String> compatGate = (target, mixin) ->
+                compatGateMemo.computeIfAbsent(mixin, this::selectedByGate);
+        CompatPreflightCache preflightCache = CompatPreflightCache.createRuntime(
+                configuredMixins,
+                compatGate,
+                facts.physicalClient ? "CLIENT" : "DEDICATED_SERVER",
+                BootstrapCompareMode.enabled(),
+                launchDiagnostics
+        );
+        if (preflightCache != null) {
+            try {
+                Mixins.registerErrorHandlerClass(CompatPreflightErrorHandler.class.getName());
+            } catch (RuntimeException | LinkageError failure) {
+                LOGGER.debug("Could not register CompatPreflightErrorHandler; disabling preflight cache", failure);
+                CompatPreflightErrorHandler.setActiveCacheFile(null);
+                preflightCache = null;
+            }
+        }
         compatMixinGroups = new CompatMixinGroups(
-                CompatMixinGroups.readConfiguredMixins(getClass().getClassLoader(), "vhaccelerator.mixins.json"),
-                (target, mixin) -> selectedByGate(mixin), VHAcceleratorMixinPlugin::findClassNode);
+                configuredMixins,
+                compatGate,
+                VHAcceleratorMixinPlugin::findClassNode,
+                preflightCache
+        );
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("physicalSide", facts.physicalClient ? "CLIENT" : "DEDICATED_SERVER");
         evidence.put("compareMode", BootstrapCompareMode.enabled());

@@ -81,9 +81,12 @@ public final class CompatMixinGroups {
     private final List<String> configuredMixins;
     private final BiPredicate<String, String> gate;
     private final MixinTargetPreflight.ClassLookup lookup;
+    private final CompatPreflightCache preflightCache;
     private final Map<String, Boolean> decisions = new LinkedHashMap<>();
     private final Map<String, String> reasons = new LinkedHashMap<>();
     private final Map<String, Set<String>> expected = new LinkedHashMap<>();
+    private final Set<String> cachedGroups = new LinkedHashSet<>();
+    private final Set<String> scannedGroups = new LinkedHashSet<>();
     private final Set<String> applied = new LinkedHashSet<>();
     private final Map<String, Object> context = new LinkedHashMap<>();
     private static volatile CompatMixinGroups published;
@@ -125,9 +128,19 @@ public final class CompatMixinGroups {
             BiPredicate<String, String> gate,
             MixinTargetPreflight.ClassLookup lookup
     ) {
+        this(configuredMixins, gate, lookup, null);
+    }
+
+    public CompatMixinGroups(
+            List<String> configuredMixins,
+            BiPredicate<String, String> gate,
+            MixinTargetPreflight.ClassLookup lookup,
+            CompatPreflightCache preflightCache
+    ) {
         this.configuredMixins = List.copyOf(configuredMixins);
         this.gate = gate;
         this.lookup = lookup;
+        this.preflightCache = preflightCache;
         configuredMixins.forEach(mixin -> firstUses.put(mixin, new AtomicBoolean()));
         configuredMixins.stream().filter(COUNTED_MIXINS::contains)
                 .forEach(mixin -> {
@@ -144,10 +157,33 @@ public final class CompatMixinGroups {
         }
         Boolean decision = decisions.get(group);
         if (decision == null) {
-            decision = evaluate(group);
+            decision = evaluateOrLoadCached(group);
             decisions.put(group, decision);
         }
         return decision;
+    }
+
+    private boolean evaluateOrLoadCached(String group) {
+        if (preflightCache != null) {
+            CompatPreflightCache.GroupRecord cached = preflightCache.tryGetValid(group);
+            if (cached != null) {
+                expected.put(group, new LinkedHashSet<>(cached.expected));
+                reasons.put(group, cached.reason);
+                cachedGroups.add(group);
+                if (!cached.allowed) {
+                    StartupDiagnostics.run("compatibility preflight warning", () -> LOGGER.warn(
+                            "Skipping VH Accelerator compatibility group {} because the "
+                                    + "installed mod no longer matches it; that mod keeps its "
+                                    + "original behavior. Details: {}",
+                            group,
+                            cached.reason
+                    ));
+                }
+                return cached.allowed;
+            }
+        }
+        scannedGroups.add(group);
+        return evaluate(group);
     }
 
     static String groupOf(String mixinClassName) {
@@ -203,6 +239,13 @@ public final class CompatMixinGroups {
         Set<String> members = new LinkedHashSet<>();
         List<String> roots = new ArrayList<>();
         expected.put(group, members);
+        CompatPreflightCache.GroupScanTracker tracker =
+                preflightCache != null ? preflightCache.newScanTracker() : null;
+        MixinTargetPreflight.ClassLookup activeLookup = tracker == null ? lookup : internalName -> {
+            ClassNode found = lookup.find(internalName);
+            tracker.recordClassLookup(internalName, found != null);
+            return found;
+        };
         for (String mixin : configuredMixins) {
             if (!group.equals(groupOf(mixin)) || !gate.test("", mixin)) {
                 continue;
@@ -210,7 +253,7 @@ public final class CompatMixinGroups {
             roots.add(mixin);
             ClassNode node;
             try {
-                node = lookup.find(mixin.replace('.', '/'));
+                node = activeLookup.find(mixin.replace('.', '/'));
             } catch (Exception exception) {
                 node = null;
             }
@@ -219,7 +262,7 @@ public final class CompatMixinGroups {
                 continue;
             }
             List<String> targets = MixinTargetPreflight.targets(node);
-            problems.addAll(StartupAdapterLayouts.problems(mixin, node, lookup));
+            problems.addAll(StartupAdapterLayouts.problems(mixin, node, activeLookup));
             if (targets.isEmpty()) {
                 problems.add(simpleName(mixin) + ": no target metadata");
             }
@@ -228,69 +271,97 @@ public final class CompatMixinGroups {
                     continue;
                 }
                 members.add(mixin + " -> " + target.replace('/', '.'));
-                for (String problem : MixinTargetPreflight.problems(node, target, lookup)) {
+                for (String problem : MixinTargetPreflight.problems(node, target, activeLookup)) {
                     problems.add(simpleName(mixin) + ": " + problem);
                 }
             }
         }
         if (!roots.isEmpty() && "DEDICATED_SERVER".equals(context.get("physicalSide"))) {
-            CommonCompatibilityAudit.Result audit = CommonCompatibilityAudit.inspect(roots, lookup);
+            CommonCompatibilityAudit.Result audit = CommonCompatibilityAudit.inspect(roots, activeLookup);
             sideAudits.put(group, audit);
             problems.addAll(audit.problems());
         }
         if (!roots.isEmpty() && CommonCompatibilityLayouts.isCommonGroup(group)) {
-            problems.addAll(CommonCompatibilityLayouts.problems(group, lookup));
+            problems.addAll(CommonCompatibilityLayouts.problems(group, activeLookup));
         }
         if (!roots.isEmpty() && dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.isGroup(group)) {
-            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.problems(group, lookup));
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.vaulthunters.vaultgen.VaultGenLayouts.problems(group, activeLookup));
         }
         if (!roots.isEmpty()
                 && dev.hoyin1600p.vhaccelerator.compat.modleaks.VaultIntegrationsAltarConduitLayouts.GROUP.equals(group)) {
-            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.modleaks.VaultIntegrationsAltarConduitLayouts.problems(lookup));
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.modleaks.VaultIntegrationsAltarConduitLayouts.problems(activeLookup));
         }
         if (!roots.isEmpty()
                 && dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescueLayouts.GROUP.equals(group)) {
-            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescueLayouts.problems(lookup));
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescueLayouts.problems(activeLookup));
         }
         if (!roots.isEmpty()
                 && dev.hoyin1600p.vhaccelerator.compat.quark.QuarkCompatLayouts.GROUP.equals(group)) {
-            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.quark.QuarkCompatLayouts.problems(lookup));
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.quark.QuarkCompatLayouts.problems(activeLookup));
         }
         if (!roots.isEmpty()
                 && dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.GROUP_CRAFTING_SAVE.equals(group)) {
-            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.problemsCraftingSave(lookup));
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.problemsCraftingSave(activeLookup));
         }
         if (!roots.isEmpty()
                 && dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.GROUP_UNLOADED_CHUNKS.equals(group)) {
-            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.problemsUnloadedChunks(lookup));
+            problems.addAll(dev.hoyin1600p.vhaccelerator.compat.refinedstorage.RefinedStorageCompatLayouts.problemsUnloadedChunks(activeLookup));
         }
-        if (problems.isEmpty()) {
-            reasons.put(group, members.isEmpty()
+        boolean allowed = problems.isEmpty();
+        String reason;
+        if (allowed) {
+            reason = members.isEmpty()
                     ? "no members selected by side/mod/version/configuration/ownership gates"
-                    : "whole-group target preflight passed; application not yet confirmed");
-            return true;
+                    : "whole-group target preflight passed; application not yet confirmed";
+        } else {
+            reason = String.join("; ", problems);
+            StartupDiagnostics.run("compatibility preflight warning", () -> LOGGER.warn(
+                    "Skipping VH Accelerator compatibility group {} because the "
+                            + "installed mod no longer matches it; that mod keeps its "
+                            + "original behavior. Details: {}",
+                    group,
+                    reason
+            ));
         }
-        reasons.put(group, String.join("; ", problems));
-        StartupDiagnostics.run("compatibility preflight warning", () -> LOGGER.warn(
-                "Skipping VH Accelerator compatibility group {} because the "
-                        + "installed mod no longer matches it; that mod keeps its "
-                        + "original behavior. Details: {}",
-                group,
-                String.join("; ", problems)
-        ));
-        return false;
+        reasons.put(group, reason);
+        if (preflightCache != null && tracker != null) {
+            preflightCache.recordEvaluated(group, allowed, reason, members, tracker.targetJars(), tracker.isCacheable());
+        }
+        return allowed;
     }
 
     /** Evaluate even groups for absent mods or the other side, so silence cannot imply activation. */
     public synchronized void publishDiagnostics(Map<String, Object> evidence) {
+        long startNanos = System.nanoTime();
         context.putAll(evidence);
         context.put("contextId", java.util.UUID.randomUUID().toString());
         configuredMixins.stream().map(CompatMixinGroups::groupOf).filter(group -> group != null)
                 .distinct().forEach(group -> {
                     if (!decisions.containsKey(group)) {
-                        decisions.put(group, evaluate(group));
+                        decisions.put(group, evaluateOrLoadCached(group));
                     }
                 });
+        if (preflightCache != null) {
+            preflightCache.persistIfDirty();
+        }
+        String preflightSource = preflightCache == null ? "uncached"
+                : scannedGroups.isEmpty() && !cachedGroups.isEmpty() ? "cache"
+                : !cachedGroups.isEmpty() ? "partial_cache"
+                : "scan";
+        context.put("preflightSource", preflightSource);
+        if ("partial_cache".equals(preflightSource)) {
+            context.put("reEvaluatedGroups", List.copyOf(scannedGroups));
+        }
+        long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
+        if (preflightCache != null) {
+            LOGGER.info(
+                    "Compatibility preflight: source={}, cachedGroups={}, scannedGroups={}, elapsedMs={}",
+                    preflightSource,
+                    cachedGroups.size(),
+                    scannedGroups.size(),
+                    elapsedMs
+            );
+        }
         published = this;
         usageDiagnostics = Boolean.TRUE.equals(context.get("debug"));
         StartupDiagnostics.run("compatibility decision evidence", () -> {
@@ -356,6 +427,12 @@ public final class CompatMixinGroups {
             else LOGGER.error("VHA_COMPAT_APPLICATION contextId={}, group={}, state=rejected, reason={}",
                     context.get("contextId"), group, reasons.get(group));
         });
+        boolean expectedFallback = isCdfGroup(group)
+                || dev.hoyin1600p.vhaccelerator.compat.statecodec.StateCodecLayouts.GROUP.equals(group)
+                || dev.hoyin1600p.vhaccelerator.compat.worldzones.WorldZonesLayouts.GROUP.equals(group);
+        if (preflightCache != null && cachedGroups.contains(group) && !expectedFallback) {
+            preflightCache.markVerifyNextLaunch(group);
+        }
         if (previouslyActive) {
             unsafePartialUse.add(group);
             // The eager builder owns no shared mutation, and the lazy hooks keep serving the distributions
