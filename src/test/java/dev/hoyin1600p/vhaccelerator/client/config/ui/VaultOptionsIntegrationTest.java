@@ -261,4 +261,34 @@ class VaultOptionsIntegrationTest {
             return cw.toByteArray();
         }
     }
+
+    @Test
+    void entryLabelAndDescriptionIncludeColoredUpdateSeverityWhenAvailable() {
+        assertEquals("VH Accelerator", VaultOptionsIntegration.formatEntryLabel(null));
+        assertFalse(VaultOptionsIntegration.formatEntryDescription(null).contains("Update Available"));
+
+        var normal = new dev.hoyin1600p.vhaccelerator.client.update.UpdateNotice(
+                "vhaccelerator",
+                "VH Accelerator",
+                "1.4.1",
+                dev.hoyin1600p.vhaccelerator.client.update.UpdateNotice.Severity.NORMAL,
+                "Faster startup",
+                "https://www.curseforge.com/minecraft/mc-mods/vh-accelerator"
+        );
+        assertEquals("VH Accelerator \u00A76(Update)", VaultOptionsIntegration.formatEntryLabel(normal));
+        assertTrue(VaultOptionsIntegration.formatEntryDescription(normal)
+                .endsWith("\n\u00A76Update Available (v1.4.1): Faster startup"));
+
+        var critical = new dev.hoyin1600p.vhaccelerator.client.update.UpdateNotice(
+                "vhaccelerator",
+                "VH Accelerator",
+                "1.4.2",
+                dev.hoyin1600p.vhaccelerator.client.update.UpdateNotice.Severity.CRITICAL,
+                "Vault 3.22.4 crash fix",
+                "https://www.curseforge.com/minecraft/mc-mods/vh-accelerator"
+        );
+        assertEquals("VH Accelerator \u00A7c(Critical Update)", VaultOptionsIntegration.formatEntryLabel(critical));
+        assertTrue(VaultOptionsIntegration.formatEntryDescription(critical)
+                .endsWith("\n\u00A7cCritical Update Available (v1.4.2): Vault 3.22.4 crash fix"));
+    }
 }

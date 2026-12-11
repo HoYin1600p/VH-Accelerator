@@ -1,6 +1,8 @@
 package dev.hoyin1600p.vhaccelerator.client.config.ui;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
+import dev.hoyin1600p.vhaccelerator.client.update.UpdateNotice;
+import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeService;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -64,8 +66,17 @@ public final class VaultOptionsIntegration {
     }
 
     /** Testable core registration routine taking an explicit {@link ClassLoader} and click action. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     static boolean registerWithClassLoader(ClassLoader loader, Runnable onOpenClick) {
+        return registerWithClassLoader(loader, onOpenClick, UpdateNoticeService::currentNotice);
+    }
+
+    /** Testable core registration routine with injectable update-notice supplier. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static boolean registerWithClassLoader(
+            ClassLoader loader,
+            Runnable onOpenClick,
+            Supplier<UpdateNotice> noticeSupplier
+    ) {
         try {
             Class<?> catalogueClass = Class.forName(OPTIONS_CATALOGUE_CLASS, false, loader);
             Method registerMethod = catalogueClass.getMethod("register", Consumer.class);
@@ -91,12 +102,13 @@ public final class VaultOptionsIntegration {
             if (consumer == null) {
                 consumer = entries -> {
                     try {
+                        UpdateNotice notice = noticeSupplier != null ? noticeSupplier.get() : null;
                         Object entry = buttonCtor.newInstance(
                                 ENTRY_ID,
                                 vaultTab,
                                 SECTION_NAME,
-                                ENTRY_LABEL,
-                                ENTRY_DESCRIPTION,
+                                formatEntryLabel(notice),
+                                formatEntryDescription(notice),
                                 BUTTON_LABEL,
                                 onOpenClick,
                                 alwaysEnabled
@@ -118,6 +130,30 @@ public final class VaultOptionsIntegration {
             VHAccelerator.LOGGER.debug("Could not register VH Accelerator button in Vault Hunters Options", failure);
             return false;
         }
+    }
+
+    static String formatEntryLabel(UpdateNotice notice) {
+        if (notice == null) {
+            return ENTRY_LABEL;
+        }
+        if (notice.severity() == UpdateNotice.Severity.CRITICAL) {
+            return ENTRY_LABEL + " \u00A7c(Critical Update)";
+        }
+        return ENTRY_LABEL + " \u00A76(Update)";
+    }
+
+    static String formatEntryDescription(UpdateNotice notice) {
+        if (notice == null) {
+            return ENTRY_DESCRIPTION;
+        }
+        boolean critical = notice.severity() == UpdateNotice.Severity.CRITICAL;
+        String color = critical ? "\u00A7c" : "\u00A76";
+        String heading = (critical ? "Critical Update Available" : "Update Available")
+                + " (v" + notice.targetVersion() + ")";
+        String detail = notice.message() != null && !notice.message().isBlank()
+                ? ": " + notice.message().trim()
+                : "";
+        return ENTRY_DESCRIPTION + "\n" + color + heading + detail;
     }
 
     static void resetForTesting() {
