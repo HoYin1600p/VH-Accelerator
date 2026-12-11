@@ -73,8 +73,8 @@
       ],
       "gatePolicy": {
         "classSha256": {
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433"
         },
         "competingOwner": "VHAPI presence always yields; reviewed archive/preflight and final method bodies plus standard Mixin ownership; replacements retain original/external behavior",
@@ -82,8 +82,8 @@
           "CDF.compute HEAD; constructor still eagerly assigns complete map on servers"
         ],
         "methodStructureSha256": {
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae"
         },
         "modId": "the_vault",
@@ -166,7 +166,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/VaultLootCdfOptimizer.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/VaultLootCdfOptimizer.compositionCount(II)I",
@@ -560,8 +560,8 @@
       ],
       "gatePolicy": {
         "classSha256": {
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433"
         },
         "competingOwner": "VHAPI may own compute and getProbability and is left untouched; no other owner of compute, getProbability, the constructor, get or getMap; reviewed archive, preflight and final method bodies",
@@ -569,8 +569,8 @@
           "CDF.\u003cinit\u003e redirect of compute() (deferred to first use); CDF.get HEAD; CDF.getMap HEAD"
         ],
         "methodStructureSha256": {
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae"
         },
         "modId": "the_vault",
@@ -656,7 +656,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/VaultLootCdfCompact$View.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/VaultLootCdfCompact$View.\u003cinit\u003e(Ldev/hoyin1600p/vhaccelerator/compat/vaulthunters/VaultLootCdfCompact;)V",
@@ -1161,7 +1161,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/buildinggadgets/BuildingGadgetsTemplateCompaction$1.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/buildinggadgets/BuildingGadgetsTemplateCompaction$1.\u003cinit\u003e()V",
@@ -1792,7 +1792,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/ae2things/Ae2ThingsDiskStrings$1.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/ae2things/Ae2ThingsDiskStrings$1.\u003cinit\u003e()V",
@@ -2127,7 +2127,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/worldzones/CompactChunkMembershipMap$InlineSet.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/worldzones/CompactChunkMembershipMap$SingletonLayout.\u003cclinit\u003e()V",
@@ -2535,7 +2535,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/lootjs/LootJsRegexFilters.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/lootjs/LootJsRegexFilters.isEmpty(Ldev/latvian/mods/kubejs/item/ingredient/IngredientJS;)Z",
@@ -2938,7 +2938,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/thermalfuels/DeferredConvertedFuels.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/thermalfuels/DeferredConvertedFuels.begin()Ljava/lang/Object;",
@@ -3587,7 +3587,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/crafttweaker/removals/CraftTweakerRecipeMaps.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/crafttweaker/removals/CraftTweakerRecipeMaps.freshCaller(Ljava/lang/String;Ljava/lang/String;)Z",
@@ -10875,7 +10875,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/decocraft/DecocraftModelData.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/decocraft/DecocraftModelData.enabled()Z",
@@ -12832,7 +12832,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/mixin/compat/ferritecore/StateHolderPropertyMapMixin.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/mixin/compat/ferritecore/StateHolderPropertyMapMixin.vhaccelerator$containsKey(Lcom/google/common/collect/ImmutableMap;Ljava/lang/Object;)Z",
@@ -20960,7 +20960,7 @@
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.\u003cclinit\u003e()V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.activationAllowed(Ljava/lang/String;)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.groupOf(Ljava/lang/String;)Ljava/lang/String;",
-        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$23(Ljava/lang/String;)V",
+        "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.lambda$recordOptimizationUse$25(Ljava/lang/String;)V",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.legacyCraftTweakerParallelAllowed()Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.legacyCraftTweakerParallelAllowed(Ljava/lang/String;Z)Z",
         "dev/hoyin1600p/vhaccelerator/compat/CompatMixinGroups.recordOptimizationUse(Ljava/lang/String;)V",
