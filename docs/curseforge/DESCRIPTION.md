@@ -8,7 +8,10 @@ reduces launch and multiplayer-login work in large Vault Hunters Third Edition,
 Remastered and Wolds Vaults packs. On dedicated servers it cuts startup time and
 memory use. The same jar works on both, and each side works without the other.
 
-**New in 1.3.4: Vault generation speedups, Altar Conduit AE2 leak fix, dead-vault login rescue, Refined Storage & Quark fixes, and off-thread disconnect protection.**
+**New in 1.4.0: Native Vault Hunters-styled settings UI (no Cloth Config), Vault Options integration with update badges, persistent preflight cache, Forge-version Vault detection, and render-thread-safe JEI indexing.**
+1.4.0 replaces Cloth Config with a built-in settings screen that follows Vault Hunters' live light/dark `GuiStyle` theme, adds a native **VH Accelerator** button inside Vault Hunters' **Options > Vault > Optimization Mods** (`the_vault 3.22.2+`) with colored `(Update)` / `(Critical Update)` badges and a clickable title-bar CurseForge link, caches startup compatibility preflight across launches (~14 ms warm vs ~140–233 ms cold), switches Vault upstream fix detection from `.class` scans to Forge mod-version metadata, and automatically keeps JEI search indexing on the render thread whenever Vault Hunters is installed so Vault tooltips never run off-thread. See the [1.4.0 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.4.0).
+
+**Also in 1.3.4–1.3.5: Vault generation speedups, Vault 3.22.2 / Remastered 4.0.2 legacy spawner upgrade, Altar Conduit AE2 leak fix, dead-vault login rescue, Refined Storage & Quark fixes, and off-thread disconnect protection.**
 1.3.4 adds a modular Vault Hunters vault-generation optimization suite (`optimizeVaultGeneration` + 12 granular sub-switches: lazy/streaming NBT loading, parallel room & jigsaw prefetch, multi-thread `Vault-Gen` pool sizing, packed section slicing, immediate placed-section eviction, direct `PalettedContainer` placement, fast state transforms & tile mapping, plus live `vaultGenTimers`), plugs Vault Integrations' Altar Conduit AE2 `Grid` memory leak (under `fixModMemoryLeaks`), adds dead-vault login rescue (`fixDeadVaultLoginRescue` — safe respawn/overworld placement, rescued vault-mount cleanup, and Adventure-mode restoration to server default), preserves Refined Storage unread/queued autocrafting tasks across restarts (`preserveRefinedStorageCraftingTasks`), stops unloaded Refined Storage networks/nodes from force-loading chunks while safely guarding foreign boundaries and scheduling late-load reconnects (`skipUnloadedRefinedStorageTicking`), prevents off-thread disconnect watchdog deadlocks (under `fixVanillaGameplayBugs`), sorts Quark module registration deterministically across JVMs (`sortQuarkModuleRegistration`), and fixes Saturn startup compatibility. Every new fix yields automatically to overlapping mods (`MasuCraftFixes`, `RSChunkFix`, active `VaultIntegrations` `StorageFix`, `Saturn`, and Vault builds with native `DeadVaults` or section eviction). See the [1.3.4 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.3.4).
 
 **Also in 1.3.0–1.3.2: Vault challenge crash/freeze fixes, lighting, worldgen, tick, recipe, network & leak fixes plus full `/vha` commands.**
@@ -130,11 +133,11 @@ activate only when the matching mod and supported class layout are present.
 - **Minecraft:** 1.18.2
 - **Mod loader:** Forge 40.3.11 or newer in the Forge 40.x line
 - **Environment:** Clients and dedicated servers; pack-specific checks and limits in the 1.2.0 release notes
-- **Vault Hunters:** Official `3.21.5.6882`, `3.21.6.6884`, `3.22.0.7210`, and `3.22.1.7227`;
+- **Vault Hunters:** Official `3.21.5.6882`, `3.21.6.6884`, `3.22.0.7210`, `3.22.1.7227`, `3.22.2.7276`, and `3.22.3.7286`;
   Remastered `20.0.3-remastered`, `.6872`, `.6883`, `22.0.0-remastered.7209`,
-  `22.0.1-remastered.7226`, and `22.0.1-remastered.7237`; Wold's Vaults 0.32.2 (`3.21.5.6573`), 0.33.0,
+  `22.0.1-remastered.7226`, `22.0.1-remastered.7237`, `22.0.1-remastered.7271`, `22.0.2-remastered.7275`, and `22.0.3-remastered.7285`; Wold's Vaults 0.32.2 (`3.21.5.6573`), 0.33.0,
   0.34.1, 0.34.2 and 0.34.3 (`3.21.6.6884`);
-  custom MVP `3.21.62` and `3.21.77`
+  custom MVP `3.21.62`, Asgard `3.21.62`, and `3.21.77`
 - **JEI:** 9.7.2.1001, 10.2.1.1006, and 10.2.1.1009
 
 The Vault and JEI versions above are tested compatibility baselines, not hard
@@ -158,7 +161,7 @@ VH Accelerator's old workaround for it was removed in 1.2.0.
 2. Disable or remove older VH Accelerator jars.
 3. Disable **LaunchFaster**, **Lightspeed**, and **VHClientOptimize** because
    their loading changes overlap VH Accelerator.
-4. Put `VH-Accelerator-1.3.4.jar` in the instance's or server's `mods` folder.
+4. Put `VH-Accelerator-1.4.0.jar` in the instance's or server's `mods` folder.
 5. Launch once to create the configuration and cold caches.
 6. Use later launches and connections when judging warm-cache performance.
 
@@ -170,10 +173,12 @@ of ModernFix dynamic resources when that option is enabled.
 
 Every VH Accelerator setting can be changed in game through the built-in Vault Hunters-themed
 settings screen (no Cloth Config required). Open it from Forge's **Mods** list (**Config** button),
-from Vault Hunters' **Options > Vault** tab (on `the_vault 3.22.2+`), or by binding **Open VH
-Accelerator settings** in Options > Controls (unbound by default). Settings are grouped into tabs
-with live cross-tab search, a plain-English explanation for each, and a `(restart)` badge on the
-ones that need a restart.
+from Vault Hunters' **Options > Vault > Optimization Mods** tab (on `the_vault 3.22.2+`, with a
+colored `(Update)` / `(Critical Update)` badge beside the button when an update is available), or by
+binding **Open VH Accelerator settings** in Options > Controls (unbound by default). The screen
+dynamically matches Vault Hunters' live light/dark `GuiStyle` theme, includes a clickable title-bar
+update badge linking to CurseForge, and groups settings into tabs with live cross-tab search,
+plain-English explanations, and a `(restart)` badge on the ones that need a restart.
 
 Server operators with permission level 4 also get a **Server** tab that reads and changes the
 connected server's settings. The server checks the player's permission and every value on each

@@ -5,11 +5,20 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-11
 
-### Changed
+Critical stability, startup-speed, and UI release replacing Cloth Config with a built-in Vault Hunters-themed settings screen, integrating directly into Vault Hunters' Options tab with live update badges, caching compatibility preflight across launches, switching Vault upstream fix detection to Forge mod metadata, and keeping JEI search indexing on the render thread whenever Vault Hunters is installed.
+See [1.4.0 release notes](docs/releases/1.4.0.md).
 
-- **Native Vault Hunters-themed settings screen (Cloth Config removed):** Replaced the optional Cloth Config UI with a built-in settings screen (`VaultSettingsScreen`), dialogs (`VaultDialogs`), and restyled bug-report preview (`BugReportScreen`) matching Vault Hunters' live `GuiStyle` palettes (with automatic dark fallback on older Vault builds and non-Vault packs). Added live cross-tab search, per-row reset, numeric input validation, Forge Mods-list **Config** button support, and a native **VH Accelerator** button inside Vault Hunters' **Options > Vault** tab (`the_vault 3.22.2+`). Removed the optional `cloth_config` dependency and obsolete Cloth fallback messages.
+### Added
+
+- **Native Vault Hunters-themed settings screen & Vault Options integration (Cloth Config removed):** Replaced the optional Cloth Config UI with a built-in settings screen (`VaultSettingsScreen`), dialogs (`VaultDialogs`), and restyled bug-report preview (`BugReportScreen`) that dynamically track Vault Hunters' live `GuiStyle` theme (dark/light/custom palettes, with automatic dark slate fallback on older Vault builds and non-Vault packs). Added live cross-tab search, per-row reset, numeric input validation, Forge Mods-list **Config** button support, a native **VH Accelerator** button inside Vault Hunters' **Options > Vault** tab (`the_vault 3.22.2+`) with a colored `(Update)` / `(Critical Update)` status badge beside the button, and a clickable title-bar update badge opening CurseForge when an update is available. Removed the optional `cloth_config` dependency and obsolete Cloth fallback messages.
+- **Persistent compatibility preflight cache:** Fingerprints installed mod archives and caches verified compatibility-group preflight results on disk, cutting warm client compatibility preflight from ~140–233 ms down to ~13–14 ms across 82 groups while automatically re-scanning whenever any target mod JAR changes.
+
+### Fixed
+
+- **Render-thread-safe JEI search indexing with Vault Hunters (`JeiSearchThreadSafety`, `IngredientFilterMixin` JEI 9 & JEI 10, `ParallelJeiPrefixIndexer`):** Vault Hunters item tooltips (gear rolls, compare overlays, shift/alt details, and `ItemTooltipEvent` listeners) require the client render thread and can crash when evaluated on worker threads. Whenever `the_vault` is installed (checked via Forge `ModList.get().getModContainerById("the_vault")`), VHA now automatically keeps both `asyncJeiSearchIndex` and `parallelJeiSearchPrefixes` off regardless of existing `.toml` settings, logging once per filter build while keeping all other JEI optimizations (visibility fast-path, batched invalidation, persistent ingredient/recipe caches, parallel recipe validation, and parallel ingredient sorting) active.
+- **Forge mod-version Vault detection (`VaultVersion`, `ModPresence`, `GateFactsDiscovery`):** Replaced `.class` bytecode string scans for Vault upstream fix detection (`Event.orderedListeners`, `Modifiers.getModifierGroup`/`stacksOf`, `MixinItemStack.keepEmptyStacksFreeOfEntityLinks`) with Forge mod-metadata version parsing covering `1.18.2-22.0.x-remastered.<build>`, `1.18.2-3.22.x.<build>`, legacy `20.0.x`/`3.21.x`, and `bblib`-backed `3.21.62+` forks (such as Asgard) vs custom MVP `3.21.62`, logging unrecognized Vault versions once at `INFO` and skipping `DeadVaults` probes on official VH3 and Remastered builds.
 
 ## [1.3.5] - 2026-12-10
 
