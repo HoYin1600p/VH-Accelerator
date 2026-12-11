@@ -20,16 +20,18 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.IllegalFormatException;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class VaultSettingsScreenStateTest {
-    private static Function<String, String> english;
+    private static BiFunction<String, Object[], String> english;
 
     @BeforeAll
     static void loadLang() throws Exception {
@@ -38,7 +40,16 @@ class VaultSettingsScreenStateTest {
                 "/assets/vhaccelerator/lang/en_us.json")) {
             json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
         }
-        english = key -> json.has(key) ? json.get(key).getAsString() : key;
+        // Mirror Minecraft 1.18.2 I18n.get(key, args): always formats with args and returns
+        // "Format error: <template>" on IllegalFormatException so double-formatting bugs fail loudly.
+        english = (key, args) -> {
+            String template = json.has(key) ? json.get(key).getAsString() : key;
+            try {
+                return String.format(Locale.ROOT, template, args == null ? new Object[0] : args);
+            } catch (IllegalFormatException ignored) {
+                return "Format error: " + template;
+            }
+        };
     }
 
     private static VaultSettingsState buildDisconnectedState() {
@@ -167,11 +178,15 @@ class VaultSettingsScreenStateTest {
 
         budget.setTextDraft("999");
         assertTrue(budget.invalid());
+        assertEquals("Range: 1 to 25", budget.validationError());
+        assertFalse(budget.validationError().startsWith("Format error:"));
         assertTrue(state.hasInvalidEntries());
         assertEquals(1, state.invalidCount());
 
         budget.setTextDraft("not_a_number");
         assertTrue(budget.invalid());
+        assertEquals("Integer (1 to 25)", budget.validationError());
+        assertFalse(budget.validationError().startsWith("Format error:"));
         assertTrue(state.hasInvalidEntries());
 
         budget.resetToDefault();

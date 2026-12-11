@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -23,6 +24,7 @@ import java.util.function.Function;
  */
 final class VaultSettingsState {
     static final int MAX_SLIDER_RANGE = 64;
+    private static final Object[] NO_ARGS = new Object[0];
 
     enum ValueType {
         BOOLEAN,
@@ -51,7 +53,7 @@ final class VaultSettingsState {
         private final boolean restartRequired;
         private final Enum<?>[] enumConstants;
         private final String searchableText;
-        private final Function<String, String> translator;
+        private final BiFunction<String, Object[], String> translator;
 
         private Object currentValue;
         private String textDraft;
@@ -72,7 +74,7 @@ final class VaultSettingsState {
                 int[] intRange,
                 double[] doubleRange,
                 boolean restartRequired,
-                Function<String, String> translator
+                BiFunction<String, Object[], String> translator
         ) {
             this.uid = (remote ? "remote:" : "local:") + setting.id();
             this.setting = setting;
@@ -371,15 +373,7 @@ final class VaultSettingsState {
         }
 
         private String formatMsg(String key, Object... args) {
-            String template = translator.apply(key);
-            if (args == null || args.length == 0) {
-                return template;
-            }
-            try {
-                return String.format(Locale.ROOT, template, args);
-            } catch (RuntimeException ignored) {
-                return template;
-            }
+            return translator.apply(key, args == null ? NO_ARGS : args);
         }
 
         void resetToDefault() {
@@ -463,13 +457,13 @@ final class VaultSettingsState {
             boolean connected,
             ServerSettingsService.Result serverSnapshot,
             Object serverSession,
-            Function<String, String> translator
+            BiFunction<String, Object[], String> translator
     ) {
         List<Category> tabs = new ArrayList<>();
         List<SettingEntry> all = new ArrayList<>();
 
         for (Category category : Category.values()) {
-            String catLabel = translator.apply(category.translationKey());
+            String catLabel = translator.apply(category.translationKey(), NO_ARGS);
             if (category == Category.REMOTE_SERVER) {
                 tabs.add(category);
                 if (serverSnapshot != null && serverSnapshot.status() == ServerSettingsService.Status.OK) {
@@ -498,9 +492,9 @@ final class VaultSettingsState {
                                 remoteSetting,
                                 Category.REMOTE_SERVER,
                                 true,
-                                translator.apply(remoteSetting.labelKey()),
-                                translator.apply(remoteSetting.summaryKey()),
-                                translator.apply(remoteSetting.tooltipKey()),
+                                translator.apply(remoteSetting.labelKey(), NO_ARGS),
+                                translator.apply(remoteSetting.summaryKey(), NO_ARGS),
+                                translator.apply(remoteSetting.tooltipKey(), NO_ARGS),
                                 catLabel,
                                 row.value(),
                                 row.defaultValue(),
@@ -528,9 +522,9 @@ final class VaultSettingsState {
                         setting,
                         category,
                         false,
-                        translator.apply(setting.labelKey()),
-                        translator.apply(setting.summaryKey()),
-                        translator.apply(setting.tooltipKey()),
+                        translator.apply(setting.labelKey(), NO_ARGS),
+                        translator.apply(setting.summaryKey(), NO_ARGS),
+                        translator.apply(setting.tooltipKey(), NO_ARGS),
                         catLabel,
                         curVal,
                         defVal,

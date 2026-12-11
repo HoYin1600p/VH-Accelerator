@@ -218,6 +218,17 @@ public final class VaultSettingsScreen extends Screen {
         return new VaultSettingsScreen(parent, built);
     }
 
+    private static String stripOuterParens(String text) {
+        if (text == null) {
+            return null;
+        }
+        String trimmed = text.trim();
+        if (trimmed.length() >= 2 && trimmed.startsWith("(") && trimmed.endsWith(")")) {
+            return trimmed.substring(1, trimmed.length() - 1).trim();
+        }
+        return trimmed;
+    }
+
     @Override
     public boolean isPauseScreen() {
         return true;
@@ -860,11 +871,11 @@ public final class VaultSettingsScreen extends Screen {
             fill(pose, contentX + 3, ry + 8, contentX + 7, ry + 12, p.light() ? 0xFF4A78A8 : 0xFF66AAEE);
         }
 
-        // Title + Restart badge pill (reusing localized restart/server_restart badges)
+        // Title + Restart badge pill (reusing localized restart/server_restart badges without redundant outer parens)
         String badgeText = entry.restartRequired()
-                ? I18n.get(entry.remote()
+                ? stripOuterParens(I18n.get(entry.remote()
                         ? "vhaccelerator.config.badge.server_restart"
-                        : "vhaccelerator.config.badge.restart")
+                        : "vhaccelerator.config.badge.restart"))
                 : null;
         int badgeReserve = badgeText == null ? 0 : font.width(badgeText) + 14;
         int availTitleW = Math.max(40, maxTitleRight - leftX - badgeReserve);
