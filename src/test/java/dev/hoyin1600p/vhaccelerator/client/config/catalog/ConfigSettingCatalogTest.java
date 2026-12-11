@@ -139,8 +139,18 @@ class ConfigSettingCatalogTest {
                 "vhaccelerator.config.dialog.restart.title",
                 "vhaccelerator.config.dialog.restart.message",
                 "vhaccelerator.config.dialog.more",
-                "vhaccelerator.config.message.cloth_missing",
-                "vhaccelerator.config.message.cloth_incompatible",
+                "vhaccelerator.config.button.save_close",
+                "vhaccelerator.config.button.reset_row",
+                "vhaccelerator.config.search.placeholder",
+                "vhaccelerator.config.search.match_one",
+                "vhaccelerator.config.search.match_many",
+                "vhaccelerator.config.search.no_matches",
+                "vhaccelerator.config.status.unsaved_one",
+                "vhaccelerator.config.status.unsaved_many",
+                "vhaccelerator.config.status.invalid",
+                "vhaccelerator.config.dialog.discard.title",
+                "vhaccelerator.config.dialog.discard.message",
+                "vhaccelerator.config.dialog.discard.confirm",
                 "vhaccelerator.bugreport.title",
                 "vhaccelerator.bugreport.issue_heading",
                 "vhaccelerator.bugreport.crash_heading",
@@ -168,6 +178,8 @@ class ConfigSettingCatalogTest {
             assertTrue(lang.has(key), "en_us.json lacks " + key);
             assertFalse(lang.get(key).getAsString().isBlank(), "en_us.json has blank " + key);
         }
+        assertFalse(lang.has("vhaccelerator.config.message.cloth_missing"), "obsolete cloth_missing key remains");
+        assertFalse(lang.has("vhaccelerator.config.message.cloth_incompatible"), "obsolete cloth_incompatible key remains");
     }
 
     @Test

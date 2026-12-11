@@ -21,7 +21,7 @@ Client and server optimizations for Vault Hunters on Forge 1.18.2.
 - Faster world join, login and server switching.
 - Vault Hunters fixes and tuning for known slow or fragile code paths.
 - Compatibility handling for common mods such as JEI, CraftTweaker, Thermal and Create.
-- Optional in-game settings screen (needs Cloth Config).
+- Built-in in-game settings screen (Vault Hunters themed, zero extra dependencies).
 '''
 
 [modproperties."${mod_id}"]
@@ -41,11 +41,3 @@ mandatory = true
 versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
-
-# Optional: only the settings screen needs it. Without Cloth Config the key explains where the settings live.
-[[dependencies."${mod_id}"]]
-modId = "cloth_config"
-mandatory = false
-versionRange = "[6,)"
-ordering = "NONE"
-side = "CLIENT"

@@ -55,7 +55,7 @@ public final class ScreenScale {
     /** {@code Minecraft.setScreen} RETURN: apply the override for owned screens, restore it otherwise. */
     public static void afterSetScreen(Minecraft minecraft) {
         Screen current = minecraft.screen;
-        // Dialogs Cloth opens from an owned screen (such as "discard changes?") belong to it too.
+        // Dialogs opened from an owned screen (such as confirmation or alert dialogs) belong to it too.
         if (current != null && !owned(current) && owned(previous) && opensFromOwned(current)) {
             own(current);
         }
@@ -78,7 +78,7 @@ public final class ScreenScale {
 
     private static boolean opensFromOwned(Screen screen) {
         return screen instanceof ConfirmScreen || screen instanceof AlertScreen
-                || screen.getClass().getName().startsWith("me.shedaniel.");
+                || screen.getClass().getName().startsWith("dev.hoyin1600p.vhaccelerator.client.");
     }
 
     private static void apply(Minecraft minecraft, Screen screen) {
