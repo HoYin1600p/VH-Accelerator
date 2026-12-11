@@ -84,6 +84,31 @@ class CompatPreflightCacheTest {
         eocd.putInt(16, 0xFFFFFFFF);
         Files.write(zip64, eocd.array());
         assertNull(ZipCentralDirectoryFingerprint.compute(zip64));
+
+        // Non-zero disk number must fail closed.
+        Path multiDisk = tempDir.resolve("multidisk.jar");
+        ByteBuffer mdEocd = ByteBuffer.allocate(22).order(ByteOrder.LITTLE_ENDIAN);
+        mdEocd.putInt(0, 0x06054B50);
+        mdEocd.putShort(4, (short) 1);
+        Files.write(multiDisk, mdEocd.array());
+        assertNull(ZipCentralDirectoryFingerprint.compute(multiDisk));
+
+        // Comment-length mismatch (truncated comment) must fail closed.
+        Path badComment = tempDir.resolve("badcomment.jar");
+        ByteBuffer bcEocd = ByteBuffer.allocate(25).order(ByteOrder.LITTLE_ENDIAN);
+        bcEocd.putInt(0, 0x06054B50);
+        bcEocd.putShort(20, (short) 10);
+        Files.write(badComment, bcEocd.array());
+        assertNull(ZipCentralDirectoryFingerprint.compute(badComment));
+
+        // Prepended stub (self-extracting archive) shifting CD offset must fail closed.
+        Path prepended = tempDir.resolve("prepended.jar");
+        byte[] validBytes = Files.readAllBytes(jar);
+        byte[] withStub = new byte[16 + validBytes.length];
+        System.arraycopy("SELFEXTRACTSTUB!".getBytes(StandardCharsets.US_ASCII), 0, withStub, 0, 16);
+        System.arraycopy(validBytes, 0, withStub, 16, validBytes.length);
+        Files.write(prepended, withStub);
+        assertNull(ZipCentralDirectoryFingerprint.compute(prepended));
     }
 
     @Test
@@ -299,6 +324,12 @@ class CompatPreflightCacheTest {
                         new RuntimeException("boom"), nonCompatInfo, IMixinErrorHandler.ErrorAction.ERROR));
         assertTrue(Files.exists(cacheFile), "non-compat mixin error must not delete preflight cache");
 
+        IMixinInfo thirdPartyCompat = stubMixinInfo("com.othermod.mixin.compat.OtherMixin", "othermod.mixins.json");
+        assertEquals(IMixinErrorHandler.ErrorAction.WARN,
+                handler.onApplyError("com.example.Target",
+                        new RuntimeException("OtherModWarn"), thirdPartyCompat, IMixinErrorHandler.ErrorAction.WARN));
+        assertTrue(Files.exists(cacheFile), "third-party mod compat mixin error must not delete VHA's cache");
+
         IMixinInfo compatInfo = stubMixinInfo(COMPAT_MIXIN_A, "vhaccelerator.mixins.json");
         assertEquals(IMixinErrorHandler.ErrorAction.ERROR,
                 handler.onApplyError(TARGET_A.replace('/', '.'),
@@ -310,6 +341,164 @@ class CompatPreflightCacheTest {
                 handler.onPrepareError(compatInfo.getConfig(),
                         new RuntimeException("PrepareError"), compatInfo, IMixinErrorHandler.ErrorAction.WARN));
         assertFalse(Files.exists(cacheFile), "compat mixin prepare error must delete preflight cache synchronously");
+    }
+
+    @Test
+    void errorHandlerPoisonPreventsLaterRejectionFromRecreatingDeletedCache() throws Exception {
+        Path jarA = tempDir.resolve("demoa.jar");
+        Path jarB = tempDir.resolve("demob.jar");
+        writeJar(jarA, Map.of(TARGET_A + ".class", "v1-a".getBytes(StandardCharsets.UTF_8)));
+        writeJar(jarB, Map.of(TARGET_B + ".class", "v1-b".getBytes(StandardCharsets.UTF_8)));
+        CompatPreflightCache.OwnerResolver resolver = new CompatPreflightCache.FmlOwnerResolver(Map.of(
+                "com/example/demoa", jarA,
+                "com/example/demob", jarB
+        ));
+        Map<String, ClassNode> classes = Map.of(
+                COMPAT_MIXIN_A.replace('.', '/'), mixinNode(COMPAT_MIXIN_A, TARGET_A, "runA"),
+                COMPAT_MIXIN_B.replace('.', '/'), mixinNode(COMPAT_MIXIN_B, TARGET_B, "runB"),
+                TARGET_A, targetNode(TARGET_A, "runA"),
+                TARGET_B, targetNode(TARGET_B, "runB")
+        );
+        List<String> mixins = List.of(COMPAT_MIXIN_A, COMPAT_MIXIN_B);
+        Path cacheFile = tempDir.resolve("cache/compat-preflight-v1.json");
+
+        // Cold launch populates cache for both groups.
+        CompatPreflightCache coldCache = new CompatPreflightCache(cacheFile, "env-poison", resolver);
+        CompatMixinGroups cold = new CompatMixinGroups(mixins, (t, m) -> true, classes::get, coldCache);
+        cold.publishDiagnostics(Map.of("physicalSide", "CLIENT"));
+        assertTrue(Files.exists(cacheFile));
+
+        // Warm launch loads both groups from cache.
+        CompatPreflightCache warmCache = new CompatPreflightCache(cacheFile, "env-poison", resolver);
+        CompatPreflightErrorHandler.setActiveCache(warmCache);
+        CompatMixinGroups warm = new CompatMixinGroups(mixins, (t, m) -> true, classes::get, warmCache);
+        warm.publishDiagnostics(Map.of("physicalSide", "CLIENT"));
+        assertEquals("cache", warm.snapshot().get(0).get("preflightSource"));
+
+        // Error handler deletes cache after group A fails with WARN (game keeps running).
+        CompatPreflightErrorHandler handler = new CompatPreflightErrorHandler();
+        IMixinInfo infoA = stubMixinInfo(COMPAT_MIXIN_A, "vhaccelerator.mixins.json");
+        handler.onApplyError(TARGET_A.replace('/', '.'),
+                new RuntimeException("InjectionError"), infoA, IMixinErrorHandler.ErrorAction.WARN);
+        assertFalse(Files.exists(cacheFile));
+
+        // Later in the same launch, group B is rejected in postApply -> must NOT resurrect the cache file!
+        warm.applicationRejected(COMPAT_MIXIN_B, TARGET_B.replace('/', '.'), List.of("missing injector"));
+        assertFalse(Files.exists(cacheFile),
+                "later rejection must not re-create a cache file deleted by CompatPreflightErrorHandler");
+    }
+
+    @Test
+    void readFailureIsNotCachedWhileGenuineAbsenceFingerprintsOwningJarAndScannedRejectionFlagsNextLaunch()
+            throws Exception {
+        Path jarA = tempDir.resolve("demoa.jar");
+        Path jarB = tempDir.resolve("demob.jar");
+        writeJar(jarA, Map.of(TARGET_A + ".class", "v1-a".getBytes(StandardCharsets.UTF_8)));
+        writeJar(jarB, Map.of("com/example/demob/Other.class", "v1-b".getBytes(StandardCharsets.UTF_8)));
+        CompatPreflightCache.OwnerResolver resolver = new CompatPreflightCache.FmlOwnerResolver(Map.of(
+                "com/example/demoa", jarA,
+                "com/example/demob", jarB
+        ));
+        ClassNode mixinA = mixinNode(COMPAT_MIXIN_A, TARGET_A, "runA");
+        ClassNode mixinB = mixinNode(COMPAT_MIXIN_B, TARGET_B, "runB");
+        ClassNode targetA = targetNode(TARGET_A, "runA");
+        List<String> mixins = List.of(COMPAT_MIXIN_A, COMPAT_MIXIN_B);
+        Path cacheFile = tempDir.resolve("cache/compat-preflight-v1.json");
+
+        // Launch 1: TARGET_A hits a transient IOException (must NOT be cached);
+        // TARGET_B is genuinely absent from jarB (cached as disallowed, tied to jarB's fingerprint).
+        CompatPreflightCache firstCache = new CompatPreflightCache(cacheFile, "env-readfail", resolver);
+        CompatMixinGroups first = new CompatMixinGroups(mixins, (t, m) -> true, name -> {
+            if (name.equals(COMPAT_MIXIN_A.replace('.', '/'))) return mixinA;
+            if (name.equals(COMPAT_MIXIN_B.replace('.', '/'))) return mixinB;
+            if (name.equals(TARGET_A)) throw new IOException("transient disk hiccup");
+            if (name.equals(TARGET_B)) throw new ClassNotFoundException(name);
+            return null;
+        }, firstCache);
+        first.publishDiagnostics(Map.of("physicalSide", "CLIENT"));
+        assertFalse(first.allows(COMPAT_MIXIN_A));
+        assertFalse(first.allows(COMPAT_MIXIN_B));
+
+        // Launch 2: TARGET_A is readable now -> MUST re-scan and succeed; TARGET_B stays cached from jarB.
+        CompatPreflightCache secondCache = new CompatPreflightCache(cacheFile, "env-readfail", resolver);
+        assertNull(secondCache.tryGetValid("dev.hoyin1600p.vhaccelerator.mixin.compat.demoa"),
+                "transient read failure must not be persisted as permanent disabled");
+        CompatPreflightCache.GroupRecord cachedB = secondCache.tryGetValid("dev.hoyin1600p.vhaccelerator.mixin.compat.demob");
+        assertNotNull(cachedB, "genuine absence in fingerprinted jar should be cached");
+        assertFalse(cachedB.targetJars.isEmpty(), "absent class in known package must still fingerprint owning jar");
+
+        // Swap jarB with same size and mtime so TARGET_B now exists -> cachedB must invalidate!
+        FileTime mtimeB = Files.getLastModifiedTime(jarB);
+        writeJar(jarB, Map.of("com/example/demob/Other.class", "v2-b".getBytes(StandardCharsets.UTF_8)));
+        Files.setLastModifiedTime(jarB, mtimeB);
+        CompatPreflightCache swappedB = new CompatPreflightCache(cacheFile, "env-readfail", resolver);
+        assertNull(swappedB.tryGetValid("dev.hoyin1600p.vhaccelerator.mixin.compat.demob"),
+                "swapping owning jar of previously absent class must invalidate cache");
+
+        // Scanned group unexpected rejection must also mark verifyNextLaunch=true.
+        CompatPreflightCache scannedCache = new CompatPreflightCache(cacheFile, "env-scanned-reject", resolver);
+        CompatMixinGroups scanned = new CompatMixinGroups(List.of(COMPAT_MIXIN_A), (t, m) -> true, name -> {
+            if (name.equals(COMPAT_MIXIN_A.replace('.', '/'))) return mixinA;
+            if (name.equals(TARGET_A)) return targetA;
+            return null;
+        }, scannedCache);
+        scanned.publishDiagnostics(Map.of("physicalSide", "CLIENT"));
+        assertTrue(scanned.allows(COMPAT_MIXIN_A));
+        scanned.applicationRejected(COMPAT_MIXIN_A, TARGET_A.replace('/', '.'), List.of("post-apply mismatch"));
+        CompatPreflightCache nextAfterScannedReject = new CompatPreflightCache(cacheFile, "env-scanned-reject", resolver);
+        assertNull(nextAfterScannedReject.tryGetValid("dev.hoyin1600p.vhaccelerator.mixin.compat.demoa"),
+                "unexpected rejection of freshly scanned group must set verifyNextLaunch=true");
+    }
+
+    @Test
+    void invalidTargetJarPathFailsClosedAndDedicatedServerSideAuditSurvivesCacheHit() throws Exception {
+        Path jarA = tempDir.resolve("demoa.jar");
+        writeJar(jarA, Map.of(TARGET_A + ".class", "v1-a".getBytes(StandardCharsets.UTF_8)));
+        CompatPreflightCache.OwnerResolver resolver = new CompatPreflightCache.FmlOwnerResolver(Map.of(
+                "com/example/demoa", jarA
+        ));
+        Path badCacheFile = tempDir.resolve("cache/bad-path.json");
+        Files.createDirectories(badCacheFile.getParent());
+        Files.writeString(badCacheFile, """
+                {
+                  "schemaVersion": 1,
+                  "environmentKey": "env-badpath",
+                  "groups": {
+                    "dev.hoyin1600p.vhaccelerator.mixin.compat.demoa": {
+                      "allowed": true,
+                      "reason": "ok",
+                      "verifyNextLaunch": false,
+                      "expected": [],
+                      "targetJars": {
+                        "bad\\u0000path.jar": "v1:0:0:0:0"
+                      }
+                    }
+                  }
+                }
+                """, StandardCharsets.UTF_8);
+        CompatPreflightCache badCache = new CompatPreflightCache(badCacheFile, "env-badpath", resolver);
+        assertNull(badCache.tryGetValid("dev.hoyin1600p.vhaccelerator.mixin.compat.demoa"),
+                "invalid path key in targetJars must fail closed without throwing");
+
+        // Dedicated server sideAudit must be identical between cold scan and warm cache hit.
+        Path serverCacheFile = tempDir.resolve("cache/server-audit.json");
+        Map<String, ClassNode> classes = Map.of(
+                COMPAT_MIXIN_A.replace('.', '/'), mixinNode(COMPAT_MIXIN_A, TARGET_A, "runA"),
+                TARGET_A, targetNode(TARGET_A, "runA")
+        );
+        CompatPreflightCache coldServerCache = new CompatPreflightCache(serverCacheFile, "env-server", resolver);
+        CompatMixinGroups coldServer = new CompatMixinGroups(List.of(COMPAT_MIXIN_A), (t, m) -> true, classes::get, coldServerCache);
+        coldServer.publishDiagnostics(Map.of("physicalSide", "DEDICATED_SERVER"));
+        Object coldAudit = coldServer.snapshot().get(0).get("commonSideAudit");
+        assertNotNull(coldAudit);
+
+        CompatPreflightCache warmServerCache = new CompatPreflightCache(serverCacheFile, "env-server", resolver);
+        CompatMixinGroups warmServer = new CompatMixinGroups(List.of(COMPAT_MIXIN_A), (t, m) -> true, name -> {
+            throw new AssertionError("warm cache hit must not inspect " + name);
+        }, warmServerCache);
+        warmServer.publishDiagnostics(Map.of("physicalSide", "DEDICATED_SERVER"));
+        assertEquals("cache", warmServer.snapshot().get(0).get("preflightSource"));
+        assertEquals(coldAudit, warmServer.snapshot().get(0).get("commonSideAudit"));
     }
 
     private static Map<String, List<Object>> summaryByGroup(CompatMixinGroups groups) {

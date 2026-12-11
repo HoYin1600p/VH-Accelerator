@@ -169,6 +169,9 @@ public final class CompatMixinGroups {
             if (cached != null) {
                 expected.put(group, new LinkedHashSet<>(cached.expected));
                 reasons.put(group, cached.reason);
+                if (cached.commonSideAudit != null) {
+                    sideAudits.put(group, cached.commonSideAudit);
+                }
                 cachedGroups.add(group);
                 if (!cached.allowed) {
                     StartupDiagnostics.run("compatibility preflight warning", () -> LOGGER.warn(
@@ -241,10 +244,25 @@ public final class CompatMixinGroups {
         expected.put(group, members);
         CompatPreflightCache.GroupScanTracker tracker =
                 preflightCache != null ? preflightCache.newScanTracker() : null;
-        MixinTargetPreflight.ClassLookup activeLookup = tracker == null ? lookup : internalName -> {
-            ClassNode found = lookup.find(internalName);
-            tracker.recordClassLookup(internalName, found != null);
-            return found;
+        MixinTargetPreflight.ClassLookup activeLookup = internalName -> {
+            try {
+                ClassNode found = lookup.find(internalName);
+                if (tracker != null) {
+                    tracker.recordClassLookup(internalName, found != null);
+                }
+                return found;
+            } catch (ClassNotFoundException missing) {
+                if (tracker != null) {
+                    tracker.recordClassLookup(internalName, false);
+                }
+                return null;
+            } catch (Exception | LinkageError failure) {
+                if (tracker != null) {
+                    tracker.recordReadFailure(internalName);
+                }
+                LOGGER.debug("Unable to read {} for mixin preflight", internalName, failure);
+                return null;
+            }
         };
         for (String mixin : configuredMixins) {
             if (!group.equals(groupOf(mixin)) || !gate.test("", mixin)) {
@@ -325,7 +343,15 @@ public final class CompatMixinGroups {
         }
         reasons.put(group, reason);
         if (preflightCache != null && tracker != null) {
-            preflightCache.recordEvaluated(group, allowed, reason, members, tracker.targetJars(), tracker.isCacheable());
+            preflightCache.recordEvaluated(
+                    group,
+                    allowed,
+                    reason,
+                    members,
+                    tracker.targetJars(),
+                    tracker.isCacheable(),
+                    sideAudits.get(group)
+            );
         }
         return allowed;
     }
@@ -345,7 +371,8 @@ public final class CompatMixinGroups {
             preflightCache.persistIfDirty();
         }
         String preflightSource = preflightCache == null ? "uncached"
-                : scannedGroups.isEmpty() && !cachedGroups.isEmpty() ? "cache"
+                : cachedGroups.isEmpty() && scannedGroups.isEmpty() ? "none"
+                : scannedGroups.isEmpty() ? "cache"
                 : !cachedGroups.isEmpty() ? "partial_cache"
                 : "scan";
         context.put("preflightSource", preflightSource);
@@ -430,7 +457,7 @@ public final class CompatMixinGroups {
         boolean expectedFallback = isCdfGroup(group)
                 || dev.hoyin1600p.vhaccelerator.compat.statecodec.StateCodecLayouts.GROUP.equals(group)
                 || dev.hoyin1600p.vhaccelerator.compat.worldzones.WorldZonesLayouts.GROUP.equals(group);
-        if (preflightCache != null && cachedGroups.contains(group) && !expectedFallback) {
+        if (preflightCache != null && !expectedFallback) {
             preflightCache.markVerifyNextLaunch(group);
         }
         if (previouslyActive) {

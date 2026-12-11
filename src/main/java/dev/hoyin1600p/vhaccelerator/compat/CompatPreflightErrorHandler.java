@@ -2,6 +2,7 @@ package dev.hoyin1600p.vhaccelerator.compat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import net.minecraftforge.fml.loading.FMLPaths;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
@@ -12,23 +13,43 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
  * Self-heals the compatibility preflight cache if a cached compat mixin ever fails during Mixin
  * prepare or apply (for example, throwing {@code InjectionError} before {@code postApply} runs).
  *
- * <p>Deletes the active preflight cache file synchronously so the next launch is guaranteed to run
- * a full bytecode scan and fail closed, while returning the incoming {@link ErrorAction} unchanged.</p>
+ * <p>Deletes the active preflight cache file synchronously and poisons the in-memory cache so no
+ * later rejection in the same launch can re-create it, while returning the incoming
+ * {@link ErrorAction} unchanged.</p>
  */
 public final class CompatPreflightErrorHandler implements IMixinErrorHandler {
     private static final Logger LOGGER = LogManager.getLogger("VH Accelerator");
     private static final String VHA_MIXIN_CONFIG = "vhaccelerator.mixins.json";
+    private static final String VHA_PACKAGE_PREFIX = "dev.hoyin1600p.vhaccelerator.";
+    private static volatile CompatPreflightCache activeCache;
     private static volatile Path activeCacheFile;
+    private static volatile Path poisonedCacheFile;
 
     public CompatPreflightErrorHandler() {
     }
 
+    public static void setActiveCache(CompatPreflightCache cache) {
+        activeCache = cache;
+        activeCacheFile = cache != null ? normalizePath(cache.cacheFile()) : null;
+        poisonedCacheFile = null;
+    }
+
     public static void setActiveCacheFile(Path cacheFile) {
-        activeCacheFile = cacheFile;
+        activeCache = null;
+        activeCacheFile = normalizePath(cacheFile);
+        poisonedCacheFile = null;
     }
 
     static Path activeCacheFile() {
         return activeCacheFile;
+    }
+
+    static boolean isSessionPoisonedFor(Path cacheFile) {
+        Path poisoned = poisonedCacheFile;
+        if (poisoned == null || cacheFile == null) {
+            return false;
+        }
+        return poisoned.equals(normalizePath(cacheFile));
     }
 
     @Override
@@ -60,18 +81,27 @@ public final class CompatPreflightErrorHandler implements IMixinErrorHandler {
     static boolean isCompatMixin(IMixinConfig config, IMixinInfo mixin) {
         if (mixin != null) {
             String className = mixin.getClassName();
-            if (className != null && CompatMixinGroups.groupOf(className) != null) {
-                return true;
+            if (className == null || !className.startsWith(VHA_PACKAGE_PREFIX)) {
+                return false;
             }
+            if (config != null && !VHA_MIXIN_CONFIG.equals(config.getName())) {
+                return false;
+            }
+            return CompatMixinGroups.groupOf(className) != null;
         }
-        return config != null && VHA_MIXIN_CONFIG.equals(config.getName()) && mixin == null;
+        return config != null && VHA_MIXIN_CONFIG.equals(config.getName());
     }
 
     static void invalidateActiveCache(String source, String phase) {
-        Path path = activeCacheFile;
+        CompatPreflightCache cache = activeCache;
+        if (cache != null) {
+            cache.poison();
+        }
+        Path path = resolveCacheFileForInvalidation();
         if (path == null) {
             return;
         }
+        poisonedCacheFile = normalizePath(path);
         try {
             if (Files.deleteIfExists(path)) {
                 LOGGER.warn(
@@ -84,5 +114,26 @@ public final class CompatPreflightErrorHandler implements IMixinErrorHandler {
         } catch (Exception failure) {
             LOGGER.warn("Failed to invalidate compatibility preflight cache at {}", path, failure);
         }
+    }
+
+    private static Path resolveCacheFileForInvalidation() {
+        Path path = activeCacheFile;
+        if (path != null) {
+            return path;
+        }
+        try {
+            Path gameDir = FMLPaths.GAMEDIR.get();
+            if (gameDir != null) {
+                return normalizePath(gameDir.resolve("cache")
+                        .resolve("vhaccelerator")
+                        .resolve(CompatPreflightCache.CACHE_FILE_NAME));
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+        }
+        return null;
+    }
+
+    private static Path normalizePath(Path path) {
+        return path == null ? null : path.toAbsolutePath().normalize();
     }
 }

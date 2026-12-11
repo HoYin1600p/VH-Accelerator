@@ -175,14 +175,14 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
                 Mixins.registerErrorHandlerClass(CompatPreflightErrorHandler.class.getName());
             } catch (RuntimeException | LinkageError failure) {
                 LOGGER.debug("Could not register CompatPreflightErrorHandler; disabling preflight cache", failure);
-                CompatPreflightErrorHandler.setActiveCacheFile(null);
+                CompatPreflightErrorHandler.setActiveCache(null);
                 preflightCache = null;
             }
         }
         compatMixinGroups = new CompatMixinGroups(
                 configuredMixins,
                 compatGate,
-                VHAcceleratorMixinPlugin::findClassNode,
+                VHAcceleratorMixinPlugin::findClassNodeForPreflight,
                 preflightCache
         );
         Map<String, Object> evidence = new LinkedHashMap<>();
@@ -304,13 +304,19 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
         return forgeIntrusiveLayoutSupported;
     }
 
-    private static ClassNode findClassNode(String internalName) {
+    private static ClassNode findClassNodeForPreflight(String internalName) throws Exception {
         try {
             return MixinService.getService()
                     .getBytecodeProvider()
                     .getClassNode(internalName);
         } catch (ClassNotFoundException missing) {
             return null;
+        }
+    }
+
+    private static ClassNode findClassNode(String internalName) {
+        try {
+            return findClassNodeForPreflight(internalName);
         } catch (Exception | LinkageError failure) {
             LOGGER.debug("Unable to read {} for mixin preflight", internalName, failure);
             return null;

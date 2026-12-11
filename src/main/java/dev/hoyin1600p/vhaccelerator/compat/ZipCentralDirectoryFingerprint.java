@@ -26,6 +26,8 @@ public final class ZipCentralDirectoryFingerprint {
     private static final int EOCD_MIN_SIZE = 22;
     private static final int MAX_COMMENT_LENGTH = 65_535;
     private static final int EOCD_SIGNATURE = 0x06054B50;
+    private static final int CD_FILE_HEADER_SIGNATURE = 0x02014B50;
+    private static final int CD_MIN_HEADER_SIZE = 46;
     private static final int ZIP64_MAGIC_COUNT = 0xFFFF;
     private static final long ZIP64_MAGIC_OFFSET = 0xFFFF_FFFFL;
     private static final int READ_CHUNK_SIZE = 64 * 1024;
@@ -86,7 +88,24 @@ public final class ZipCentralDirectoryFingerprint {
                 return null;
             }
             long eocdFileOffset = tailStart + eocdPos;
-            if (cdOffset > eocdFileOffset || cdSize > eocdFileOffset - cdOffset) {
+            // Require the Central Directory to sit directly before the EOCD (rejecting prepended
+            // self-extracting stubs or misaligned offsets, since ZIP64 is already rejected above).
+            if (cdOffset > eocdFileOffset || cdSize != eocdFileOffset - cdOffset) {
+                return null;
+            }
+            if (totalEntries > 0) {
+                if (cdSize < CD_MIN_HEADER_SIZE) {
+                    return null;
+                }
+                byte[] cdHeader = readFully(channel, cdOffset, 4);
+                if (cdHeader == null) {
+                    return null;
+                }
+                int cdSig = ByteBuffer.wrap(cdHeader).order(ByteOrder.LITTLE_ENDIAN).getInt(0);
+                if (cdSig != CD_FILE_HEADER_SIGNATURE) {
+                    return null;
+                }
+            } else if (cdSize != 0) {
                 return null;
             }
 

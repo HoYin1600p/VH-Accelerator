@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
@@ -59,6 +60,14 @@ public final class CompatPreflightCache {
     @FunctionalInterface
     public interface OwnerResolver {
         Path resolveOwningJar(String internalClassName);
+
+        /**
+         * Returns {@code true} if the class's package is known to be split across multiple jars or
+         * owned by a non-regular/exploded source, so even an absent class cannot be safely cached.
+         */
+        default boolean isPackageAmbiguous(String internalClassName) {
+            return false;
+        }
     }
 
     /** Immutable cached decision for one compatibility group. */
@@ -68,6 +77,7 @@ public final class CompatPreflightCache {
         public final Set<String> expected;
         public final Map<String, String> targetJars;
         public final boolean verifyNextLaunch;
+        public final CommonCompatibilityAudit.Result commonSideAudit;
 
         public GroupRecord(
                 boolean allowed,
@@ -76,11 +86,23 @@ public final class CompatPreflightCache {
                 Map<String, String> targetJars,
                 boolean verifyNextLaunch
         ) {
+            this(allowed, reason, expected, targetJars, verifyNextLaunch, null);
+        }
+
+        public GroupRecord(
+                boolean allowed,
+                String reason,
+                Collection<String> expected,
+                Map<String, String> targetJars,
+                boolean verifyNextLaunch,
+                CommonCompatibilityAudit.Result commonSideAudit
+        ) {
             this.allowed = allowed;
             this.reason = reason == null ? "" : reason;
             this.expected = Collections.unmodifiableSet(new LinkedHashSet<>(expected));
             this.targetJars = Collections.unmodifiableMap(new TreeMap<>(targetJars));
             this.verifyNextLaunch = verifyNextLaunch;
+            this.commonSideAudit = commonSideAudit;
         }
     }
 
@@ -92,6 +114,7 @@ public final class CompatPreflightCache {
     private final Map<String, GroupRecord> currentGroups = new LinkedHashMap<>();
     private final boolean environmentMatched;
     private boolean dirty;
+    private volatile boolean poisoned;
 
     CompatPreflightCache(
             Path cacheFile,
@@ -173,7 +196,7 @@ public final class CompatPreflightCache {
             OwnerResolver resolver = FmlOwnerResolver.from(modList);
             CompatPreflightCache cache = new CompatPreflightCache(cacheFile, envKey, resolver);
             cache.liveJarFingerprints.put(normalizePath(vhaJarPath), vhaJarFp);
-            CompatPreflightErrorHandler.setActiveCacheFile(cacheFile);
+            CompatPreflightErrorHandler.setActiveCache(cache);
             return cache;
         } catch (RuntimeException | LinkageError failure) {
             LOGGER.debug("Compatibility preflight cache unavailable; using full scan", failure);
@@ -249,7 +272,13 @@ public final class CompatPreflightCache {
             if (expectedFp == null || expectedFp.isEmpty()) {
                 return null;
             }
-            String actualFp = fingerprintFor(Path.of(jarPathStr));
+            Path jarPath;
+            try {
+                jarPath = Path.of(jarPathStr);
+            } catch (InvalidPathException invalid) {
+                return null;
+            }
+            String actualFp = fingerprintFor(jarPath);
             if (!expectedFp.equals(actualFp)) {
                 return null;
             }
@@ -260,9 +289,9 @@ public final class CompatPreflightCache {
 
     /**
      * Records a freshly evaluated group. If {@code cacheable} is {@code false} (for example, an
-     * inspected third-party class came from an unresolvable/nested/directory source or a JAR that
-     * could not be fingerprinted), the group is omitted from persistence so future launches always
-     * re-evaluate it safely.
+     * inspected third-party class came from an unresolvable/nested/directory source, a JAR that
+     * could not be fingerprinted, or a transient bytecode read failure), the group is omitted from
+     * persistence so future launches always re-evaluate it safely.
      */
     public void recordEvaluated(
             String group,
@@ -272,22 +301,56 @@ public final class CompatPreflightCache {
             Map<String, String> targetJars,
             boolean cacheable
     ) {
+        recordEvaluated(group, allowed, reason, expected, targetJars, cacheable, null);
+    }
+
+    public void recordEvaluated(
+            String group,
+            boolean allowed,
+            String reason,
+            Set<String> expected,
+            Map<String, String> targetJars,
+            boolean cacheable,
+            CommonCompatibilityAudit.Result commonSideAudit
+    ) {
+        if (isPoisoned()) {
+            return;
+        }
         if (!cacheable) {
             if (currentGroups.remove(group) != null || loadedGroups.containsKey(group)) {
                 dirty = true;
             }
             return;
         }
-        GroupRecord fresh = new GroupRecord(allowed, reason, expected, targetJars, false);
+        GroupRecord fresh = new GroupRecord(allowed, reason, expected, targetJars, false, commonSideAudit);
         currentGroups.put(group, fresh);
         dirty = true;
     }
 
     /**
-     * Marks a previously cached group for forced re-verification on the next launch and persists
-     * immediately. Caller must hold {@link CompatMixinGroups}'s monitor lock.
+     * Permanently disables persistence for this launch after a Mixin error handler invalidated the
+     * cache file, guaranteeing that no later rejection can re-create the deleted cache.
+     */
+    public void poison() {
+        poisoned = true;
+        dirty = false;
+    }
+
+    public boolean isPoisoned() {
+        return poisoned || CompatPreflightErrorHandler.isSessionPoisonedFor(cacheFile);
+    }
+
+    /**
+     * Marks a group for forced re-verification on the next launch and persists immediately.
+     *
+     * <p>Caller must hold {@link CompatMixinGroups}'s monitor lock. Disk persistence happens
+     * synchronously under that lock, which is acceptable because unexpected post-apply rejections
+     * are rare exceptional paths and must survive an immediate subsequent crash.</p>
      */
     public void markVerifyNextLaunch(String group) {
+        if (isPoisoned()) {
+            return;
+        }
         GroupRecord existing = currentGroups.get(group);
         if (existing == null) {
             existing = loadedGroups.get(group);
@@ -300,7 +363,8 @@ public final class CompatPreflightCache {
                 existing.reason,
                 existing.expected,
                 existing.targetJars,
-                true
+                true,
+                existing.commonSideAudit
         );
         currentGroups.put(group, flagged);
         dirty = true;
@@ -309,7 +373,7 @@ public final class CompatPreflightCache {
 
     /** Atomically writes the cache file if anything changed during this launch. */
     public void persistIfDirty() {
-        if (!dirty || cacheFile == null) {
+        if (isPoisoned() || !dirty || cacheFile == null) {
             return;
         }
         JsonObject root = new JsonObject();
@@ -332,6 +396,21 @@ public final class CompatPreflightCache {
                 jars.addProperty(jarEntry.getKey(), jarEntry.getValue());
             }
             g.add("targetJars", jars);
+            if (r.commonSideAudit != null) {
+                JsonObject auditObj = new JsonObject();
+                JsonArray helpers = new JsonArray();
+                for (String helper : r.commonSideAudit.helperClasses()) {
+                    helpers.add(helper);
+                }
+                auditObj.add("helperClasses", helpers);
+                auditObj.addProperty("visitedMethods", r.commonSideAudit.visitedMethods());
+                JsonArray auditProblems = new JsonArray();
+                for (String problem : r.commonSideAudit.problems()) {
+                    auditProblems.add(problem);
+                }
+                auditObj.add("problems", auditProblems);
+                g.add("commonSideAudit", auditObj);
+            }
             groupsObj.add(entry.getKey(), g);
         }
         root.add("groups", groupsObj);
@@ -384,8 +463,16 @@ public final class CompatPreflightCache {
                 return;
             }
             if (!found) {
-                // Missing optional class: covered by modsDir + modFiles + modVersions in environmentKey,
-                // plus any present target jar in this group.
+                // Even when a class is genuinely absent, tie it to its package's owning JAR if that
+                // package exists in a loaded mod so same-size/same-mtime JAR swaps are still detected.
+                if (ownerResolver != null && ownerResolver.isPackageAmbiguous(normalized)) {
+                    cacheable = false;
+                    return;
+                }
+                Path missingPkgJar = ownerResolver != null ? ownerResolver.resolveOwningJar(normalized) : null;
+                if (missingPkgJar != null) {
+                    recordTargetJar(missingPkgJar);
+                }
                 return;
             }
             Path jar = ownerResolver != null ? ownerResolver.resolveOwningJar(normalized) : null;
@@ -393,6 +480,15 @@ public final class CompatPreflightCache {
                 cacheable = false;
                 return;
             }
+            recordTargetJar(jar);
+        }
+
+        /** Marks the group uncacheable after a non-CNFE bytecode read failure. */
+        public void recordReadFailure(String internalName) {
+            cacheable = false;
+        }
+
+        private void recordTargetJar(Path jar) {
             String key = normalizePath(jar);
             if (targetJars.containsKey(key)) {
                 return;
@@ -495,9 +591,26 @@ public final class CompatPreflightCache {
                 }
                 Map<String, String> targetJars = new TreeMap<>();
                 for (var jarEntry : g.getAsJsonObject("targetJars").entrySet()) {
+                    // Validate path syntax upfront so corrupt keys fail closed during load.
+                    Path.of(jarEntry.getKey());
                     targetJars.put(jarEntry.getKey(), jarEntry.getValue().getAsString());
                 }
-                loadedGroups.put(entry.getKey(), new GroupRecord(allowed, reason, expected, targetJars, verifyNext));
+                CommonCompatibilityAudit.Result sideAudit = null;
+                if (g.has("commonSideAudit") && g.get("commonSideAudit").isJsonObject()) {
+                    JsonObject auditObj = g.getAsJsonObject("commonSideAudit");
+                    List<String> helpers = new ArrayList<>();
+                    for (JsonElement elem : auditObj.getAsJsonArray("helperClasses")) {
+                        helpers.add(elem.getAsString());
+                    }
+                    int visited = auditObj.get("visitedMethods").getAsInt();
+                    List<String> auditProblems = new ArrayList<>();
+                    for (JsonElement elem : auditObj.getAsJsonArray("problems")) {
+                        auditProblems.add(elem.getAsString());
+                    }
+                    sideAudit = new CommonCompatibilityAudit.Result(helpers, visited, auditProblems);
+                }
+                loadedGroups.put(entry.getKey(),
+                        new GroupRecord(allowed, reason, expected, targetJars, verifyNext, sideAudit));
             }
             return true;
         } catch (IOException | RuntimeException corrupt) {
@@ -560,6 +673,16 @@ public final class CompatPreflightCache {
                 return null;
             }
             return resolved;
+        }
+
+        @Override
+        public boolean isPackageAmbiguous(String internalClassName) {
+            if (internalClassName == null) {
+                return false;
+            }
+            int lastSlash = internalClassName.lastIndexOf('/');
+            String pkg = lastSlash > 0 ? internalClassName.substring(0, lastSlash) : "";
+            return packageToJar.get(pkg) == AMBIGUOUS;
         }
     }
 
