@@ -250,6 +250,7 @@ public final class VaultSettingsScreen extends Screen {
                 new TranslatableComponent("vhaccelerator.config.search.placeholder")
         );
         searchBox.setBordered(false);
+        searchBox.setCanLoseFocus(false);
         searchBox.setMaxLength(80);
         searchBox.setValue(existingQuery);
         searchBox.setFocus(wasSearchFocused);
@@ -259,6 +260,7 @@ public final class VaultSettingsScreen extends Screen {
         if (activeFieldBox == null) {
             activeFieldBox = new EditBox(font, 0, 0, 60, 12, new TextComponent(""));
             activeFieldBox.setBordered(false);
+            activeFieldBox.setCanLoseFocus(false);
             activeFieldBox.setMaxLength(64);
             activeFieldBox.setVisible(false);
             activeFieldBox.setResponder(this::onActiveFieldChanged);
@@ -634,7 +636,8 @@ public final class VaultSettingsScreen extends Screen {
             badgeX += bw + 5;
         }
         if (VHAcceleratorConfig.compareModeEnabled()) {
-            VaultUiTheme.drawPillBadge(pose, font, badgeX, headerY + 4, "COMPARE", p.restartBadgeRgb(), p);
+            VaultUiTheme.drawPillBadge(pose, font, badgeX, headerY + 4,
+                    I18n.get("vhaccelerator.config.badge.compare"), p.restartBadgeRgb(), p);
         }
 
         // Match count badge to the left of the search box
@@ -857,9 +860,11 @@ public final class VaultSettingsScreen extends Screen {
             fill(pose, contentX + 3, ry + 8, contentX + 7, ry + 12, p.light() ? 0xFF4A78A8 : 0xFF66AAEE);
         }
 
-        // Title + Restart badge pill
+        // Title + Restart badge pill (reusing localized restart/server_restart badges)
         String badgeText = entry.restartRequired()
-                ? (entry.remote() ? "Server Restart" : "Restart")
+                ? I18n.get(entry.remote()
+                        ? "vhaccelerator.config.badge.server_restart"
+                        : "vhaccelerator.config.badge.restart")
                 : null;
         int badgeReserve = badgeText == null ? 0 : font.width(badgeText) + 14;
         int availTitleW = Math.max(40, maxTitleRight - leftX - badgeReserve);
@@ -901,8 +906,10 @@ public final class VaultSettingsScreen extends Screen {
                 dy += LINE_HEIGHT;
             }
             String meta = entry.dottedKey()
-                    + "  |  Default: " + formatDefault(entry)
-                    + (entry.rangeHint().isEmpty() ? "" : "  |  Range: " + entry.rangeHint());
+                    + "  |  " + I18n.get("vhaccelerator.config.meta.default", formatDefault(entry))
+                    + (entry.rangeHint().isEmpty()
+                            ? ""
+                            : "  |  " + I18n.get("vhaccelerator.config.meta.range", entry.rangeHint()));
             String trimmedMeta = font.plainSubstrByWidth(meta, Math.max(40, contentW - 28));
             drawText(pose, trimmedMeta, contentX + 15, dy + 2, p.summaryRgb(), p);
         }
@@ -1073,12 +1080,18 @@ public final class VaultSettingsScreen extends Screen {
     private String formatDefault(SettingEntry entry) {
         Object def = entry.defaultValue();
         if (def instanceof Boolean b) {
-            return b ? "ON" : "OFF";
+            return I18n.get(b ? "options.on" : "options.off");
         }
         if (def instanceof Enum<?> constant) {
             return I18n.get(VaultSettingsState.enumKey(constant));
         }
         return VaultSettingsState.formatNumericOrString(def);
+    }
+
+    private static boolean forwardClickClamped(EditBox box, double mouseX, double mouseY, int button) {
+        double cx = Mth.clamp(mouseX, box.x, box.x + Math.max(1, box.getWidth()) - 1);
+        double cy = Mth.clamp(mouseY, box.y, box.y + Math.max(1, box.getHeight()) - 1);
+        return box.mouseClicked(cx, cy, button);
     }
 
     private void enableListScissor() {
@@ -1101,11 +1114,11 @@ public final class VaultSettingsScreen extends Screen {
             return true;
         }
 
-        // Search box click
+        // Search box click (clamp into inner EditBox bounds so padding clicks never un-focus)
         if (VaultDialogs.hit(mouseX, mouseY, searchX, searchY, searchW, searchH)) {
             clearActiveField();
             searchBox.setFocus(true);
-            searchBox.mouseClicked(mouseX, mouseY, button);
+            forwardClickClamped(searchBox, mouseX, mouseY, button);
             return true;
         } else if (searchBox != null && searchBox.isFocused()) {
             searchBox.setFocus(false);
@@ -1272,7 +1285,7 @@ public final class VaultSettingsScreen extends Screen {
                 if (activeFieldEntry != entry) {
                     focusField(entry);
                 }
-                activeFieldBox.mouseClicked(mouseX, mouseY, button);
+                forwardClickClamped(activeFieldBox, mouseX, mouseY, button);
                 return true;
             }
         }
@@ -1437,12 +1450,21 @@ public final class VaultSettingsScreen extends Screen {
         }
     }
 
+    private Component withDirtyWarning(Component baseMessage) {
+        if (!state.isDirty()) {
+            return baseMessage;
+        }
+        return baseMessage.copy()
+                .append("\n\n")
+                .append(new TranslatableComponent("vhaccelerator.config.dialog.unsaved_overwrite_warning"));
+    }
+
     private void confirmDefaults() {
         showOwned(new VaultDialogs.ConfirmDialog(
                 new TranslatableComponent("vhaccelerator.config.dialog.default.title"),
-                new TranslatableComponent(state.connected()
+                withDirtyWarning(new TranslatableComponent(state.connected()
                         ? "vhaccelerator.config.server.local_defaults"
-                        : "vhaccelerator.config.dialog.default.message"),
+                        : "vhaccelerator.config.dialog.default.message")),
                 confirmed -> {
                     if (!confirmed) {
                         minecraft.setScreen(this);
@@ -1467,7 +1489,8 @@ public final class VaultSettingsScreen extends Screen {
         changes.forEach(setting -> values.put(setting, Boolean.TRUE));
         showOwned(new VaultDialogs.ConfirmDialog(
                 new TranslatableComponent("vhaccelerator.config.dialog.experimental.title"),
-                new TranslatableComponent("vhaccelerator.config.dialog.experimental.message", formatSettingList(changes)),
+                withDirtyWarning(new TranslatableComponent(
+                        "vhaccelerator.config.dialog.experimental.message", formatSettingList(changes))),
                 confirmed -> {
                     if (!confirmed) {
                         minecraft.setScreen(this);
@@ -1485,11 +1508,11 @@ public final class VaultSettingsScreen extends Screen {
                 .toList();
         showOwned(new VaultDialogs.ConfirmDialog(
                 new TranslatableComponent("vhaccelerator.config.server." + (experimental ? "experimental" : "defaults")),
-                new TranslatableComponent(
+                withDirtyWarning(new TranslatableComponent(
                         "vhaccelerator.config.server." + (experimental ? "confirm_experimental" : "confirm_defaults"),
                         changes.size(),
                         formatSettingList(affected)
-                ),
+                )),
                 confirmed -> {
                     if (confirmed) {
                         saveServer(changes, parent, List.of(), state.serverSession(), true);
@@ -1521,7 +1544,7 @@ public final class VaultSettingsScreen extends Screen {
         waitingHolder[0] = new VaultDialogs.ServerLoadingScreen(
                 returnTarget,
                 new TranslatableComponent(Category.REMOTE_SERVER.translationKey()),
-                new TranslatableComponent("vhaccelerator.config.server.loading"),
+                new TranslatableComponent("vhaccelerator.config.server.saving"),
                 () -> ServerSettingsClient.requestFor(session, changes, result -> {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc.screen != waitingHolder[0]) {
@@ -1553,7 +1576,8 @@ public final class VaultSettingsScreen extends Screen {
                                 }
                             }
                     ));
-                })
+                }),
+                false
         );
         showOwned(waitingHolder[0]);
     }

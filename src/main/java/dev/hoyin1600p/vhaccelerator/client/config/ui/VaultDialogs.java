@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TranslatableComponent;
@@ -42,7 +43,13 @@ final class VaultDialogs {
         private int cancelX;
 
         ConfirmDialog(Component title, Component message, Consumer<Boolean> callback) {
-            this(title, message, "Confirm", "Cancel", callback);
+            this(
+                    title,
+                    message,
+                    I18n.get("vhaccelerator.config.dialog.confirm"),
+                    I18n.get("gui.cancel"),
+                    callback
+            );
         }
 
         ConfirmDialog(
@@ -215,7 +222,10 @@ final class VaultDialogs {
                 }
 
                 boolean overOk = hit(mouseX, mouseY, btnX, btnY, btnW, 20);
-                VaultUiTheme.drawVaultButton(pose, font, btnX, btnY, btnW, 20, "OK", overOk, false, p);
+                VaultUiTheme.drawVaultButton(
+                        pose, font, btnX, btnY, btnW, 20,
+                        I18n.get("vhaccelerator.config.dialog.ok"), overOk, false, p
+                );
             });
         }
 
@@ -280,6 +290,7 @@ final class VaultDialogs {
         private final Screen parent;
         private final Component message;
         private final OneShotLoader loader;
+        private final boolean allowCancel;
         private int boxX;
         private int boxY;
         private int boxW;
@@ -289,10 +300,21 @@ final class VaultDialogs {
         private int cancelW;
 
         ServerLoadingScreen(Screen parent, Component title, Component message, Runnable requestAction) {
+            this(parent, title, message, requestAction, true);
+        }
+
+        ServerLoadingScreen(
+                Screen parent,
+                Component title,
+                Component message,
+                Runnable requestAction,
+                boolean allowCancel
+        ) {
             super(title);
             this.parent = parent;
             this.message = message;
             this.loader = new OneShotLoader(requestAction);
+            this.allowCancel = allowCancel;
         }
 
         static ServerLoadingScreen forOpening(Screen parent) {
@@ -306,7 +328,8 @@ final class VaultDialogs {
                         if (mc.screen == holder[0]) {
                             mc.setScreen(ScreenScale.own(VaultSettingsScreen.create(parent)));
                         }
-                    })
+                    }),
+                    true
             );
             return holder[0];
         }
@@ -358,14 +381,17 @@ final class VaultDialogs {
                 } else {
                     font.drawShadow(pose, msgStr, tx, ty, p.labelRgb());
                 }
-                boolean overCancel = hit(mouseX, mouseY, cancelX, cancelY, cancelW, 20);
-                VaultUiTheme.drawVaultButton(pose, font, cancelX, cancelY, cancelW, 20, "Cancel", overCancel, false, p);
+                boolean overCancel = allowCancel && hit(mouseX, mouseY, cancelX, cancelY, cancelW, 20);
+                VaultUiTheme.drawVaultButton(
+                        pose, font, cancelX, cancelY, cancelW, 20,
+                        I18n.get("gui.cancel"), overCancel, !allowCancel, p
+                );
             });
         }
 
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button == 0 && hit(mouseX, mouseY, cancelX, cancelY, cancelW, 20)) {
+            if (allowCancel && button == 0 && hit(mouseX, mouseY, cancelX, cancelY, cancelW, 20)) {
                 playClick();
                 Minecraft.getInstance().setScreen(parent);
                 return true;
@@ -376,7 +402,9 @@ final class VaultDialogs {
         @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == 256) {
-                Minecraft.getInstance().setScreen(parent);
+                if (allowCancel) {
+                    Minecraft.getInstance().setScreen(parent);
+                }
                 return true;
             }
             return super.keyPressed(keyCode, scanCode, modifiers);

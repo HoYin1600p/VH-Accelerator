@@ -51,6 +51,7 @@ final class VaultSettingsState {
         private final boolean restartRequired;
         private final Enum<?>[] enumConstants;
         private final String searchableText;
+        private final Function<String, String> translator;
 
         private Object currentValue;
         private String textDraft;
@@ -70,7 +71,8 @@ final class VaultSettingsState {
                 Object defaultValue,
                 int[] intRange,
                 double[] doubleRange,
-                boolean restartRequired
+                boolean restartRequired,
+                Function<String, String> translator
         ) {
             this.uid = (remote ? "remote:" : "local:") + setting.id();
             this.setting = setting;
@@ -85,6 +87,7 @@ final class VaultSettingsState {
             this.intRange = intRange == null ? null : intRange.clone();
             this.doubleRange = doubleRange == null ? null : doubleRange.clone();
             this.restartRequired = restartRequired;
+            this.translator = translator;
 
             if (defaultValue instanceof Boolean) {
                 this.valueType = ValueType.BOOLEAN;
@@ -303,7 +306,7 @@ final class VaultSettingsState {
                     int parsed = Integer.parseInt(trimmed);
                     if (intRange != null && (parsed < intRange[0] || parsed > intRange[1])) {
                         invalid = true;
-                        validationError = "Range: " + intRange[0] + ".." + intRange[1];
+                        validationError = formatMsg("vhaccelerator.config.validation.range", intRange[0], intRange[1]);
                         return;
                     }
                     currentValue = parsed;
@@ -312,20 +315,21 @@ final class VaultSettingsState {
                 } catch (NumberFormatException ignored) {
                     invalid = true;
                     validationError = intRange != null
-                            ? "Integer (" + intRange[0] + ".." + intRange[1] + ")"
-                            : "Must be an integer";
+                            ? formatMsg("vhaccelerator.config.validation.int_range", intRange[0], intRange[1])
+                            : formatMsg("vhaccelerator.config.validation.int");
                 }
             } else if (valueType == ValueType.DOUBLE) {
                 try {
                     double parsed = Double.parseDouble(trimmed);
                     if (!Double.isFinite(parsed)) {
                         invalid = true;
-                        validationError = "Must be a finite number";
+                        validationError = formatMsg("vhaccelerator.config.validation.finite");
                         return;
                     }
                     if (doubleRange != null && (parsed < doubleRange[0] || parsed > doubleRange[1])) {
                         invalid = true;
-                        validationError = "Range: " + formatNumber(doubleRange[0]) + ".." + formatNumber(doubleRange[1]);
+                        validationError = formatMsg("vhaccelerator.config.validation.range",
+                                formatNumber(doubleRange[0]), formatNumber(doubleRange[1]));
                         return;
                     }
                     currentValue = parsed;
@@ -334,20 +338,22 @@ final class VaultSettingsState {
                 } catch (NumberFormatException ignored) {
                     invalid = true;
                     validationError = doubleRange != null
-                            ? "Number (" + formatNumber(doubleRange[0]) + ".." + formatNumber(doubleRange[1]) + ")"
-                            : "Must be a number";
+                            ? formatMsg("vhaccelerator.config.validation.number_range",
+                                    formatNumber(doubleRange[0]), formatNumber(doubleRange[1]))
+                            : formatMsg("vhaccelerator.config.validation.number");
                 }
             } else if (valueType == ValueType.FLOAT) {
                 try {
                     float parsed = Float.parseFloat(trimmed);
                     if (!Float.isFinite(parsed)) {
                         invalid = true;
-                        validationError = "Must be a finite number";
+                        validationError = formatMsg("vhaccelerator.config.validation.finite");
                         return;
                     }
                     if (doubleRange != null && (parsed < doubleRange[0] || parsed > doubleRange[1])) {
                         invalid = true;
-                        validationError = "Range: " + formatNumber(doubleRange[0]) + ".." + formatNumber(doubleRange[1]);
+                        validationError = formatMsg("vhaccelerator.config.validation.range",
+                                formatNumber(doubleRange[0]), formatNumber(doubleRange[1]));
                         return;
                     }
                     currentValue = parsed;
@@ -355,12 +361,24 @@ final class VaultSettingsState {
                     validationError = null;
                 } catch (NumberFormatException ignored) {
                     invalid = true;
-                    validationError = "Must be a number";
+                    validationError = formatMsg("vhaccelerator.config.validation.number");
                 }
             } else if (valueType == ValueType.STRING) {
                 currentValue = safe;
                 invalid = false;
                 validationError = null;
+            }
+        }
+
+        private String formatMsg(String key, Object... args) {
+            String template = translator.apply(key);
+            if (args == null || args.length == 0) {
+                return template;
+            }
+            try {
+                return String.format(Locale.ROOT, template, args);
+            } catch (RuntimeException ignored) {
+                return template;
             }
         }
 
@@ -385,7 +403,7 @@ final class VaultSettingsState {
                 return translator.apply(enumKey(constant));
             }
             if (valueType == ValueType.BOOLEAN) {
-                return Boolean.TRUE.equals(currentValue) ? "ON" : "OFF";
+                return translator.apply(Boolean.TRUE.equals(currentValue) ? "options.on" : "options.off");
             }
             return formatNumericOrString(currentValue);
         }
@@ -488,7 +506,8 @@ final class VaultSettingsState {
                                 row.defaultValue(),
                                 ints,
                                 doubles,
-                                row.restartRequired()
+                                row.restartRequired(),
+                                translator
                         ));
                     }
                 }
@@ -517,7 +536,8 @@ final class VaultSettingsState {
                         defVal,
                         intRangeLookup.apply(setting),
                         doubleRangeLookup.apply(setting),
-                        setting.restartRequired()
+                        setting.restartRequired(),
+                        translator
                 ));
             }
         }

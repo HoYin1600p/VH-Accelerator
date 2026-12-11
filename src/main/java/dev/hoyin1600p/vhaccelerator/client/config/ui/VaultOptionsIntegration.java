@@ -31,6 +31,7 @@ public final class VaultOptionsIntegration {
     private static final String OPTIONS_MENU_TAB_CLASS =
             "iskallia.vault.client.gui.screen.options.OptionsMenuTab";
 
+    // Fixed English strings intentionally match Vault Hunters' own OptionsCatalogue entries.
     private static final String ENTRY_ID = "vhaccelerator_settings";
     private static final String SECTION_NAME = "Optimization Mods";
     private static final String ENTRY_LABEL = "VH Accelerator";

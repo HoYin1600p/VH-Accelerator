@@ -176,8 +176,10 @@ VH Accelerator writes:
 - `config/vhaccelerator-common.toml`
 - `config/vhaccelerator-client.toml`
 
-With [Cloth Config](https://www.curseforge.com/minecraft/mc-mods/cloth-config) installed, every
-setting can also be changed in game: bind **Open VH Accelerator settings** in Options > Controls.
+Every setting can also be changed in game via VH Accelerator's built-in Vault Hunters-themed
+settings screen (no Cloth Config or extra dependencies required): open it from Forge's **Mods**
+list (**Config** button), from Vault Hunters' **Options > Vault** tab (on `the_vault 3.22.2+`), or
+by binding **Open VH Accelerator settings** in Options > Controls.
 See [Settings screen](docs/CONFIGURATION.md#settings-screen) and the
 [screenshots](#screenshots) below.
 

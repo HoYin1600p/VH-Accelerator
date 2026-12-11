@@ -77,8 +77,10 @@ public final class ScreenScale {
     }
 
     private static boolean opensFromOwned(Screen screen) {
+        String name = screen.getClass().getName();
         return screen instanceof ConfirmScreen || screen instanceof AlertScreen
-                || screen.getClass().getName().startsWith("dev.hoyin1600p.vhaccelerator.client.");
+                || name.startsWith("dev.hoyin1600p.vhaccelerator.client.config.ui.")
+                || name.equals("dev.hoyin1600p.vhaccelerator.client.bugreport.BugReportScreen");
     }
 
     private static void apply(Minecraft minecraft, Screen screen) {

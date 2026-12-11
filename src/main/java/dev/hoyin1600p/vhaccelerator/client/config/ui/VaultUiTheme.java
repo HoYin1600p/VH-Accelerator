@@ -8,6 +8,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.resources.language.I18n;
 
 /**
  * Vault Hunters-aligned visual theme and drawing helpers with zero compile-time dependency on
@@ -151,21 +152,43 @@ public final class VaultUiTheme {
     /**
      * Runs {@code drawAction} inside Vault's {@code GuiStyleColours.drawWithOwnColours(Runnable)}
      * when present so Vault's global screen hooks never double-recolour text or fills.
+     *
+     * <p>Exceptions thrown by {@code drawAction} itself always propagate without re-running
+     * {@code drawAction}. Only failures in the reflective hook invocation before {@code drawAction}
+     * starts fall back to direct execution (and disable the broken hook for future frames).</p>
      */
     public static void drawWithOwnColours(Runnable drawAction) {
-        if (HOOKS.drawWithOwnColours != null) {
+        invokeDrawWithOwnColours(HOOKS, drawAction);
+    }
+
+    static void invokeDrawWithOwnColours(Hooks hooks, Runnable drawAction) {
+        if (hooks != null && hooks.drawWithOwnColours() != null && !hooks.isDrawHookFailed()) {
+            boolean[] ran = new boolean[1];
+            Runnable guarded = () -> {
+                ran[0] = true;
+                drawAction.run();
+            };
             try {
-                HOOKS.drawWithOwnColours.invokeExact(drawAction);
+                hooks.drawWithOwnColours().invokeExact(guarded);
                 return;
-            } catch (Throwable ignored) {
-                // Fall through to direct draw if the reflective handle ever fails.
+            } catch (Throwable failure) {
+                if (ran[0]) {
+                    if (failure instanceof RuntimeException re) {
+                        throw re;
+                    }
+                    if (failure instanceof Error err) {
+                        throw err;
+                    }
+                    throw new RuntimeException(failure);
+                }
+                hooks.markDrawHookFailed();
             }
         }
         drawAction.run();
     }
 
     static boolean hasDrawWithOwnColoursHook() {
-        return HOOKS.drawWithOwnColours != null;
+        return HOOKS.drawWithOwnColours() != null;
     }
 
     public static void drawBeveledPanel(PoseStack pose, int x, int y, int w, int h, Palette p) {
@@ -239,7 +262,7 @@ public final class VaultUiTheme {
         GuiComponent.fill(pose, knobX, ty + 1, knobX + knobW, ty + trackH - 1, 0xFFF2F2F2);
         GuiComponent.fill(pose, knobX, ty + trackH - 2, knobX + knobW, ty + trackH - 1, 0xFFA0A0A0);
 
-        String stateText = value ? "ON" : "OFF";
+        String stateText = I18n.get(value ? "options.on" : "options.off");
         int stateColor = value ? (p.light() ? 0x1E7826 : 0x55FF55) : p.summaryRgb();
         int lx = tx + trackW + 6;
         int ly = y + (h - 8) / 2;
@@ -422,22 +445,67 @@ public final class VaultUiTheme {
         );
     }
 
-    static record Hooks(
-            MethodHandle drawWithOwnColours,
-            Object guiStyleOption,
-            Method vaultOptionGetValue,
-            Method guiStyleGetPalette,
-            Object darkStyleConstant,
-            Method pPanel,
-            Method pSlot,
-            Method pLightEdge,
-            Method pShadow,
-            Method pSlotShadow,
-            Method pOutline,
-            Method pTitleText,
-            Method pDarkGreyText,
-            Method pIsLight
-    ) {
+    static final class Hooks {
+        private final MethodHandle drawWithOwnColours;
+        private final Object guiStyleOption;
+        private final Method vaultOptionGetValue;
+        private final Method guiStyleGetPalette;
+        private final Object darkStyleConstant;
+        private final Method pPanel;
+        private final Method pSlot;
+        private final Method pLightEdge;
+        private final Method pShadow;
+        private final Method pSlotShadow;
+        private final Method pOutline;
+        private final Method pTitleText;
+        private final Method pDarkGreyText;
+        private final Method pIsLight;
+        private volatile boolean drawHookFailed;
+
+        Hooks(
+                MethodHandle drawWithOwnColours,
+                Object guiStyleOption,
+                Method vaultOptionGetValue,
+                Method guiStyleGetPalette,
+                Object darkStyleConstant,
+                Method pPanel,
+                Method pSlot,
+                Method pLightEdge,
+                Method pShadow,
+                Method pSlotShadow,
+                Method pOutline,
+                Method pTitleText,
+                Method pDarkGreyText,
+                Method pIsLight
+        ) {
+            this.drawWithOwnColours = drawWithOwnColours;
+            this.guiStyleOption = guiStyleOption;
+            this.vaultOptionGetValue = vaultOptionGetValue;
+            this.guiStyleGetPalette = guiStyleGetPalette;
+            this.darkStyleConstant = darkStyleConstant;
+            this.pPanel = pPanel;
+            this.pSlot = pSlot;
+            this.pLightEdge = pLightEdge;
+            this.pShadow = pShadow;
+            this.pSlotShadow = pSlotShadow;
+            this.pOutline = pOutline;
+            this.pTitleText = pTitleText;
+            this.pDarkGreyText = pDarkGreyText;
+            this.pIsLight = pIsLight;
+        }
+
+        MethodHandle drawWithOwnColours() {
+            return drawWithOwnColours;
+        }
+
+        boolean isDrawHookFailed() {
+            return drawHookFailed;
+        }
+
+        void markDrawHookFailed() {
+            drawHookFailed = true;
+        }
+
         Palette readCurrentPalette() {
             if (guiStyleOption == null || vaultOptionGetValue == null || guiStyleGetPalette == null) {
                 return FALLBACK_DARK;

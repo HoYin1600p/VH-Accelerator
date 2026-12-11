@@ -168,12 +168,12 @@ of ModernFix dynamic resources when that option is enabled.
 
 ## Settings screen
 
-With [Cloth Config](https://www.curseforge.com/minecraft/mc-mods/cloth-config) (Forge 6.5.102 or
-newer) installed, every VH Accelerator setting can be changed in game. Bind **Open VH Accelerator
-settings** in Options > Controls; it is unbound by default. Settings are grouped into tabs with a
-plain-English explanation for each, and a (restart) badge on the ones that need a restart. Cloth
-Config is optional: without it VH Accelerator works as before and the settings stay in the
-config files.
+Every VH Accelerator setting can be changed in game through the built-in Vault Hunters-themed
+settings screen (no Cloth Config required). Open it from Forge's **Mods** list (**Config** button),
+from Vault Hunters' **Options > Vault** tab (on `the_vault 3.22.2+`), or by binding **Open VH
+Accelerator settings** in Options > Controls (unbound by default). Settings are grouped into tabs
+with live cross-tab search, a plain-English explanation for each, and a `(restart)` badge on the
+ones that need a restart.
 
 Server operators with permission level 4 also get a **Server** tab that reads and changes the
 connected server's settings. The server checks the player's permission and every value on each
