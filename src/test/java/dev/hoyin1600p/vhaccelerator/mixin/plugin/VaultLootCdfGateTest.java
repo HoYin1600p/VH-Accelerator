@@ -33,7 +33,8 @@ class VaultLootCdfGateTest {
                 } catch (Exception unavailable) { return null; }
             };
             assertTrue(ModPresence.vaultCdfCompatible(version, bytes));
-            assertEquals(List.of(version, VaultLootCdfLayouts.SUPPORTED_VERSION_6884),
+            assertEquals(List.of(version, VaultLootCdfLayouts.SUPPORTED_VERSION_6884,
+                    VaultLootCdfLayouts.SUPPORTED_VERSION_REMASTERED_6883),
                     VaultLootCdfLayouts.contract().get("supportedVersions"));
             for (boolean client : new boolean[] {false, true}) {
                 GateFactsBuilder facts = known(client);

@@ -4,10 +4,12 @@ import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.mixin.leaks.PlayerAdvancementsAccessor;
 import java.io.File;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.chat.Component;
@@ -19,8 +21,11 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 /**
  * Isolates Forge {@link FakePlayer} advancement trackers out of
@@ -32,8 +37,13 @@ import net.minecraftforge.event.world.WorldEvent;
  * packet listener when it points to a {@link FakePlayer} in an unloading level
  * or stopped server so old levels are not pinned across dimension/world unloads.</p>
  */
+@Mod.EventBusSubscriber(modid = VHAccelerator.MOD_ID)
 public final class FakePlayerAdvancementsCleanup {
-    private static final Map<UUID, PlayerAdvancements> FAKE_ADVANCEMENTS = new ConcurrentHashMap<>();
+    static final int MAX_TRACKED = 512;
+
+    /** Access-ordered, so the least recently used tracker is first. Guarded by itself. */
+    private static final Map<UUID, PlayerAdvancements> FAKE_ADVANCEMENTS =
+            new LinkedHashMap<>(16, 0.75F, true);
     private static volatile boolean dummyConnectionLookupAttempted;
     private static volatile Connection dummyConnection;
 
@@ -63,7 +73,7 @@ public final class FakePlayerAdvancementsCleanup {
             MinecraftServer server,
             ServerPlayer player) {
         UUID uuid = player.getUUID();
-        PlayerAdvancements advancements = FAKE_ADVANCEMENTS.get(uuid);
+        PlayerAdvancements advancements = lookup(uuid);
         if (advancements == null) {
             File dir = server.getWorldPath(LevelResource.PLAYER_ADVANCEMENTS_DIR).toFile();
             File file = new File(dir, uuid + ".json");
@@ -74,7 +84,7 @@ public final class FakePlayerAdvancementsCleanup {
                     file,
                     player);
             advancements.stopListening();
-            FAKE_ADVANCEMENTS.put(uuid, advancements);
+            track(uuid, advancements);
             CoreLeakFixMetrics.recordFakePlayerAdvancementsIsolated();
             if (CoreLeakFixMetrics.claimFirstFakePlayerLog()) {
                 VHAccelerator.LOGGER.info(
@@ -85,6 +95,54 @@ public final class FakePlayerAdvancementsCleanup {
             advancements.setPlayer(player);
         }
         return advancements;
+    }
+
+    static PlayerAdvancements lookup(UUID uuid) {
+        synchronized (FAKE_ADVANCEMENTS) {
+            return FAKE_ADVANCEMENTS.get(uuid);
+        }
+    }
+
+    /**
+     * Evicted trackers only stop listening: a live FakePlayer may still hold one, so its player
+     * must stay set.
+     */
+    static void track(UUID uuid, PlayerAdvancements advancements) {
+        List<PlayerAdvancements> evicted = new ArrayList<>(1);
+        synchronized (FAKE_ADVANCEMENTS) {
+            FAKE_ADVANCEMENTS.put(uuid, advancements);
+            Iterator<PlayerAdvancements> oldest = FAKE_ADVANCEMENTS.values().iterator();
+            while (FAKE_ADVANCEMENTS.size() > MAX_TRACKED) {
+                evicted.add(oldest.next());
+                oldest.remove();
+            }
+        }
+        evicted.forEach(FakePlayerAdvancementsCleanup::stopListeningQuietly);
+    }
+
+    @SubscribeEvent
+    public static void onDatapackSync(OnDatapackSyncEvent event) {
+        // A null player means /reload; a non-null one is a single login.
+        if (event.getPlayer() == null) {
+            clearOnDatapackReload();
+        }
+    }
+
+    /** Drops every tracker, since each still refers to the pre-reload advancement tree. */
+    public static void clearOnDatapackReload() {
+        List<PlayerAdvancements> stale = drain();
+        stale.forEach(FakePlayerAdvancementsCleanup::stopListeningQuietly);
+        if (!stale.isEmpty()) {
+            CoreLeakFixMetrics.recordFakePlayerAdvancementsDetached(stale.size());
+        }
+    }
+
+    private static List<PlayerAdvancements> drain() {
+        synchronized (FAKE_ADVANCEMENTS) {
+            List<PlayerAdvancements> all = new ArrayList<>(FAKE_ADVANCEMENTS.values());
+            FAKE_ADVANCEMENTS.clear();
+            return all;
+        }
     }
 
     public static void onWorldUnload(WorldEvent.Unload event) {
@@ -109,37 +167,38 @@ public final class FakePlayerAdvancementsCleanup {
     }
 
     static int detachForLevel(LevelAccessor unloadingLevel) {
-        int detached = 0;
-        Iterator<Map.Entry<UUID, PlayerAdvancements>> iterator = FAKE_ADVANCEMENTS.entrySet().iterator();
-        while (iterator.hasNext()) {
-            PlayerAdvancements advancements = iterator.next().getValue();
-            ServerPlayer owner = ((PlayerAdvancementsAccessor) advancements).vhaccelerator$getPlayer();
-            if (owner == null || owner.level == unloadingLevel) {
-                detachEntry(advancements);
-                iterator.remove();
-                detached++;
+        List<PlayerAdvancements> leaving = new ArrayList<>();
+        synchronized (FAKE_ADVANCEMENTS) {
+            Iterator<PlayerAdvancements> iterator = FAKE_ADVANCEMENTS.values().iterator();
+            while (iterator.hasNext()) {
+                PlayerAdvancements advancements = iterator.next();
+                ServerPlayer owner = ((PlayerAdvancementsAccessor) advancements).vhaccelerator$getPlayer();
+                if (owner == null || owner.level == unloadingLevel) {
+                    leaving.add(advancements);
+                    iterator.remove();
+                }
             }
         }
-        return detached;
+        leaving.forEach(FakePlayerAdvancementsCleanup::detachEntry);
+        return leaving.size();
     }
 
     static int detachAll() {
-        int detached = 0;
-        Iterator<Map.Entry<UUID, PlayerAdvancements>> iterator = FAKE_ADVANCEMENTS.entrySet().iterator();
-        while (iterator.hasNext()) {
-            detachEntry(iterator.next().getValue());
-            iterator.remove();
-            detached++;
-        }
-        return detached;
+        List<PlayerAdvancements> all = drain();
+        all.forEach(FakePlayerAdvancementsCleanup::detachEntry);
+        return all.size();
     }
 
-    private static void detachEntry(PlayerAdvancements advancements) {
+    private static void stopListeningQuietly(PlayerAdvancements advancements) {
         try {
             advancements.stopListening();
         } catch (RuntimeException ignored) {
-            // Best-effort cleanup during shutdown.
+            // Best-effort cleanup.
         }
+    }
+
+    private static void detachEntry(PlayerAdvancements advancements) {
+        stopListeningQuietly(advancements);
         ((PlayerAdvancementsAccessor) advancements).vhaccelerator$setPlayer(null);
     }
 
@@ -201,10 +260,14 @@ public final class FakePlayerAdvancementsCleanup {
     }
 
     public static int trackedCountForTests() {
-        return FAKE_ADVANCEMENTS.size();
+        synchronized (FAKE_ADVANCEMENTS) {
+            return FAKE_ADVANCEMENTS.size();
+        }
     }
 
     public static void clearForTests() {
-        FAKE_ADVANCEMENTS.clear();
+        synchronized (FAKE_ADVANCEMENTS) {
+            FAKE_ADVANCEMENTS.clear();
+        }
     }
 }

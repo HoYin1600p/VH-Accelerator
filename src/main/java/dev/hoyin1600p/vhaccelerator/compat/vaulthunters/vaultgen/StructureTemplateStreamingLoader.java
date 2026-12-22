@@ -173,7 +173,7 @@ public final class StructureTemplateStreamingLoader {
                 checkLegacySpawner = false;
             }
 
-            BlockPos pos = hasPos[j] ? new BlockPos(posX[j], posY[j], posZ[j]) : null;
+            BlockPos pos = hasPos[j] ? SharedBlockPosTable.get(posX[j], posY[j], posZ[j]) : null;
             CompoundTag rawNbt = blockNbts != null ? blockNbts[j] : null;
             boolean hasEntity = rawNbt != null;
             PartialCompoundNbt nbt = hasEntity ? PartialCompoundNbt.of(rawNbt) : PartialCompoundNbt.empty();

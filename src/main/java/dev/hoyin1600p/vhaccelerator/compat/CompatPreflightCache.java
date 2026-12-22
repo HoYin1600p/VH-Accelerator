@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.minecraftforge.fml.loading.FMLLoader;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -193,7 +194,7 @@ public final class CompatPreflightCache {
                     modVersions
             );
 
-            OwnerResolver resolver = FmlOwnerResolver.from(modList);
+            OwnerResolver resolver = new LazyOwnerResolver(() -> FmlOwnerResolver.from(modList));
             CompatPreflightCache cache = new CompatPreflightCache(cacheFile, envKey, resolver);
             cache.liveJarFingerprints.put(normalizePath(vhaJarPath), vhaJarFp);
             CompatPreflightErrorHandler.setActiveCache(cache);
@@ -371,8 +372,14 @@ public final class CompatPreflightCache {
         persistIfDirty();
     }
 
-    /** Atomically writes the cache file if anything changed during this launch. */
+    /**
+     * Atomically writes the cache file if anything changed during this launch. Called once preflight
+     * finishes, so it also drops the package map, which only scans need.
+     */
     public void persistIfDirty() {
+        if (ownerResolver instanceof LazyOwnerResolver lazy) {
+            lazy.release();
+        }
         if (isPoisoned() || !dirty || cacheFile == null) {
             return;
         }
@@ -622,6 +629,55 @@ public final class CompatPreflightCache {
             LOGGER.debug("Ignoring unreadable or corrupt compatibility preflight cache at {}", cacheFile, corrupt);
             loadedGroups.clear();
             return false;
+        }
+    }
+
+    /** Builds its delegate on the first scanned class, so warm launches never build it. */
+    static final class LazyOwnerResolver implements OwnerResolver {
+        /** Nothing can be proven without a package map, so no group may be cached. */
+        private static final OwnerResolver UNAVAILABLE = new OwnerResolver() {
+            @Override
+            public Path resolveOwningJar(String internalClassName) {
+                return null;
+            }
+
+            @Override
+            public boolean isPackageAmbiguous(String internalClassName) {
+                return true;
+            }
+        };
+
+        private final Supplier<? extends OwnerResolver> factory;
+        private OwnerResolver delegate;
+
+        LazyOwnerResolver(Supplier<? extends OwnerResolver> factory) {
+            this.factory = factory;
+        }
+
+        private synchronized OwnerResolver delegate() {
+            if (delegate == null) {
+                try {
+                    delegate = factory.get();
+                } catch (RuntimeException | LinkageError failure) {
+                    LOGGER.debug("Compatibility preflight package map unavailable; not caching scans", failure);
+                    delegate = UNAVAILABLE;
+                }
+            }
+            return delegate;
+        }
+
+        synchronized void release() {
+            delegate = null;
+        }
+
+        @Override
+        public Path resolveOwningJar(String internalClassName) {
+            return delegate().resolveOwningJar(internalClassName);
+        }
+
+        @Override
+        public boolean isPackageAmbiguous(String internalClassName) {
+            return delegate().isPackageAmbiguous(internalClassName);
         }
     }
 

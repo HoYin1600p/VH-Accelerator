@@ -41,6 +41,7 @@ import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeService;
 import dev.hoyin1600p.vhaccelerator.compat.farsight.FarsightBoundOwner;
 import dev.hoyin1600p.vhaccelerator.concurrent.SharedWorkers;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
+import dev.hoyin1600p.vhaccelerator.mixinmemory.MixinTreeReleaseHook;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiComponent;
@@ -474,6 +475,7 @@ public final class VHAcceleratorClient {
 
         // A launch that joins straight away may never draw the title screen.
         StartupCacheRecoveryLatch.shared().markLaunchComplete();
+        MixinTreeReleaseHook.clientWorldJoined(VHAccelerator.LOGGER);
         if (ServerLoginTimer.markPlayerReady()) {
             return;
         }

@@ -155,6 +155,48 @@ public final class MixinGateRules {
                             && !f.forgetMeChunkLoaded && !f.debugifyLoaded),
             // Core vanilla/Forge memory-leak fixes (Piece 1). Each yields to standalone leak-fix mods
             // that patch the same target.
+            rule(endsWith(".mixin.BlockStateMixin"),
+                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.startup.BlockStateMixinPolicy.shouldWeave(
+                            dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCommonConfig.bool(
+                                    "optimizations", "lazyBlockStateCache", false),
+                            dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCommonConfig.bool(
+                                    "optimizations", "parallelBlockStateInit", false))),
+            rule(endsWith(".backport.modernfix.dfu.NbtUtilsDfuBlastMixin"),
+                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.backport.modernfix.dfu.DfuIdleBlaster.enabled()
+                            && (!f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.dynamic_dfu.DataFixTypesMixin"))),
+            rule(endsWith(".mixin.memory.StringTagDedupMixin"),
+                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.memory.BoundedNbtStringDedup.enabled()),
+            rule(endsWith(".mixin.leaks.TagKeyWeakInternerMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && ForeignOverlapCoordinator.claimSingleMixinAcrossConfigs(
+                                    "tagkey_weak_interner",
+                                    "MemoryLeakFix",
+                                    f.memoryLeakFixLoaded,
+                                    List.of("memoryleakfix.mixins.json", "memoryleakfix-16.mixins.json"),
+                                    "ca.fxco.memoryleakfix.mixin.tagKeyLeak.TagKey_internerMixin")
+                            && ForeignOverlapCoordinator.claimSingleMixin(
+                                    "tagkey_weak_interner",
+                                    "Saturn",
+                                    f.saturnLoaded,
+                                    "saturn.mixins.json",
+                                    "com.abdelaziz.saturn.mixin.leaks.weak_interner.TagKeyMixin")
+                            && !f.allTheLeaksLoaded && !f.putAPlugInItLoaded),
+            rule(endsWith(".mixin.leaks.LivingEntityDamageSourceExpiryMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks && !f.allTheLeaksLoaded),
+            rule(endsWith(".mixin.leaks.DrownedNavigationLeakMixin",
+                            ".mixin.leaks.DrownedNavigationAccessor"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && ForeignOverlapCoordinator.claimSingleMixinAcrossConfigs(
+                                    "drowned_nav_leak",
+                                    "MemoryLeakFix",
+                                    f.memoryLeakFixLoaded,
+                                    List.of("memoryleakfix.mixins.json", "memoryleakfix-16.mixins.json"),
+                                    "ca.fxco.memoryleakfix.mixin.drownedNavigationLeak.Drowned_navigationMixin")
+                            && !f.allTheLeaksLoaded),
             rule(endsWith(".mixin.leaks.EntityTickListLeakMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
@@ -170,6 +212,15 @@ public final class MixinGateRules {
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
                             && !f.memoryLeakFixLoaded && !f.putAPlugInItLoaded),
+            rule(endsWith(".mixin.client.leaks.HugeScreenshotNativeImageMixin"),
+                    (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && ForeignOverlapCoordinator.claimSingleMixinAcrossConfigs(
+                                    "huge_screenshot_leak",
+                                    "MemoryLeakFix",
+                                    f.memoryLeakFixLoaded,
+                                    List.of("memoryleakfix.mixins.json", "memoryleakfix-16.mixins.json"),
+                                    "ca.fxco.memoryleakfix.mixin.hugeScreenshotLeak.Minecraft_screenshotMixin")),
             rule(endsWith(".mixin.client.leaks.TextureUtilBufferLeakMixin"),
                     (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks

@@ -20,15 +20,25 @@ public final class VaultChallengeUnloadEvents {
     }
 
     public static void onWorldUnload(WorldEvent.Unload event) {
-        if (!VHAcceleratorConfig.fixVaultChallengeUnloadHangEnabled()) {
-            return;
-        }
         LevelAccessor world = event.getWorld();
         if (!(world instanceof ServerLevel serverLevel)) {
             return;
         }
         ModList modList = ModList.get();
         if (modList == null || !modList.isLoaded("the_vault")) {
+            return;
+        }
+        if (VHAcceleratorConfig.fixModMemoryLeaksEnabled()) {
+            try {
+                VaultDimensionLeakCleaner.onWorldUnload(serverLevel);
+            } catch (RuntimeException | LinkageError failure) {
+                VHAccelerator.LOGGER.warn(
+                        "[VHA][VaultCompat] Skipped static dimension map cleanup for {}: {}",
+                        serverLevel.dimension().location(),
+                        failure.toString());
+            }
+        }
+        if (!VHAcceleratorConfig.fixVaultChallengeUnloadHangEnabled()) {
             return;
         }
         try {
@@ -42,11 +52,20 @@ public final class VaultChallengeUnloadEvents {
     }
 
     public static void onServerStopped(ServerStoppedEvent event) {
-        if (!VHAcceleratorConfig.fixVaultChallengeUnloadHangEnabled()) {
-            return;
-        }
         ModList modList = ModList.get();
         if (modList == null || !modList.isLoaded("the_vault")) {
+            return;
+        }
+        if (VHAcceleratorConfig.fixModMemoryLeaksEnabled()) {
+            try {
+                VaultDimensionLeakCleaner.onServerStopped();
+            } catch (RuntimeException | LinkageError failure) {
+                VHAccelerator.LOGGER.warn(
+                        "[VHA][VaultCompat] Skipped static dimension map server-stop cleanup: {}",
+                        failure.toString());
+            }
+        }
+        if (!VHAcceleratorConfig.fixVaultChallengeUnloadHangEnabled()) {
             return;
         }
         try {

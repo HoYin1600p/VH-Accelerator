@@ -9,6 +9,7 @@ import dev.hoyin1600p.vhaccelerator.client.cache.persist.PersistentDeferredTopLe
 import dev.hoyin1600p.vhaccelerator.client.compat.buildscape.BuildScapeModelOwnership;
 import dev.hoyin1600p.vhaccelerator.client.compat.ctm.CtmModelBakeOptimizer;
 import dev.hoyin1600p.vhaccelerator.client.diagnostics.DeferredItemModelDiagnostics;
+import dev.hoyin1600p.vhaccelerator.client.model.BakeryRetention;
 import dev.hoyin1600p.vhaccelerator.client.profiling.LaunchTimer;
 import dev.hoyin1600p.vhaccelerator.client.model.parse.ModelGraphLoader;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
@@ -235,6 +236,8 @@ public final class DeferredItemModelBaking {
             ResourceManager resourceManager,
             boolean materialSink
     ) {
+        // A new bakery is loading, so block models may memoize materials again.
+        BakeryRetention.resumeMemoizingForLoad();
         if (!materialSink
                 || resourceManager == null
                 || LaunchTimer.isFinished()
@@ -563,10 +566,12 @@ public final class DeferredItemModelBaking {
         private static final int MAX_MISMATCH_WARNINGS = 16;
 
         private final ResourceManager resourceManager;
-        private final CompletableFuture<PersistentDeferredTopLevelManifest.Manifest>
+        /** Dropped once read, so the parsed manifest is not retained. */
+        private CompletableFuture<PersistentDeferredTopLevelManifest.Manifest>
                 pending;
         private final Set<ResourceLocation> skipped = new LinkedHashSet<>();
-        private final Map<String, List<Material>> certified = new HashMap<>();
+        /** Narrowed to the skipped keys once no more keys can be skipped. */
+        private volatile Map<String, List<Material>> certified = new HashMap<>();
         private final AtomicInteger mismatchWarnings = new AtomicInteger();
         private boolean resolved;
         private boolean warm;
@@ -597,7 +602,8 @@ public final class DeferredItemModelBaking {
             } catch (RuntimeException failure) {
                 manifest = null;
             }
-            fingerprint = ClientAssetFingerprint.current(resourceManager);
+            pending = null;
+            fingerprint =ClientAssetFingerprint.current(resourceManager);
             if (fingerprint == null) {
                 return false;
             }
@@ -691,15 +697,20 @@ public final class DeferredItemModelBaking {
         public UnbakedModel materialNode() {
             skipsClosed = true;
             materialsAdded = true;
-            if (skipped.isEmpty()) {
-                return null;
-            }
+            // First-use loads only verify skipped keys; drop every other entry.
+            Map<String, List<Material>> needed = new HashMap<>();
             Set<Material> union = new LinkedHashSet<>();
             int references = 0;
             for (ResourceLocation location : skipped) {
-                List<Material> materials = certified.get(location.toString());
+                String key = location.toString();
+                List<Material> materials = certified.get(key);
+                needed.put(key, materials);
                 references += materials.size();
                 union.addAll(materials);
+            }
+            certified = needed;
+            if (skipped.isEmpty()) {
+                return null;
             }
             VHAccelerator.LOGGER.info(
                     "Skipped {} certified inventory item top-level model "
@@ -758,6 +769,7 @@ public final class DeferredItemModelBaking {
                 model.getMaterials(getter, new HashSet<>());
             }
             skipped.clear();
+            certified = new HashMap<>();
             return restored;
         }
 

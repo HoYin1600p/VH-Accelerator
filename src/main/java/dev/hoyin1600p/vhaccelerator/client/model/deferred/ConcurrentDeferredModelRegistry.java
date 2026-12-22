@@ -1,13 +1,14 @@
 package dev.hoyin1600p.vhaccelerator.client.model.deferred;
 
 import dev.hoyin1600p.vhaccelerator.client.model.StructurallyVersioned;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.AbstractMap;
 import java.util.AbstractSet;
 import java.util.Collection;
+import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -94,10 +95,15 @@ public final class ConcurrentDeferredModelRegistry<K, V> extends AbstractMap<K, 
         this.baker = Objects.requireNonNull(baker);
         this.listener = Objects.requireNonNull(listener);
         this.fallback = fallback;
-        LinkedHashSet<K> keys = new LinkedHashSet<>(deferredKeys);
-        keys.remove(null);
-        // An eagerly baked entry always wins; the two key sets stay disjoint.
-        keys.removeIf(eager::containsKey);
+        // Unordered and compact: the vanilla registry this replaces is a HashMap.
+        ObjectOpenHashSet<K> keys = new ObjectOpenHashSet<>(deferredKeys.size());
+        for (K key : deferredKeys) {
+            // An eagerly baked entry always wins; the two key sets stay disjoint.
+            if (key != null && !eager.containsKey(key)) {
+                keys.add(key);
+            }
+        }
+        keys.trim();
         this.deferred = keys;
         this.initialDeferred = keys.size();
     }
@@ -639,10 +645,12 @@ public final class ConcurrentDeferredModelRegistry<K, V> extends AbstractMap<K, 
         }
     }
 
-    /** Fail-fast like its backing collections; removal is supported. */
+    /** Fail-fast on structural change; removal is supported. */
     private final class KeyIterator implements Iterator<K> {
         private final Iterator<K> eagerKeys = eager.keySet().iterator();
         private final Iterator<K> deferredKeys = deferred.iterator();
+        /** The fastutil set is not fail-fast itself. */
+        private long expectedVersion = ownVersion;
         private K last;
         private boolean lastDeferred;
         private boolean removable;
@@ -654,6 +662,7 @@ public final class ConcurrentDeferredModelRegistry<K, V> extends AbstractMap<K, 
 
         @Override
         public K next() {
+            checkUnmodified();
             if (eagerKeys.hasNext()) {
                 last = eagerKeys.next();
                 lastDeferred = false;
@@ -674,10 +683,11 @@ public final class ConcurrentDeferredModelRegistry<K, V> extends AbstractMap<K, 
             }
             writeLock.lock();
             try {
+                checkUnmodified();
                 if (lastDeferred) {
                     deferredKeys.remove();
                     resolved.remove(last);
-                    ownVersion++;
+                    expectedVersion = ++ownVersion;
                 } else {
                     eagerKeys.remove();
                 }
@@ -685,6 +695,12 @@ public final class ConcurrentDeferredModelRegistry<K, V> extends AbstractMap<K, 
                 writeLock.unlock();
             }
             removable = false;
+        }
+
+        private void checkUnmodified() {
+            if (expectedVersion != ownVersion) {
+                throw new ConcurrentModificationException();
+            }
         }
     }
 

@@ -5,7 +5,9 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+import org.apache.logging.log4j.LogManager;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -29,8 +31,11 @@ public final class VaultLootCdfLayouts {
      * the same SHA-256 pins that prove 3.21.62 prove it; only the version string differs.
      */
     public static final String SUPPORTED_VERSION_6884 = "1.18.2-3.21.6.6884";
-    private static final java.util.Set<String> SUPPORTED_VERSIONS =
-            java.util.Set.of(SUPPORTED_VERSION, SUPPORTED_VERSION_6884);
+    /** Vault Hunters Remastered; audited as byte-identical to the same pins. */
+    public static final String SUPPORTED_VERSION_REMASTERED_6883 = "1.18.2-20.0.3-remastered.6883";
+    private static final List<String> SUPPORTED_VERSIONS =
+            List.of(SUPPORTED_VERSION, SUPPORTED_VERSION_6884, SUPPORTED_VERSION_REMASTERED_6883);
+    private static final AtomicBoolean REFUSAL_LOGGED = new AtomicBoolean();
     public static final String GROUP = "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.cdf";
     public static final String MIXIN = GROUP + ".TieredLootTableGeneratorEagerCdfMixin";
     /** The dedicated-server lazy, compact distribution lives in its own group: it composes with VHAPI. */
@@ -64,9 +69,21 @@ public final class VaultLootCdfLayouts {
 
     private VaultLootCdfLayouts() { }
 
+    /** One line per launch; the eager and lazy gates both ask. */
+    public static void logRefusalOnce(String version) {
+        if (REFUSAL_LOGGED.compareAndSet(false, true)) {
+            LogManager.getLogger("VH Accelerator").info(
+                    "Vault loot CDF optimizations are not applied: the_vault {} is not a reviewed version", version);
+        }
+    }
+
     /** Raw archive bytes, before transformation: even same-version replacement implementations reject. */
     public static boolean supports(String version, Function<String, byte[]> bytes) {
-        if (version == null || !SUPPORTED_VERSIONS.contains(version)) return false;
+        if (version == null) return false;
+        if (!SUPPORTED_VERSIONS.contains(version)) {
+            logRefusalOnce(version);
+            return false;
+        }
         try {
             byte[] cdf = null;
             for (var entry : HASHES.entrySet()) {
@@ -565,7 +582,7 @@ public final class VaultLootCdfLayouts {
     }
 
     public static Map<String, Object> lazyContract() {
-        return Map.of("modId", "the_vault", "supportedVersions", List.of(SUPPORTED_VERSION, SUPPORTED_VERSION_6884),
+        return Map.of("modId", "the_vault", "supportedVersions", SUPPORTED_VERSIONS,
                 "setting", "compatibility.lazyCompactVaultLootCdf", "settingDefault", true,
                 "sides", List.of("DEDICATED_SERVER"),
                 "competingOwner", "VHAPI may own compute and getProbability and is left untouched; no other owner of compute, "
@@ -577,7 +594,7 @@ public final class VaultLootCdfLayouts {
     }
 
     public static Map<String, Object> contract() {
-        return Map.of("modId", "the_vault", "supportedVersions", List.of(SUPPORTED_VERSION, SUPPORTED_VERSION_6884),
+        return Map.of("modId", "the_vault", "supportedVersions", SUPPORTED_VERSIONS,
                 "setting", "compatibility.optimizeVaultLootCdf", "settingDefault", true,
                 "sides", List.of("CLIENT", "DEDICATED_SERVER"),
                 "competingOwner", "VHAPI presence always yields; reviewed archive/preflight and final method bodies plus standard Mixin ownership; replacements retain original/external behavior",

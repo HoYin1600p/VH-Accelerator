@@ -122,7 +122,7 @@ public final class StructureTemplateFastLoader {
             BlockPos pos = null;
             if (blockNBT.contains("pos", 9)) {
                 ListTag posNBT = blockNBT.getList("pos", 3);
-                pos = new BlockPos(posNBT.getInt(0), posNBT.getInt(1), posNBT.getInt(2));
+                pos = SharedBlockPosTable.get(posNBT.getInt(0), posNBT.getInt(1), posNBT.getInt(2));
             }
 
             boolean hasEntity = blockNBT.contains("nbt", 10);
