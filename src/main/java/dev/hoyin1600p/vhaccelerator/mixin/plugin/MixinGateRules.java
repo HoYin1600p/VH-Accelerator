@@ -160,7 +160,8 @@ public final class MixinGateRules {
                             dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCommonConfig.bool(
                                     "optimizations", "lazyBlockStateCache", false),
                             dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCommonConfig.bool(
-                                    "optimizations", "parallelBlockStateInit", false))),
+                                    "optimizations", "parallelBlockStateInit", false))
+                            ? null : Boolean.FALSE),
             rule(endsWith(".backport.modernfix.dfu.NbtUtilsDfuBlastMixin"),
                     (f, in, n) -> dev.hoyin1600p.vhaccelerator.backport.modernfix.dfu.DfuIdleBlaster.enabled()
                             && (!f.modernFixLoaded
@@ -170,19 +171,11 @@ public final class MixinGateRules {
             rule(endsWith(".mixin.leaks.TagKeyWeakInternerMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
-                            && ForeignOverlapCoordinator.claimSingleMixinAcrossConfigs(
-                                    "tagkey_weak_interner",
-                                    "MemoryLeakFix",
-                                    f.memoryLeakFixLoaded,
-                                    List.of("memoryleakfix.mixins.json", "memoryleakfix-16.mixins.json"),
-                                    "ca.fxco.memoryleakfix.mixin.tagKeyLeak.TagKey_internerMixin")
-                            && ForeignOverlapCoordinator.claimSingleMixin(
-                                    "tagkey_weak_interner",
-                                    "Saturn",
-                                    f.saturnLoaded,
-                                    "saturn.mixins.json",
-                                    "com.abdelaziz.saturn.mixin.leaks.weak_interner.TagKeyMixin")
-                            && !f.allTheLeaksLoaded && !f.putAPlugInItLoaded),
+                            && !f.allTheLeaksLoaded && !f.putAPlugInItLoaded
+                            && ForeignOverlapCoordinator.canApplyWithoutForeignOverlap(
+                                    "memoryleakfix", f.memoryLeakFixLoaded, "TagKey_internerMixin")
+                            && ForeignOverlapCoordinator.canApplyWithoutForeignOverlap(
+                                    "saturn", f.saturnLoaded, "TagKeyMixin")),
             rule(endsWith(".mixin.leaks.LivingEntityDamageSourceExpiryMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks && !f.allTheLeaksLoaded),
@@ -190,13 +183,9 @@ public final class MixinGateRules {
                             ".mixin.leaks.DrownedNavigationAccessor"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
-                            && ForeignOverlapCoordinator.claimSingleMixinAcrossConfigs(
-                                    "drowned_nav_leak",
-                                    "MemoryLeakFix",
-                                    f.memoryLeakFixLoaded,
-                                    List.of("memoryleakfix.mixins.json", "memoryleakfix-16.mixins.json"),
-                                    "ca.fxco.memoryleakfix.mixin.drownedNavigationLeak.Drowned_navigationMixin")
-                            && !f.allTheLeaksLoaded),
+                            && !f.allTheLeaksLoaded
+                            && ForeignOverlapCoordinator.canApplyWithoutForeignOverlap(
+                                    "memoryleakfix", f.memoryLeakFixLoaded, "Drowned_navigationMixin")),
             rule(endsWith(".mixin.leaks.EntityTickListLeakMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
@@ -214,13 +203,7 @@ public final class MixinGateRules {
                             && !f.memoryLeakFixLoaded && !f.putAPlugInItLoaded),
             rule(endsWith(".mixin.client.leaks.HugeScreenshotNativeImageMixin"),
                     (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
-                            && f.fixVanillaAndForgeMemoryLeaks
-                            && ForeignOverlapCoordinator.claimSingleMixinAcrossConfigs(
-                                    "huge_screenshot_leak",
-                                    "MemoryLeakFix",
-                                    f.memoryLeakFixLoaded,
-                                    List.of("memoryleakfix.mixins.json", "memoryleakfix-16.mixins.json"),
-                                    "ca.fxco.memoryleakfix.mixin.hugeScreenshotLeak.Minecraft_screenshotMixin")),
+                            && f.fixVanillaAndForgeMemoryLeaks),
             rule(endsWith(".mixin.client.leaks.TextureUtilBufferLeakMixin"),
                     (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
@@ -352,8 +335,10 @@ public final class MixinGateRules {
                     (f, in, n) -> f.ferriteCoreLoaded
                             && in.vhaOwns(BackportFeature.STATE_DEFINITION_CONSTRUCTION)),
             rule(endsWith(".backport.modernfix.blockstate.AbstractBlockStateCacheMixin"),
-                    (f, in, n) -> !f.modernFixLoaded
-                            || !in.modernFixOptionEnabled("perf.cache_blockstate_cache_arrays.AbstractBlockStateCacheMixin")),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled
+                            && (!f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.cache_blockstate_cache_arrays.AbstractBlockStateCacheMixin"))),
             owned(".backport.modernfix.blockstate.palette.", BackportFeature.COMPACT_PALETTE_VALIDATION),
             owned(".backport.modernfix.network.", BackportFeature.FORGE_HANDSHAKE_BATCHING),
             owned(".backport.modernfix.attribute.", BackportFeature.ATTRIBUTE_SUPPLIER_DEDUPLICATION),
@@ -410,6 +395,7 @@ public final class MixinGateRules {
             owned(".backport.modernfix.model.property.", BackportFeature.BLOCK_PROPERTY_NAME_DEDUPLICATION),
             rule(endsWith(".backport.modernfix.model.MultiVariantMixin"),
                     (f, in, n) -> f.physicalClient
+                            && !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
                             && (!f.modernFixLoaded
                             || (!in.modernFixDynamicResourcesEnabled()
                             && !in.modernFixOptionEnabled("perf.model_optimizations.MultiVariantMixin")))),

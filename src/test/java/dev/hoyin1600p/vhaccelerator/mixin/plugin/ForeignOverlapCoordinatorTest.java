@@ -1,209 +1,131 @@
 package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.objectweb.asm.tree.ClassNode;
-import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
-import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.jar.Attributes;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 class ForeignOverlapCoordinatorTest {
+    @TempDir
+    Path tempDir;
+
     @BeforeEach
     void reset() {
         ForeignOverlapCoordinator.resetForTest();
     }
 
     @Test
-    void removesOnlyTargetMixinAndLeavesSiblingsIntact() {
-        FakePlugin plugin = new FakePlugin();
-        FakeMixinConfig cfg = new FakeMixinConfig(
-                "com.example.mixin",
-                new ArrayList<>(List.of("a.TargetMixin", "b.SiblingMixin")),
-                new ArrayList<>(List.of("c.ClientMixin")),
-                new ArrayList<>(),
-                new FakePluginHandle(plugin),
-                false
-        );
+    void manifestInspectorChecksOnlyRegisteredMixinConfigs() throws Exception {
+        Path jar = tempDir.resolve("memoryleakfix-sim.jar");
+        Manifest manifest = new Manifest();
+        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        manifest.getMainAttributes().put(new Attributes.Name("MixinConfigs"), "memoryleakfix.mixins.json");
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar), manifest)) {
+            writeEntry(out, "memoryleakfix.mixins.json", """
+                    {
+                      "package": "ca.fxco.memoryleakfix.mixin",
+                      "mixins": ["tagKeyLeak.TagKey_internerMixin"]
+                    }
+                    """);
+            // Unregistered legacy config must NOT block VHA's Drowned fix.
+            writeEntry(out, "memoryleakfix-16.mixins.json", """
+                    {
+                      "package": "ca.fxco.memoryleakfix.mixin",
+                      "mixins": ["drownedNavigationLeak.Drowned_navigationMixin"]
+                    }
+                    """);
+        }
 
-        boolean ok = ForeignMixinSuppressor.suppressInConfigObject(
-                "test_feature",
-                "ExampleMod",
-                "example.mixins.json",
-                new FakeConfigWrapper(cfg),
-                "com.example.mixin.a.TargetMixin"
-        );
-
-        assertTrue(ok);
-        assertEquals(List.of("b.SiblingMixin"), cfg.mixinClasses);
-        assertEquals(List.of("c.ClientMixin"), cfg.mixinClassesClient);
-        assertFalse(cfg.plugin.plugin.shouldApplyMixin("net.minecraft.Target", "com.example.mixin.a.TargetMixin"));
-        assertTrue(cfg.plugin.plugin.shouldApplyMixin("net.minecraft.Other", "com.example.mixin.b.SiblingMixin"));
-        assertTrue(ForeignMixinSuppressor.isSuppressed("com.example.mixin.a.TargetMixin"));
+        assertTrue(ForeignManifestInspector.registersMixinInArchive(jar, "TagKey_internerMixin"));
+        assertFalse(ForeignManifestInspector.registersMixinInArchive(jar, "Drowned_navigationMixin"));
+        assertFalse(ForeignManifestInspector.registersMixinInArchive(jar, "NonExistentMixin"));
     }
 
     @Test
-    void accumulatesMultipleSuppressedMixinsOnSamePluginProxy() {
-        FakePlugin plugin = new FakePlugin();
-        FakeMixinConfig cfg = new FakeMixinConfig(
-                "com.example.mixin",
-                new ArrayList<>(List.of("FirstMixin", "SecondMixin", "KeepMixin")),
-                new ArrayList<>(),
-                new ArrayList<>(),
-                new FakePluginHandle(plugin),
-                false
-        );
-        FakeConfigWrapper wrapper = new FakeConfigWrapper(cfg);
+    void manifestInspectorFailsClosedOnMissingOrBrokenArchive() throws Exception {
+        assertTrue(ForeignManifestInspector.registersMixinInArchive(tempDir.resolve("missing.jar"), "AnyMixin"));
 
-        assertTrue(ForeignMixinSuppressor.suppressInConfigObject(
-                "f1", "ExampleMod", "example.mixins.json", wrapper, "com.example.mixin.FirstMixin"));
-        assertTrue(ForeignMixinSuppressor.suppressInConfigObject(
-                "f2", "ExampleMod", "example.mixins.json", wrapper, "com.example.mixin.SecondMixin"));
-
-        assertEquals(List.of("KeepMixin"), cfg.mixinClasses);
-        assertFalse(cfg.plugin.plugin.shouldApplyMixin("T", "com.example.mixin.FirstMixin"));
-        assertFalse(cfg.plugin.plugin.shouldApplyMixin("T", "com.example.mixin.SecondMixin"));
-        assertTrue(cfg.plugin.plugin.shouldApplyMixin("T", "com.example.mixin.KeepMixin"));
+        Path broken = tempDir.resolve("broken.jar");
+        Manifest manifest = new Manifest();
+        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        manifest.getMainAttributes().put(new Attributes.Name("MixinConfigs"), "missing.mixins.json");
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(broken), manifest)) {
+            writeEntry(out, "other.txt", "hello");
+        }
+        assertTrue(ForeignManifestInspector.registersMixinInArchive(broken, "AnyMixin"));
     }
 
     @Test
-    void failsClosedWhenConfigAlreadyPrepared() {
-        FakePlugin plugin = new FakePlugin();
-        FakeMixinConfig cfg = new FakeMixinConfig(
-                "com.example.mixin",
-                new ArrayList<>(List.of("TargetMixin", "SiblingMixin")),
-                new ArrayList<>(),
-                new ArrayList<>(),
-                new FakePluginHandle(plugin),
-                true
-        );
+    void canaryOverrideAcceptsExactOptionAndRejectsParentGroupFallback() {
+        FakeOption exact = new FakeOption("mixin.entity.inactive_navigations");
+        FakeConfig exactCfg = new FakeConfig(exact, "entity.inactive_navigations.Target");
+        assertTrue(ForeignOverlapCoordinator.overrideExactOption(
+                "inactive_navigations", "entity.inactive_navigations", exactCfg, "Canary"));
+        assertTrue(exact.overridden);
+        assertFalse(exact.overrideValue);
+        assertEquals("vhaccelerator", exact.overrideMod);
 
-        boolean ok = ForeignMixinSuppressor.suppressInConfigObject(
-                "test_feature",
-                "ExampleMod",
-                "example.mixins.json",
-                new FakeConfigWrapper(cfg),
-                "com.example.mixin.TargetMixin"
-        );
-
-        assertFalse(ok);
-        assertEquals(List.of("TargetMixin", "SiblingMixin"), cfg.mixinClasses);
-        assertTrue(cfg.plugin.plugin.shouldApplyMixin("T", "com.example.mixin.TargetMixin"));
+        FakeOption parent = new FakeOption("mixin.entity");
+        FakeConfig parentCfg = new FakeConfig(parent, "entity.inactive_navigations.Target");
+        assertFalse(ForeignOverlapCoordinator.overrideExactOption(
+                "inactive_navigations", "entity.inactive_navigations", parentCfg, "Canary"));
+        assertFalse(parent.overridden);
     }
 
     @Test
-    void handlesImmutableMixinListsSafely() {
-        FakeMixinConfig cfg = new FakeMixinConfig(
-                "com.example.mixin",
-                List.of("OnlyTargetMixin", "SiblingMixin"),
-                List.of(),
-                List.of(),
-                null,
-                false
-        );
-
-        boolean ok = ForeignMixinSuppressor.suppressInConfigObject(
-                "test_feature",
-                "ExampleMod",
-                "example.mixins.json",
-                new FakeConfigWrapper(cfg),
-                "com.example.mixin.OnlyTargetMixin"
-        );
-
-        assertTrue(ok);
-        assertEquals(List.of("SiblingMixin"), cfg.mixinClasses);
+    void canApplyWithoutForeignOverlapReturnsTrueWhenModNotLoaded() {
+        assertTrue(ForeignOverlapCoordinator.canApplyWithoutForeignOverlap(
+                "memoryleakfix", false, "TagKey_internerMixin"));
     }
 
-    @Test
-    void returnsFalseWhenTargetMixinAbsent() {
-        FakeMixinConfig cfg = new FakeMixinConfig(
-                "com.example.mixin",
-                new ArrayList<>(List.of("OtherMixin")),
-                new ArrayList<>(),
-                new ArrayList<>(),
-                null,
-                false
-        );
-
-        boolean ok = ForeignMixinSuppressor.suppressInConfigObject(
-                "test_feature",
-                "ExampleMod",
-                "example.mixins.json",
-                new FakeConfigWrapper(cfg),
-                "com.example.mixin.MissingMixin"
-        );
-
-        assertFalse(ok);
-        assertEquals(List.of("OtherMixin"), cfg.mixinClasses);
+    private static void writeEntry(JarOutputStream out, String name, String content) throws Exception {
+        out.putNextEntry(new JarEntry(name));
+        out.write(content.getBytes(StandardCharsets.UTF_8));
+        out.closeEntry();
     }
 
-    @Test
-    void claimSingleMixinYieldsWhenModLoadedAndConfigAbsent() {
-        assertTrue(ForeignOverlapCoordinator.claimSingleMixin(
-                "test_feature", "ExampleMod", false, "nonexistent.mixins.json", "com.example.Missing"));
-        assertFalse(ForeignOverlapCoordinator.claimSingleMixin(
-                "test_feature", "ExampleMod", true, "nonexistent.mixins.json", "com.example.Missing"));
-        assertFalse(ForeignOverlapCoordinator.claimSingleMixin(
-                "test_feature", "ExampleMod", true, "nonexistent.mixins.json", "com.example.Missing"));
-    }
+    public static final class FakeOption {
+        private final String name;
+        boolean overridden;
+        boolean overrideValue = true;
+        String overrideMod;
 
-    private static final class FakeConfigWrapper {
-        @SuppressWarnings("unused")
-        private final FakeMixinConfig config;
+        FakeOption(String name) {
+            this.name = name;
+        }
 
-        FakeConfigWrapper(FakeMixinConfig config) {
-            this.config = config;
+        public String getName() {
+            return name;
+        }
+
+        public void addModOverride(boolean value, String modId) {
+            this.overridden = true;
+            this.overrideValue = value;
+            this.overrideMod = modId;
         }
     }
 
-    private static final class FakePluginHandle {
-        private IMixinConfigPlugin plugin;
+    public static final class FakeConfig {
+        private final FakeOption option;
+        private final String expectedProbe;
 
-        FakePluginHandle(IMixinConfigPlugin plugin) {
-            this.plugin = plugin;
+        FakeConfig(FakeOption option, String expectedProbe) {
+            this.option = option;
+            this.expectedProbe = expectedProbe;
         }
-    }
 
-    private static final class FakeMixinConfig {
-        @SuppressWarnings("unused")
-        private final String mixinPackage;
-        private List<String> mixinClasses;
-        private List<String> mixinClassesClient;
-        @SuppressWarnings("unused")
-        private List<String> mixinClassesServer;
-        private final FakePluginHandle plugin;
-        @SuppressWarnings("unused")
-        private final boolean prepared;
-
-        FakeMixinConfig(
-                String mixinPackage,
-                List<String> mixinClasses,
-                List<String> mixinClassesClient,
-                List<String> mixinClassesServer,
-                FakePluginHandle plugin,
-                boolean prepared
-        ) {
-            this.mixinPackage = mixinPackage;
-            this.mixinClasses = mixinClasses;
-            this.mixinClassesClient = mixinClassesClient;
-            this.mixinClassesServer = mixinClassesServer;
-            this.plugin = plugin;
-            this.prepared = prepared;
+        public FakeOption getEffectiveOptionForMixin(String mixinName) {
+            return expectedProbe.equals(mixinName) ? option : null;
         }
-    }
-
-    private static final class FakePlugin implements IMixinConfigPlugin {
-        @Override public void onLoad(String mixinPackage) {}
-        @Override public String getRefMapperConfig() { return null; }
-        @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) { return true; }
-        @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
-        @Override public List<String> getMixins() { return List.of(); }
-        @Override public void preApply(String t, ClassNode c, String m, IMixinInfo i) {}
-        @Override public void postApply(String t, ClassNode c, String m, IMixinInfo i) {}
     }
 }

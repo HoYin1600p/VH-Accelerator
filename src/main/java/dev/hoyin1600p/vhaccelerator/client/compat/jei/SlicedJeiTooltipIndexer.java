@@ -22,7 +22,8 @@ import net.minecraftforge.event.TickEvent;
  * Spreads JEI's tooltip search prefix over render frames while every other
  * prefix is built immediately. Vault Hunters tooltips may only be evaluated on
  * the render thread, so every method here must be called from it and nothing
- * is handed to a worker.
+ * is handed to a worker. {@code #} tooltip queries populate progressively over
+ * roughly 0.5–1.5 s of render-thread slices after join.
  */
 public final class SlicedJeiTooltipIndexer {
     static final long FRAME_BUDGET_NANOS = 6_000_000L;
@@ -120,11 +121,6 @@ public final class SlicedJeiTooltipIndexer {
         }
         active = stage;
         VHAccelerator.LOGGER.info("Queued the {} for {} ingredients", label, queued);
-    }
-
-    /** Completes any queued tooltips now, for callers that need the full index. */
-    public static void flushPending() {
-        drain(Long.MAX_VALUE);
     }
 
     private static void onRenderTick(TickEvent.RenderTickEvent event) {

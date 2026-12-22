@@ -603,7 +603,7 @@ public final class DeferredItemModelBaking {
                 manifest = null;
             }
             pending = null;
-            fingerprint =ClientAssetFingerprint.current(resourceManager);
+            fingerprint = ClientAssetFingerprint.current(resourceManager);
             if (fingerprint == null) {
                 return false;
             }

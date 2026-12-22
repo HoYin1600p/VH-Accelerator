@@ -1,6 +1,6 @@
 package dev.hoyin1600p.vhaccelerator.mixin.compat.vhapi;
 
-import dev.hoyin1600p.vhaccelerator.client.compat.vhapi.VhapiSyncSupport;
+import dev.hoyin1600p.vhaccelerator.compat.vhapi.VhapiServerLoadState;
 import java.util.Map;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -30,6 +30,6 @@ public abstract class VhapiDataLoaderHookMixin {
             ProfilerFiller profiler,
             CallbackInfo callback
     ) {
-        VhapiSyncSupport.markServerConfigsLoaded();
+        VhapiServerLoadState.markServerConfigsLoaded();
     }
 }

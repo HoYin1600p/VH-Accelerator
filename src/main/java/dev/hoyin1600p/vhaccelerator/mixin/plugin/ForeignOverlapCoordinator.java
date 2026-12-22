@@ -3,41 +3,34 @@ package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraftforge.fml.loading.LoadingModList;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import net.minecraftforge.fml.loading.LoadingModList;
 
 /**
- * Coordinates surgical per-feature overlap blocking against other optimization
- * mods. Prefers official per-option override APIs (ModernFix, Canary/Radium/
- * Lithium) and falls back to {@link ForeignMixinSuppressor} strictly for
- * verified self-contained single mixins. Always fails closed (returns
- * {@code false}) so VHA yields its own overlapping mixin rather than crashing
- * or disabling unrelated optimizations in the other mod.
+ * Coordinates safe, side-effect-free overlap handling against other optimization
+ * mods. Prefers official per-option override APIs (Canary/Lithium/Radium) with
+ * exact option-name verification, and uses {@link ForeignManifestInspector} to
+ * verify whether a foreign mod's active {@code MixinConfigs} actually register
+ * an overlapping mixin. Always fails closed (returns {@code false}) so VHA
+ * yields cleanly rather than crashing or disabling unrelated foreign features.
  */
 public final class ForeignOverlapCoordinator {
     private static final Logger LOGGER = LogManager.getLogger("VH Accelerator");
-
-    /** Known CaffeineMC (Canary / Radium / Lithium) mixin config classes on Forge 1.18.2. */
-    private static final List<String> CAFFEINE_CONFIG_CLASSES = List.of(
-            "com.abdelaziz.canary.common.config.CanaryConfig",
-            "me.jellysquid.mods.lithium.common.config.LithiumConfig",
-            "me.jellysquid.mods.lithium.common.config.LithiumMixinConfig"
-    );
-
     private static final Map<String, Boolean> CLAIM_RESULTS = new ConcurrentHashMap<>();
 
     private ForeignOverlapCoordinator() {
     }
 
     /**
-     * Claims a CaffeineMC (Canary / Radium / Lithium) option override via
-     * {@code addModOverride(false, "vhaccelerator")}. Returns {@code true} if
-     * none of those mods is loaded or the exact option was overridden; returns
-     * {@code false} if the mod is loaded and the override failed (fail-closed).
+     * Claims a CaffeineMC (Canary / Lithium / Radium) option override via
+     * {@code addModOverride(false, "vhaccelerator")} using the exact target
+     * rule name {@code "mixin." + optionKey}. Returns {@code true} if none of
+     * those mods is loaded or the exact option was overridden; returns
+     * {@code false} (fail-closed) on Compare Mode, missing API, or parent-group
+     * fallback (never disables an entire group like {@code mixin.entity}).
      */
     public static boolean claimCaffeineOption(String featureId, String optionKey, boolean modLoaded) {
         if (!modLoaded) {
@@ -51,74 +44,20 @@ public final class ForeignOverlapCoordinator {
     }
 
     /**
-     * Attempts to suppress a single self-contained foreign mixin from
-     * {@code configName}. Returns {@code true} if {@code modLoaded} is false,
-     * the config isn't present, or suppression succeeded. Returns {@code false}
-     * (fail-closed) when {@code modLoaded} is true and the config IS present
-     * (or Compare Mode is active) yet suppression could not safely succeed.
+     * Returns {@code true} iff {@code modLoaded} is false or {@code modId}'s
+     * manifest-registered {@code MixinConfigs} do NOT actively register any
+     * mixin matching {@code foreignMixinSuffix}. Side-effect-free and
+     * fail-closed (returns {@code false} when inspection fails).
      */
-    public static boolean claimSingleMixin(
-            String featureId,
-            String modLabel,
+    public static boolean canApplyWithoutForeignOverlap(
+            String modId,
             boolean modLoaded,
-            String configName,
-            String targetMixinFullName
+            String foreignMixinSuffix
     ) {
         if (!modLoaded) {
             return true;
         }
-        if (BootstrapCompareMode.enabled()) {
-            return false;
-        }
-        String cacheKey = "mixin:" + configName + ":" + targetMixinFullName;
-        Boolean cached = CLAIM_RESULTS.get(cacheKey);
-        if (Boolean.TRUE.equals(cached)) {
-            return true;
-        }
-        if (!ForeignMixinSuppressor.isConfigPresent(configName)) {
-            // Do not cache false while the config is absent: it may register after VHA's onLoad().
-            return false;
-        }
-        if (Boolean.FALSE.equals(cached)) {
-            return false;
-        }
-        boolean result = ForeignMixinSuppressor.suppressMixin(featureId, modLabel, configName, targetMixinFullName);
-        CLAIM_RESULTS.put(cacheKey, result);
-        return result;
-    }
-
-    /**
-     * Variant for when a mod ships multiple possible configs (e.g. MemoryLeakFix
-     * ships {@code memoryleakfix.mixins.json} and {@code memoryleakfix-16.mixins.json}).
-     * Every matching config containing the target mixin must be suppressed cleanly.
-     */
-    public static boolean claimSingleMixinAcrossConfigs(
-            String featureId,
-            String modLabel,
-            boolean modLoaded,
-            List<String> configNames,
-            String targetMixinFullName
-    ) {
-        if (!modLoaded) {
-            return true;
-        }
-        if (BootstrapCompareMode.enabled()) {
-            return false;
-        }
-        boolean foundAnyConfig = false;
-        boolean suppressedAny = false;
-        for (String configName : configNames) {
-            if (ForeignMixinSuppressor.isConfigPresent(configName)) {
-                foundAnyConfig = true;
-                if (ForeignMixinSuppressor.suppressMixin(featureId, modLabel, configName, targetMixinFullName)) {
-                    suppressedAny = true;
-                }
-            }
-        }
-        if (!foundAnyConfig) {
-            return false;
-        }
-        return suppressedAny || ForeignMixinSuppressor.isSuppressed(targetMixinFullName);
+        return !ForeignManifestInspector.registersMixin(modId, foreignMixinSuffix);
     }
 
     /** Null-safe early mod-presence check safe during unit tests and early mixin loading. */
@@ -134,52 +73,98 @@ public final class ForeignOverlapCoordinator {
     /** Test-only reset. */
     static void resetForTest() {
         CLAIM_RESULTS.clear();
-        ForeignMixinSuppressor.resetForTest();
+        ForeignManifestInspector.resetForTest();
+    }
+
+    /**
+     * Package-private testable override routine accepting any config instance
+     * exposing {@code getEffectiveOptionForMixin(String)} returning an option
+     * with {@code getName()} and {@code addModOverride(boolean, String)}.
+     */
+    static boolean overrideExactOption(String featureId, String optionKey, Object configInstance, String ownerLabel) {
+        if (configInstance == null) {
+            return false;
+        }
+        String expectedRuleName = optionKey.startsWith("mixin.") ? optionKey : "mixin." + optionKey;
+        String probeMixin = (optionKey.startsWith("mixin.") ? optionKey.substring("mixin.".length()) : optionKey)
+                + ".Target";
+        try {
+            Method getOption = configInstance.getClass().getMethod("getEffectiveOptionForMixin", String.class);
+            Object opt = getOption.invoke(configInstance, probeMixin);
+            if (opt == null) {
+                return false;
+            }
+            Method getName = opt.getClass().getMethod("getName");
+            Object resolvedName = getName.invoke(opt);
+            if (!expectedRuleName.equals(resolvedName)) {
+                LOGGER.warn(
+                        "Refusing to override {} option {} for {}: resolved to {} (expected {})",
+                        ownerLabel,
+                        optionKey,
+                        featureId,
+                        resolvedName,
+                        expectedRuleName
+                );
+                return false;
+            }
+            Method override = opt.getClass().getMethod("addModOverride", boolean.class, String.class);
+            override.invoke(opt, false, "vhaccelerator");
+            LOGGER.info(
+                    "VH Accelerator claimed {} by overriding exact option {} in {} (leaving sibling options active)",
+                    featureId,
+                    expectedRuleName,
+                    ownerLabel
+            );
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            LOGGER.debug(
+                    "Could not override exact option {} on {} for {}",
+                    expectedRuleName,
+                    ownerLabel,
+                    featureId,
+                    failure
+            );
+            return false;
+        }
     }
 
     private static boolean tryOverrideCaffeineOption(String featureId, String optionKey) {
         ClassLoader loader = ForeignOverlapCoordinator.class.getClassLoader();
-        for (String clsName : CAFFEINE_CONFIG_CLASSES) {
-            try {
-                Class<?> cfgClass = Class.forName(clsName, false, loader);
-                Object instance = null;
-                try {
-                    Method getInstance = cfgClass.getMethod("getInstance");
-                    instance = getInstance.invoke(null);
-                } catch (NoSuchMethodException ignored) {
-                    Field f = cfgClass.getDeclaredField("instance");
-                    f.setAccessible(true);
-                    instance = f.get(null);
-                }
-                if (instance == null) {
-                    continue;
-                }
-                Method getOption = instance.getClass().getMethod("getEffectiveOptionForMixin", String.class);
-                Object opt = getOption.invoke(instance, optionKey);
-                if (opt == null) {
-                    continue;
-                }
-                Method override = opt.getClass().getMethod("addModOverride", boolean.class, String.class);
-                override.invoke(opt, false, "vhaccelerator");
-                LOGGER.info(
-                        "VH Accelerator claimed {} by overriding option {} in {} (leaving the rest active)",
-                        featureId,
-                        optionKey,
-                        clsName
-                );
-                return true;
-            } catch (ClassNotFoundException ignored) {
-                // Try next known CaffeineMC config class.
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
-                LOGGER.debug(
-                        "Could not override CaffeineMC option {} on {} for {}",
-                        optionKey,
-                        clsName,
-                        featureId,
-                        failure
-                );
+        // Canary 0.2.x/0.3.x exposes public static Canary.CONFIG.
+        Object canaryConfig = readStaticField(loader, "com.abdelaziz.canary.common.Canary", "CONFIG");
+        if (canaryConfig != null) {
+            return overrideExactOption(featureId, optionKey, canaryConfig, "Canary");
+        }
+        // Fallback for Lithium / Radium ports exposing getInstance() on their config class.
+        for (String clsName : new String[]{
+                "me.jellysquid.mods.lithium.common.config.LithiumConfig",
+                "me.jellysquid.mods.lithium.common.config.LithiumMixinConfig"
+        }) {
+            Object cfg = invokeStaticGetter(loader, clsName, "getInstance");
+            if (cfg != null) {
+                return overrideExactOption(featureId, optionKey, cfg, clsName);
             }
         }
         return false;
+    }
+
+    private static Object readStaticField(ClassLoader loader, String className, String fieldName) {
+        try {
+            Class<?> type = Class.forName(className, false, loader);
+            Field field = type.getField(fieldName);
+            return field.get(null);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private static Object invokeStaticGetter(ClassLoader loader, String className, String methodName) {
+        try {
+            Class<?> type = Class.forName(className, false, loader);
+            Method method = type.getMethod(methodName);
+            return method.invoke(null);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return null;
+        }
     }
 }

@@ -13,6 +13,7 @@
 package dev.hoyin1600p.vhaccelerator.mixin.backport.modernfix.model;
 
 import com.mojang.datafixers.util.Pair;
+import dev.hoyin1600p.vhaccelerator.client.VHAcceleratorClientConfig;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.Collection;
 import java.util.List;
@@ -36,6 +37,9 @@ public abstract class MultiVariantMixin {
             Set<Pair<String, String>> missingTextures,
             CallbackInfoReturnable<Collection<Material>> callback
     ) {
+        if (!VHAcceleratorClientConfig.optimizationsEnabled()) {
+            return;
+        }
         List<Variant> variants = ((MultiVariant) (Object) this).getVariants();
         if (variants.size() == 1) {
             // Copied: vanilla hands every caller its own set.

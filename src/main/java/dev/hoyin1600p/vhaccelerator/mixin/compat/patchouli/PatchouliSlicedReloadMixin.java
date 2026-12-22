@@ -74,6 +74,7 @@ public abstract class PatchouliSlicedReloadMixin {
             }
 
             reloadBuiltinFlags.invoke(null);
+            PatchouliReloadSlicer.beginReload(ClientWorkSession.current());
             for (Object book : toReload) {
                 PatchouliReloadSlicer.enqueue(() -> {
                     try {
