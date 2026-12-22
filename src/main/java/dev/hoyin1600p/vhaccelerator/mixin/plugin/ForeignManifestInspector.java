@@ -55,7 +55,7 @@ public final class ForeignManifestInspector {
             return true;
         }
         if (modList == null) {
-            return false;
+            return true;
         }
         var modFileInfo = modList.getModFileById(modId);
         if (modFileInfo == null) {

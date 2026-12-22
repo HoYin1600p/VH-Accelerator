@@ -15,7 +15,7 @@ import java.util.function.Predicate;
 public final class NettyFlushConsolidationSupport {
     static final String OPT_IN_PROPERTY = "vhaccelerator.nettyFlushConsolidation";
     static final String HANDLER_NAME = "vhaccelerator_flush_consolidation";
-    private static final List<String> YIELD_TO = List.of("krypton", "pluto", "connectivity", "ambassador");
+    private static final List<String> YIELD_TO = List.of("krypton", "kryptonreforged", "pluto", "connectivity", "ambassador");
 
     private NettyFlushConsolidationSupport() {
     }

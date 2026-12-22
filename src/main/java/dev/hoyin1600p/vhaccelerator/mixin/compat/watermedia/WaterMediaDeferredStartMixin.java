@@ -17,7 +17,7 @@ public abstract class WaterMediaDeferredStartMixin {
             require = 0,
             remap = false
     )
-    private static void vha$startWaterMedia(@Coerce Object waterMedia) {
+    private void vha$startWaterMedia(@Coerce Object waterMedia) {
         WaterMediaStart.run(waterMedia);
     }
 }

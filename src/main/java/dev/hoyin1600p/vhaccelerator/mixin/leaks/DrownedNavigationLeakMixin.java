@@ -17,8 +17,14 @@ public abstract class DrownedNavigationLeakMixin {
     private void vhaccelerator$stopDrownedNavigations(CallbackInfo callback) {
         if ((Object) this instanceof Drowned drowned) {
             DrownedNavigationAccessor accessor = (DrownedNavigationAccessor) drowned;
-            accessor.vhaccelerator$getWaterNavigation().stop();
-            accessor.vhaccelerator$getGroundNavigation().stop();
+            var waterNav = accessor.vhaccelerator$getWaterNavigation();
+            if (waterNav != null) {
+                waterNav.stop();
+            }
+            var groundNav = accessor.vhaccelerator$getGroundNavigation();
+            if (groundNav != null) {
+                groundNav.stop();
+            }
         }
     }
 }

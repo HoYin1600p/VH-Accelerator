@@ -101,8 +101,6 @@ informed clean-room or MIT/LGPL-3.0-or-later adaptations in `1.5.0-perf`:
   blocked rigid jigsaw early-skip pattern (`JigsawBoxOctreeMixin`).
 - **AllTheLeaks** (`MIT`, `pietro-lopes/AllTheLeaks`): static leak cleanup
   discovery targets (`ModStaticLeakCleaner`, `FakePlayerAdvancementsCleanup`).
-- **Ksyxis** (`MIT`, `VidTu/Ksyxis`): opt-in spawn-chunk bypass design
-  (`SpawnChunkBypassMixin`).
 - **Krypton Reforged** (`MIT`, `txnimc/KryptonReforged`): Netty
   `FlushConsolidationHandler` pipeline pattern (`NettyFlushConsolidationSupport`).
 

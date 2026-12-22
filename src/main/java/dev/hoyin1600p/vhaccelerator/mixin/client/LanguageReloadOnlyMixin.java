@@ -12,9 +12,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(LanguageSelectScreen.class)
 public abstract class LanguageReloadOnlyMixin {
     @Redirect(
-            method = "lambda$init$0",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/client/Minecraft;reloadResourcePacks()Ljava/util/concurrent/CompletableFuture;"),
+            method = "m_96098_(Lnet/minecraft/client/gui/components/Button;)V",
+            remap = false,
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/Minecraft;m_91391_()Ljava/util/concurrent/CompletableFuture;",
+                    remap = false
+            ),
             require = 0
     )
     private CompletableFuture<Void> vhaccelerator$reloadLanguageOnly(Minecraft minecraft) {

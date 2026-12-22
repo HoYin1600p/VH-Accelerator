@@ -41,8 +41,8 @@ public abstract class NamespacedHolderHelperGrowthMixin {
             return;
         }
 
-        int capacity = Integer.highestOneBit(requestedSize);
-        if (capacity != requestedSize) {
+        int capacity = requestedSize >= (1 << 30) ? requestedSize : Integer.highestOneBit(requestedSize);
+        if (capacity < requestedSize) {
             capacity <<= 1;
         }
         ((ObjectArrayList<?>) list).ensureCapacity(capacity);

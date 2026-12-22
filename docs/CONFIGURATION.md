@@ -21,12 +21,8 @@ opted in with a `-D` JVM flag (and are bypassed in Compare Mode where noted):
 | `-Dvhaccelerator.deferWaterMediaStart=true` | `false` | Runs `WaterMedia.start()` on a background daemon thread. |
 | `-Dvhaccelerator.suppressDhExplicitGc=true` | `false` | Redirects Distant Horizons `SharedApi` `System.gc()` calls to a no-op. |
 | `-Dvhaccelerator.limitBackgroundWorkers=true` | `false` | Caps Minecraft background worker threads to `max(1, processors - 3)`. |
-| `-Dvhaccelerator.cacheAtlasRects=true` | `false` | Selective `AtlasRectCache` helper for atlas packing rects (no baked models). |
-| `-Dvhaccelerator.reuseServerPack=true` | `false` | Reuses matching server resource-pack SHA-1 across proxy switches/rejoins. |
-| `-Dvhaccelerator.scopedRefmapIndex=true` | `false` | Scoped read-only refmap lookup cache inside VHA's plugin (no JVM arg mutation). |
 | `-Dvhaccelerator.asyncLogWrapper=true` | `false` | Wraps stock Log4j2 file appenders in a bounded non-blocking `AsyncAppender` with crash flush (no Disruptor shading). |
-| `-Dvhaccelerator.skipSpawnChunks=true` | `false` | Skips initial spawn-chunk pre-generation while restoring `/forceload` tickets (yields to Fastload/Ksyxis). |
-| `-Dvhaccelerator.nettyFlushConsolidation=true` | `false` | Adds Netty's `FlushConsolidationHandler(256, true)` (yields to Krypton, Pluto, Connectivity, Ambassador). |
+| `-Dvhaccelerator.nettyFlushConsolidation=true` | `false` | Adds Netty's `FlushConsolidationHandler(256, true)` (yields to Krypton, Krypton Reforged, Pluto, Connectivity, Ambassador). |
 
 Commands save their common diagnostic setting immediately. Other file edits
 should be made while the game is stopped, followed by a restart.

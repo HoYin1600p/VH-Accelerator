@@ -16,11 +16,14 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(TextureAtlas.class)
 public abstract class SpriteMipmapParallelMixin {
     @ModifyArg(
-            method = "lambda$getLoadedSprites$4",
-            at = @At(value = "INVOKE",
+            method = "m_174698_(ILjava/util/Queue;Ljava/util/List;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/client/renderer/texture/TextureAtlasSprite$Info;IIII)V",
+            remap = false,
+            at = @At(
+                    value = "INVOKE",
                     target = "Ljava/util/concurrent/CompletableFuture;runAsync(Ljava/lang/Runnable;"
                             + "Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;",
-                    remap = false),
+                    remap = false
+            ),
             index = 1,
             require = 0
     )

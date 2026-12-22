@@ -110,6 +110,10 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
                     "mixin.perf.dynamic_resources"
             );
         }
+        // Claim overlapping CaffeineMC options strictly inside onLoad() before any
+        // foreign mixin config calls shouldApplyMixin (fails closed if API is unavailable).
+        dev.hoyin1600p.vhaccelerator.mixin.plugin.ForeignOverlapCoordinator
+                .claimInactiveNavigationsIfEnabled(facts);
         if (facts.modernFixLoaded
                 && !BootstrapCompareMode.enabled()
                 && BootstrapBackportConfig.enabled(

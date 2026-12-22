@@ -63,6 +63,9 @@ public abstract class LockFreeStructureManagerMixin {
             return loaded;
         }
         Object published = repository.putIfAbsent(location, loaded);
+        if (published == null && this.resourceManager != managerAtStart) {
+            repository.remove(location, loaded);
+        }
         return published != null ? published : loaded;
     }
 }

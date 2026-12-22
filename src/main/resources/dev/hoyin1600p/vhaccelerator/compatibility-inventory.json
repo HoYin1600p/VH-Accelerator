@@ -73,8 +73,8 @@
       ],
       "gatePolicy": {
         "classSha256": {
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433"
         },
         "competingOwner": "VHAPI presence always yields; reviewed archive/preflight and final method bodies plus standard Mixin ownership; replacements retain original/external behavior",
@@ -82,8 +82,8 @@
           "CDF.compute HEAD; constructor still eagerly assigns complete map on servers"
         ],
         "methodStructureSha256": {
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae"
         },
         "modId": "the_vault",
@@ -561,8 +561,8 @@
       ],
       "gatePolicy": {
         "classSha256": {
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "66b88fdad6a869c93cec46f6ca414345477e61a238b4669dba90adb7dd70653d",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "d907314fe4d67f9c536b9450ec09b73d2626cbd44edddf407a6903bf518fd96c",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "ea057f760aead50841db6f675b7b8a108f2ff38dcc07d0b98abaed1132aaa433"
         },
         "competingOwner": "VHAPI may own compute and getProbability and is left untouched; no other owner of compute, getProbability, the constructor, get or getMap; reviewed archive, preflight and final method bodies",
@@ -570,8 +570,8 @@
           "CDF.\u003cinit\u003e redirect of compute() (deferred to first use); CDF.get HEAD; CDF.getMap HEAD"
         ],
         "methodStructureSha256": {
-          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDFKey": "954cfdc879ae4e8734ac5fe6626125fd8dfb7ac33ce9f6b8042ea58fcdcc60fc",
+          "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator$CDF": "b0619656149f078182f1920bc2e744960880e80c40af6fc18fdc8d9afbcc5c3c",
           "iskallia/vault/core/world/loot/generator/TieredLootTableGenerator": "fd7056f5cce0f11d5662015844138bd2dec629114a1248721d7a233a4cca7dae"
         },
         "modId": "the_vault",
@@ -38359,7 +38359,7 @@
     }
   },
   "gatePolicySourceSha256": {
-    "MixinGateRules.java": "8c8fb1f9d5c5b69a808ba788f10c3aab460a27f750404b1fd19d866002fc0d82",
+    "MixinGateRules.java": "320153ee34cda23bbbda5bf48caa33d3d902855932442cfac28150006090747d",
     "GateFactsDiscovery.java": "b7b7ec4a3dfb643ed563f4d1c64e612e540f4d56e5c47ab7007122fd784b518a",
     "LiveGateInputs.java": "f272c807b5038519177302cea5f72e3808d8c6c3cdc476b8d617fd24c30312f8"
   },

@@ -25,14 +25,33 @@ public final class ForeignOverlapCoordinator {
     }
 
     /**
+     * {@code onLoad()} helper inside {@code mixin.plugin} so {@link GateFacts}
+     * fields stay package-private. Claims Canary/Radium/Lithium's exact
+     * {@code mixin.entity.inactive_navigations} option before any foreign
+     * mixin config calls {@code shouldApplyMixin}.
+     */
+    public static void claimInactiveNavigationsIfEnabled(GateFacts facts) {
+        if (facts != null
+                && facts.modListKnown
+                && !facts.modDiscoveryFailed
+                && facts.optimizeServerTick
+                && (facts.canaryLoaded || facts.radiumLoaded || facts.lithiumLoaded)) {
+            claimCaffeineOptionAtLoad("inactive_navigations", "entity.inactive_navigations", true);
+        }
+    }
+
+    /**
      * Claims a CaffeineMC (Canary / Lithium / Radium) option override via
      * {@code addModOverride(false, "vhaccelerator")} using the exact target
-     * rule name {@code "mixin." + optionKey}. Returns {@code true} if none of
-     * those mods is loaded or the exact option was overridden; returns
-     * {@code false} (fail-closed) on Compare Mode, missing API, or parent-group
-     * fallback (never disables an entire group like {@code mixin.entity}).
+     * rule name {@code "mixin." + optionKey}. Must run ONLY during
+     * {@code IMixinConfigPlugin.onLoad()} so the override is recorded before
+     * any foreign mixin config calls {@code shouldApplyMixin}. Returns
+     * {@code true} if none of those mods is loaded or the exact option was
+     * overridden; returns {@code false} (fail-closed) on Compare Mode, missing
+     * API, or parent-group fallback (never disables an entire group like
+     * {@code mixin.entity}).
      */
-    public static boolean claimCaffeineOption(String featureId, String optionKey, boolean modLoaded) {
+    public static boolean claimCaffeineOptionAtLoad(String featureId, String optionKey, boolean modLoaded) {
         if (!modLoaded) {
             return true;
         }
@@ -41,6 +60,22 @@ public final class ForeignOverlapCoordinator {
         }
         String cacheKey = "caffeine:" + featureId + ":" + optionKey;
         return CLAIM_RESULTS.computeIfAbsent(cacheKey, k -> tryOverrideCaffeineOption(featureId, optionKey));
+    }
+
+    /**
+     * Read-only lookup for {@code MixinGateRules}: returns {@code true} iff
+     * {@code modLoaded} is {@code false} or an earlier {@code onLoad()} call to
+     * {@link #claimCaffeineOptionAtLoad} succeeded (and Compare Mode is off).
+     * Never attempts a late override during {@code shouldApplyMixin}.
+     */
+    public static boolean hasCaffeineClaim(String featureId, String optionKey, boolean modLoaded) {
+        if (!modLoaded) {
+            return true;
+        }
+        if (BootstrapCompareMode.enabled()) {
+            return false;
+        }
+        return Boolean.TRUE.equals(CLAIM_RESULTS.get("caffeine:" + featureId + ":" + optionKey));
     }
 
     /**

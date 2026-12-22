@@ -212,7 +212,6 @@
     "ServerLifecycleStartupMixin",
     "ServerWorldStartupProfilerMixin",
     "ServerModLoaderStartupMixin",
-    "server.SpawnChunkBypassMixin",
     "SimpleReloadInstanceMixin",
     "fix.ReloadBarrierRaceMixin",
     "fix.registry.MappedRegistryWriteLockMixin",

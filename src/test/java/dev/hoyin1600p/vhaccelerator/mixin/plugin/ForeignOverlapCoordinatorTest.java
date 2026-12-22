@@ -88,6 +88,19 @@ class ForeignOverlapCoordinatorTest {
                 "memoryleakfix", false, "TagKey_internerMixin"));
     }
 
+    @Test
+    void hasCaffeineClaimFailsClosedWithoutPriorOnLoadClaim() {
+        assertTrue(ForeignOverlapCoordinator.hasCaffeineClaim(
+                "inactive_navigations", "entity.inactive_navigations", false));
+        assertFalse(ForeignOverlapCoordinator.hasCaffeineClaim(
+                "inactive_navigations", "entity.inactive_navigations", true));
+    }
+
+    @Test
+    void manifestInspectorFailsClosedWhenLoadingModListIsNull() {
+        assertTrue(ForeignManifestInspector.registersMixin("memoryleakfix", "TagKey_internerMixin"));
+    }
+
     private static void writeEntry(JarOutputStream out, String name, String content) throws Exception {
         out.putNextEntry(new JarEntry(name));
         out.write(content.getBytes(StandardCharsets.UTF_8));

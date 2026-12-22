@@ -79,7 +79,7 @@ class NettyFlushConsolidationSupportTest {
     void yieldsToNetworkingAndProxyMods() {
         channel.pipeline().addLast("packet_handler", new ChannelInboundHandlerAdapter());
 
-        for (String loaded : List.of("krypton", "pluto", "connectivity", "ambassador")) {
+        for (String loaded : List.of("krypton", "kryptonreforged", "pluto", "connectivity", "ambassador")) {
             assertFalse(NettyFlushConsolidationSupport.install(channel.pipeline(), loaded::equals), loaded);
         }
         assertNull(channel.pipeline().get(FlushConsolidationHandler.class));

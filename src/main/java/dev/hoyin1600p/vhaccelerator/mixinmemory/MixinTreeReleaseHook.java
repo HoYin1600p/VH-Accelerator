@@ -1,5 +1,6 @@
 package dev.hoyin1600p.vhaccelerator.mixinmemory;
 
+import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraftforge.event.TickEvent;
@@ -32,6 +33,7 @@ public final class MixinTreeReleaseHook {
     /** Safe to call on every world join; does nothing unless opted in, and sweeps at most once. */
     public static void clientWorldJoined(Logger logger) {
         if (!clientMixinTreeReleaseEnabled()
+                || BootstrapCompareMode.enabled()
                 || FMLEnvironment.dist != Dist.CLIENT
                 || !CLIENT_SWEPT.compareAndSet(false, true)) {
             return;

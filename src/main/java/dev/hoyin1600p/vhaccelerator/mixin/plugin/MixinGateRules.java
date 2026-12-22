@@ -163,11 +163,13 @@ public final class MixinGateRules {
                                     "optimizations", "parallelBlockStateInit", false))
                             ? null : Boolean.FALSE),
             rule(endsWith(".backport.modernfix.dfu.NbtUtilsDfuBlastMixin"),
-                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.backport.modernfix.dfu.DfuIdleBlaster.enabled()
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.backport.modernfix.dfu.DfuIdleBlaster.enabled()
                             && (!f.modernFixLoaded
                             || !in.modernFixOptionEnabled("perf.dynamic_dfu.DataFixTypesMixin"))),
             rule(endsWith(".mixin.memory.StringTagDedupMixin"),
-                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.memory.BoundedNbtStringDedup.enabled()),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.memory.BoundedNbtStringDedup.enabled()),
             rule(endsWith(".mixin.leaks.TagKeyWeakInternerMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
@@ -268,7 +270,7 @@ public final class MixinGateRules {
                             ".mixin.tick.ServerLevelEntityCallbacksNavMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.optimizeServerTick
-                            && ForeignOverlapCoordinator.claimCaffeineOption(
+                            && ForeignOverlapCoordinator.hasCaffeineClaim(
                                     "inactive_navigations",
                                     "entity.inactive_navigations",
                                     f.canaryLoaded || f.radiumLoaded || f.lithiumLoaded)),
@@ -427,7 +429,8 @@ public final class MixinGateRules {
                             && !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
                             && (!f.modernFixLoaded
                             || (!in.modernFixDynamicResourcesEnabled()
-                            && !in.modernFixOptionEnabled("perf.model_optimizations.MultiVariantMixin")))),
+                            && !(in.modernFixOptionEnabled("perf.model_optimizations.MultiVariantMixin")
+                            && ForeignManifestInspector.registersMixin("modernfix", "MultiVariantMixin"))))),
             rule(contains(".backport.modernfix.resource."),
                     (f, in, n) -> n.endsWith(".resource.VanillaPackResourcesMixin") && f.optifinePresent
                             ? Boolean.FALSE
@@ -445,11 +448,9 @@ public final class MixinGateRules {
                     (f, in, n) -> !f.physicalClient),
             rule(endsWith(".ServerWorldStartupProfilerMixin", ".ServerModLoaderStartupMixin"),
                     (f, in, n) -> !f.physicalClient && in.debugEnabled()),
-            rule(endsWith(".mixin.server.SpawnChunkBypassMixin"),
-                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
-                            && dev.hoyin1600p.vhaccelerator.compat.optin.SpawnChunkBypassSupport.shouldSkip()),
             rule(endsWith(".mixin.network.ConnectionFlushConsolidationMixin"),
                     (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && !f.kryptonLoaded && !f.plutoLoaded
                             && Boolean.getBoolean("vhaccelerator.nettyFlushConsolidation")),
             // Both physical sides. A client decides at run time from its launch snapshot; a dedicated
             // server needs a known mod list and the common setting read here. Lithium turns all of them
@@ -591,10 +592,12 @@ public final class MixinGateRules {
                     (f, in, n) -> f.physicalClient ? null : Boolean.FALSE),
             rule(endsWith(".compat.vhapi.VhapiSyncSkipMixin"), (f, in, n) -> f.vhapiLoaded),
             rule(endsWith(".compat.watermedia.WaterMediaDeferredStartMixin"),
-                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.compat.optin.ThirdPartyPerfFlags.deferWaterMediaStart()
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.compat.optin.ThirdPartyPerfFlags.deferWaterMediaStart()
                             && ForeignOverlapCoordinator.isModLoaded("watermedia")),
             rule(endsWith(".compat.distanthorizons.DistantHorizonsNoExplicitGcMixin"),
-                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.compat.optin.ThirdPartyPerfFlags.suppressDhExplicitGc()
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.compat.optin.ThirdPartyPerfFlags.suppressDhExplicitGc()
                             && ForeignOverlapCoordinator.isModLoaded("distanthorizons")),
             rule(contains(".compat.patchouli."),
                     (f, in, n) -> ForeignOverlapCoordinator.isModLoaded("patchouli")),
