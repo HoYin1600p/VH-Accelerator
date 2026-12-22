@@ -1,9 +1,9 @@
 package dev.hoyin1600p.vhaccelerator.mixin.tick;
 
+import dev.hoyin1600p.vhaccelerator.tick.ActiveNavigationIndex;
 import dev.hoyin1600p.vhaccelerator.tick.ActiveNavigationTracker;
 import dev.hoyin1600p.vhaccelerator.tick.ServerTickMetrics;
 import dev.hoyin1600p.vhaccelerator.tick.TrackableNavigation;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Iterator;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -32,34 +32,28 @@ public abstract class ServerLevelInactiveNavMixin implements ActiveNavigationTra
     Set<Mob> navigatingMobs;
 
     @Unique
-    private final ReferenceOpenHashSet<Mob> vha$activeNavigations = new ReferenceOpenHashSet<>();
+    private final ActiveNavigationIndex<Mob, Object> vha$activeNavigations = new ActiveNavigationIndex<>();
 
     @Override
     public void vha$onMobTrackingStart(Mob mob) {
+        this.vha$activeNavigations.track(mob);
+        // While mounted this is the vehicle's navigation, which reports for the vehicle.
         PathNavigation nav = mob.getNavigation();
         if (nav instanceof TrackableNavigation trackable) {
-            trackable.vha$onMobRegistered(this);
+            trackable.vha$syncActiveState();
         } else {
-            this.vha$activeNavigations.add(mob);
+            this.vha$activeNavigations.report(mob, nav, true);
         }
     }
 
     @Override
     public void vha$onMobTrackingEnd(Mob mob) {
-        PathNavigation nav = mob.getNavigation();
-        if (nav instanceof TrackableNavigation trackable) {
-            trackable.vha$onMobUnregistered();
-        }
-        this.vha$activeNavigations.remove(mob);
+        this.vha$activeNavigations.untrack(mob);
     }
 
     @Override
-    public void vha$setMobNavigationActive(Mob mob, boolean active) {
-        if (active) {
-            this.vha$activeNavigations.add(mob);
-        } else {
-            this.vha$activeNavigations.remove(mob);
-        }
+    public boolean vha$reportNavigation(Mob mob, TrackableNavigation navigation, boolean active) {
+        return this.vha$activeNavigations.report(mob, navigation, active);
     }
 
     @Inject(
@@ -78,7 +72,7 @@ public abstract class ServerLevelInactiveNavMixin implements ActiveNavigationTra
             int flags,
             CallbackInfo ci
     ) {
-        if (this.vha$activeNavigations.isEmpty()) {
+        if (this.vha$activeNavigations.activeMobs().isEmpty()) {
             ServerTickMetrics.recordBlockUpdateSkippedEmpty(this.navigatingMobs.size());
             ci.cancel();
         }
@@ -93,11 +87,12 @@ public abstract class ServerLevelInactiveNavMixin implements ActiveNavigationTra
     )
     private Iterator<Mob> vha$iterateActiveNavigations(Set<Mob> originalNavigatingMobs) {
         if (originalNavigatingMobs == this.navigatingMobs) {
+            Set<Mob> active = this.vha$activeNavigations.activeMobs();
             ServerTickMetrics.recordBlockUpdateScanned(
-                    this.vha$activeNavigations.size(),
+                    active.size(),
                     originalNavigatingMobs.size()
             );
-            return this.vha$activeNavigations.iterator();
+            return active.iterator();
         }
         return originalNavigatingMobs.iterator();
     }

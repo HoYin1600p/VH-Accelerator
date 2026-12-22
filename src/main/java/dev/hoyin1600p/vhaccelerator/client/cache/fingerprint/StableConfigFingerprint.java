@@ -177,6 +177,9 @@ final class StableConfigFingerprint {
         pending.addAll(earlyConfigs.requiredValidation);
         observed.addAll(earlyConfigs.requiredValidation);
         UnstableFingerprintInputException lastFailure = null;
+        long waitNanos = 0L;
+        long hashNanos = 0L;
+        long retryNanos = 0L;
         try {
             for (int attempt = 1;
                     attempt <= MAX_STABILITY_ATTEMPTS;
@@ -189,8 +192,7 @@ final class StableConfigFingerprint {
                                     + "or could not be tracked safely"
                     );
                 }
-                pending.addAll(changes.paths());
-                observed.addAll(changes.paths());
+                addAssetAffecting(changes.paths(), pending, observed);
                 if (pending.isEmpty()) {
                     VHAccelerator.LOGGER.info(
                             "Validated stable client asset configuration "
@@ -200,27 +202,32 @@ final class StableConfigFingerprint {
                             manifest,
                             changedDuringLaunch,
                             earlyConfigs.missingDirectories
+                    ).with(
+                            configKeys(observed),
+                            new ValidationTiming(waitNanos, hashNanos, retryNanos)
                     );
                 }
 
+                long waitStarted = System.nanoTime();
                 ConfigFingerprintMonitor.ChangeSet settled =
                         monitor.awaitQuietChanges(
                                 CONFIG_EVENT_QUIET_MILLIS,
                                 MAX_CONFIG_EVENT_WAIT_MILLIS
                         );
+                waitNanos += System.nanoTime() - waitStarted;
                 if (settled.fullRescan()) {
                     throw new UnstableFingerprintInputException(
                             "Configuration filesystem events overflowed "
                                     + "or could not be tracked safely"
                     );
                 }
-                pending.addAll(settled.paths());
-                observed.addAll(settled.paths());
+                addAssetAffecting(settled.paths(), pending, observed);
 
                 Map<String, String> candidate =
                         new TreeMap<>(manifest);
                 TreeSet<String> candidateLaunchChanges =
                         new TreeSet<>(changedDuringLaunch);
+                long hashStarted = System.nanoTime();
                 try {
                     for (ConfigFingerprintMonitor.ChangedPath changed :
                             pending) {
@@ -234,14 +241,18 @@ final class StableConfigFingerprint {
                     }
                 } catch (UnstableFingerprintInputException failure) {
                     lastFailure = failure;
+                    retryNanos += System.nanoTime() - hashStarted;
                     continue;
                 }
+                hashNanos += System.nanoTime() - hashStarted;
 
+                long postWaitStarted = System.nanoTime();
                 ConfigFingerprintMonitor.ChangeSet after =
                         monitor.awaitQuietChanges(
                                 POST_VALIDATION_QUIET_MILLIS,
                                 MAX_POST_VALIDATION_WAIT_MILLIS
                         );
+                waitNanos += System.nanoTime() - postWaitStarted;
                 if (after.fullRescan()) {
                     throw new UnstableFingerprintInputException(
                             "Configuration filesystem events overflowed "
@@ -251,8 +262,7 @@ final class StableConfigFingerprint {
                 manifest = candidate;
                 changedDuringLaunch = candidateLaunchChanges;
                 pending.clear();
-                pending.addAll(after.paths());
-                observed.addAll(after.paths());
+                addAssetAffecting(after.paths(), pending, observed);
                 if (pending.isEmpty()) {
                     VHAccelerator.LOGGER.info(
                             "Validated stable client asset configuration "
@@ -263,6 +273,9 @@ final class StableConfigFingerprint {
                             manifest,
                             changedDuringLaunch,
                             earlyConfigs.missingDirectories
+                    ).with(
+                            configKeys(observed),
+                            new ValidationTiming(waitNanos, hashNanos, retryNanos)
                     );
                 }
             }
@@ -283,7 +296,40 @@ final class StableConfigFingerprint {
                         + "scan because change tracking was inconclusive",
                 lastFailure
         );
-        return scanAllStableConfigContents(earlyConfigs);
+        StableConfigResult rescanned =
+                scanAllStableConfigContents(earlyConfigs);
+        return rescanned.with(
+                configKeys(observed),
+                new ValidationTiming(
+                        waitNanos,
+                        hashNanos,
+                        retryNanos + rescanned.timing().hashNanos()
+                )
+        );
+    }
+
+    /** Excluded paths are dropped here so their churn never starts a quiet wait. */
+    private static void addAssetAffecting(
+            Set<ConfigFingerprintMonitor.ChangedPath> changes,
+            Set<ConfigFingerprintMonitor.ChangedPath> pending,
+            Set<ConfigFingerprintMonitor.ChangedPath> observed
+    ) {
+        for (ConfigFingerprintMonitor.ChangedPath change : changes) {
+            if (!isVolatileNonAssetConfig(change.relative())) {
+                pending.add(change);
+                observed.add(change);
+            }
+        }
+    }
+
+    private static TreeSet<String> configKeys(
+            Set<ConfigFingerprintMonitor.ChangedPath> changes
+    ) {
+        TreeSet<String> keys = new TreeSet<>();
+        for (ConfigFingerprintMonitor.ChangedPath change : changes) {
+            keys.add(configKey(change.label(), change.relative()));
+        }
+        return keys;
     }
 
     static void applyMonitoredConfigChange(
@@ -404,13 +450,16 @@ final class StableConfigFingerprint {
         return new StableConfigResult(
                 List.copyOf(inputs),
                 Map.copyOf(manifest),
-                new TreeSet<>(changedDuringLaunch)
+                new TreeSet<>(changedDuringLaunch),
+                new TreeSet<>(),
+                ValidationTiming.NONE
         );
     }
 
     static StableConfigResult scanAllStableConfigContents(
             EarlyConfigSnapshot earlyConfigs
     ) {
+        long started = System.nanoTime();
         List<String> inputs = new ArrayList<>();
         Map<String, String> manifest = new HashMap<>();
         TreeSet<String> changedDuringLaunch = new TreeSet<>();
@@ -433,7 +482,9 @@ final class StableConfigFingerprint {
         return new StableConfigResult(
                 List.copyOf(inputs),
                 Map.copyOf(manifest),
-                changedDuringLaunch
+                changedDuringLaunch,
+                new TreeSet<>(),
+                new ValidationTiming(0L, System.nanoTime() - started, 0L)
         );
     }
 
@@ -646,7 +697,27 @@ final class StableConfigFingerprint {
     record StableConfigResult(
             List<String> fingerprintInputs,
             Map<String, String> manifest,
-            TreeSet<String> changedDuringLaunch
+            TreeSet<String> changedDuringLaunch,
+            TreeSet<String> observedChanges,
+            ValidationTiming timing
     ) {
+        private StableConfigResult with(
+                TreeSet<String> observed,
+                ValidationTiming measured
+        ) {
+            return new StableConfigResult(
+                    fingerprintInputs,
+                    manifest,
+                    changedDuringLaunch,
+                    observed,
+                    measured
+            );
+        }
+    }
+
+    /** Time spent in quiet waits, in hashing, and in discarded attempts or rescans. */
+    record ValidationTiming(long waitNanos, long hashNanos, long retryNanos) {
+        private static final ValidationTiming NONE =
+                new ValidationTiming(0L, 0L, 0L);
     }
 }

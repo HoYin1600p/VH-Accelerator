@@ -219,7 +219,16 @@ public final class MixinGateRules {
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.indexCraftingRecipes && !f.fastSuiteLoaded),
             // Curated vanilla-parity Lithium tick & allocation optimizations (Piece 8, both sides).
-            // Yields to Canary, Radium, or Lithium if installed.
+            // Surgically overrides only the overlapping CaffeineMC options when possible; fails closed to yield.
+            rule(endsWith(".mixin.tick.ServerLevelInactiveNavMixin",
+                            ".mixin.tick.PathNavigationActiveTrackingMixin",
+                            ".mixin.tick.ServerLevelEntityCallbacksNavMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeServerTick
+                            && ForeignOverlapCoordinator.claimCaffeineOption(
+                                    "inactive_navigations",
+                                    "entity.inactive_navigations",
+                                    f.canaryLoaded || f.radiumLoaded || f.lithiumLoaded)),
             rule(contains(".mixin.tick."),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.optimizeServerTick
@@ -485,6 +494,10 @@ public final class MixinGateRules {
                     (f, in, n) -> f.physicalClient ? f.indexKubeJsRecipeRemovals
                             : f.modListKnown && !f.modDiscoveryFailed
                             && f.commonMasterEnabled && f.indexKubeJsRecipeRemovals),
+            // Common Iron Furnaces burn-time fuel map cache (both sides; composes cleanly with Unobtainium).
+            rule(endsWith(".compat.ironfurnaces.IronFurnacesBurnTimeMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled && f.ironFurnacesLoaded),
             rule(n -> n.contains(".client.") || n.contains(".compat."),
                     (f, in, n) -> f.physicalClient ? null : Boolean.FALSE),
             // VRO takes this over once it declares its own bound; never weave both.

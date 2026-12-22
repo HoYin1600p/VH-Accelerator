@@ -14,6 +14,7 @@
     "compat.lootjs.LootJsItemFilterMixin",
     "compat.thermalfuels.StirlingConvertedFuelsMixin",
     "compat.thermalfuels.GourmandConvertedFuelsMixin",
+    "compat.ironfurnaces.IronFurnacesBurnTimeMixin",
     "compat.statecodec.StateDefinitionLazyCodecMixin",
     "statemap.ForgeRegistryStateIdMapMixin",
     "statemap.IdMapperSlotsMixin",

@@ -2,7 +2,10 @@ package dev.hoyin1600p.vhaccelerator.concurrent;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,9 +27,34 @@ public final class SharedWorkers {
     private static final WorkerBudget BUDGET = WorkerBudget.forProcessors(
             Runtime.getRuntime().availableProcessors());
 
+    /** Weak, so threads retired by the pool's keep-alive are not retained. */
+    private static final Set<Thread> THREADS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static volatile int priority = Thread.MIN_PRIORITY;
+
     private SharedWorkers() { }
 
     public static WorkerBudget budget() { return BUDGET; }
+
+    /** Launch or join in progress: workers compete on equal terms. */
+    public static void markLoading() { applyPriority(Thread.NORM_PRIORITY); }
+
+    /** Playable world: workers yield to the game. Cheap enough to call every frame. */
+    public static void markGameplayActive() { applyPriority(Thread.MIN_PRIORITY); }
+
+    private static void applyPriority(int value) {
+        if (priority == value) { return; }
+        synchronized (THREADS) {
+            priority = value;
+            THREADS.forEach(thread -> thread.setPriority(value));
+        }
+    }
+
+    private static void adopt(Thread thread) {
+        synchronized (THREADS) {
+            THREADS.add(thread);
+            thread.setPriority(priority);
+        }
+    }
 
     private static final class Holder {
         private static final Lanes LANES = new Lanes(BUDGET);
@@ -61,7 +89,7 @@ public final class SharedWorkers {
                         var thread = ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(owner);
                         thread.setName("VH Accelerator compute-" + thread.getPoolIndex());
                         thread.setContextClassLoader(loader);
-                        thread.setPriority(Thread.MIN_PRIORITY);
+                        adopt(thread);
                         thread.setDaemon(true);
                         return thread;
                     }, null, true, budget.compute(), budget.compute(), 1,
@@ -69,7 +97,7 @@ public final class SharedWorkers {
             ioPool = budget.io() == 0 ? null : Executors.newSingleThreadExecutor(task -> {
                 Thread thread = new Thread(task, "VH Accelerator shared I/O");
                 thread.setContextClassLoader(loader);
-                thread.setPriority(Thread.MIN_PRIORITY);
+                adopt(thread);
                 thread.setDaemon(true);
                 return thread;
             });

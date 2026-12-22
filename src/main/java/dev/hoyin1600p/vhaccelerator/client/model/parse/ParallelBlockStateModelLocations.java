@@ -80,10 +80,11 @@ public final class ParallelBlockStateModelLocations {
     ) {
         VHAccelerator.LOGGER.info(
                 "Prepared {} canonical block-state model locations "
-                        + "with {} workers in {} ms [{} deferred]",
+                        + "with {} workers in {} ms on {} [{} deferred]",
                 stateCount - failureCount,
                 workers,
                 (System.nanoTime() - started) / 1_000_000L,
+                Thread.currentThread().getName(),
                 failureCount
         );
     }

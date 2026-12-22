@@ -37,6 +37,13 @@ final class AssetConfigPathPolicy {
                 || normalized.startsWith("cma/")
                 || normalized.startsWith("voicechat/")
                 || normalized.startsWith("byg/backups/")
-                || normalized.startsWith("konkrete/locals/");
+                || normalized.startsWith("konkrete/locals/")
+                // Per-world or per-session state written during play.
+                || normalized.startsWith("bocchud/")
+                || normalized.startsWith("forgematica/")
+                || normalized.startsWith("spark/")
+                || normalized.startsWith("hydrate/")
+                || normalized.equals("arcanebeam/visited_rooms.json")
+                || normalized.startsWith("jei/") && normalized.endsWith("sort-order.ini");
     }
 }

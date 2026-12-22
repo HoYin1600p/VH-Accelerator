@@ -219,10 +219,14 @@ public final class PersistentModelMaterialCache {
         }
         long started = System.nanoTime();
         try (DataInputStream input = new DataInputStream(
-                new GZIPInputStream(
-                        new BufferedInputStream(
-                                Files.newInputStream(CACHE_FILE)
-                        )
+                new BufferedInputStream(
+                        new GZIPInputStream(
+                                new BufferedInputStream(
+                                        Files.newInputStream(CACHE_FILE)
+                                ),
+                                8_192
+                        ),
+                        65_536
                 )
         )) {
             if (input.readInt() != MAGIC

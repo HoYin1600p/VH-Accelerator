@@ -197,11 +197,12 @@ public final class ParallelBlockStateJsonParser {
 
         VHAccelerator.LOGGER.info(
                 "Prepared {} blockstate resource stacks in parallel in {} ms "
-                        + "[{} raw resources, {} persistent stacks, "
+                        + "on {} [{} raw resources, {} persistent stacks, "
                         + "{} BuildScape, {} unknown blocks, "
                         + "{} failures deferred]",
                 cached.size(),
                 (System.nanoTime() - started) / 1_000_000L,
+                Thread.currentThread().getName(),
                 preparedResources.get(),
                 restoredStacks.get(),
                 buildscape.get(),
