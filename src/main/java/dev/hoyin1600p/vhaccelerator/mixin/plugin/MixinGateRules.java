@@ -249,6 +249,14 @@ public final class MixinGateRules {
                             && f.hardenPacketAndNbtParsing && !f.crashExploitFixerLoaded),
             // Indexed crafting, cooking, and stonecutting recipe lookup (Piece 7, both sides).
             // Yields to FastSuite if installed; composes cleanly with FastWorkbench and Polymorph.
+            rule(endsWith(".mixin.recipe.CraftingLastRecipeMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled
+                            && !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && !f.fastSuiteLoaded
+                            && !ForeignOverlapCoordinator.isModLoaded("fastbench")
+                            && !ForeignOverlapCoordinator.isModLoaded("fastfurnace")
+                            && !ForeignOverlapCoordinator.isModLoaded("polymorph")),
             rule(contains(".mixin.recipe."),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.indexCraftingRecipes && !f.fastSuiteLoaded),
@@ -360,6 +368,26 @@ public final class MixinGateRules {
                     BackportFeature.WORLDGEN_DIRECT_Y_CONDITIONS),
             ownedExact(".backport.modernfix.worldgen.ClimateParameterListMixin",
                     BackportFeature.WORLDGEN_DEFERRED_CLIMATE_TREE),
+            rule(endsWith(".backport.modernfix.worldgen.SkipEnclosedWaterTicksMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled
+                            && (!f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.skip_enclosed_water_ticks.LevelChunkMixin"))),
+            rule(endsWith(".backport.modernfix.structure.LockFreeStructureManagerMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled
+                            && (!f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.dynamic_structure_manager.StructureManagerMixin"))),
+            rule(endsWith(".mixin.advancement.InventoryChangeTriggerIndexMixin",
+                            ".mixin.advancement.SimpleCriterionTriggerIndexMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.advancement.InventoryTriggerIndex.enabled()),
+            rule(endsWith(".mixin.advancement.PlayerAdvancementsVisibilityMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled),
+            rule(contains(".mixin.alloc."),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled),
             owned(".backport.modernfix.structure.rings.", BackportFeature.STRONGHOLD_RING_EARLY_REJECTION),
             owned(".backport.modernfix.structure.", BackportFeature.EARLY_STRUCTURE_LOCATION_REJECTION),
             owned(".backport.modernfix.biome.", BackportFeature.FASTER_BIOME_LOOKUPS),
@@ -555,6 +583,12 @@ public final class MixinGateRules {
             rule(n -> n.contains(".client.") || n.contains(".compat."),
                     (f, in, n) -> f.physicalClient ? null : Boolean.FALSE),
             rule(endsWith(".compat.vhapi.VhapiSyncSkipMixin"), (f, in, n) -> f.vhapiLoaded),
+            rule(endsWith(".compat.watermedia.WaterMediaDeferredStartMixin"),
+                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.compat.optin.ThirdPartyPerfFlags.deferWaterMediaStart()
+                            && ForeignOverlapCoordinator.isModLoaded("watermedia")),
+            rule(endsWith(".compat.distanthorizons.DistantHorizonsNoExplicitGcMixin"),
+                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.compat.optin.ThirdPartyPerfFlags.suppressDhExplicitGc()
+                            && ForeignOverlapCoordinator.isModLoaded("distanthorizons")),
             rule(contains(".compat.patchouli."),
                     (f, in, n) -> ForeignOverlapCoordinator.isModLoaded("patchouli")),
             rule(endsWith(".client.SpriteMipmapParallelMixin", ".client.FontManagerReverseClaimMixin"),

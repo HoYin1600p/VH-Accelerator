@@ -1,6 +1,7 @@
 package dev.hoyin1600p.vhaccelerator.tick;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
+import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapDebugDiagnostics;
 import java.util.Locale;
 import java.util.concurrent.atomic.LongAdder;
 
@@ -23,29 +24,47 @@ public final class ServerTickMetrics {
     }
 
     public static void recordBlockUpdateSkippedEmpty(int totalNavigatingMobs) {
+        if (!BootstrapDebugDiagnostics.enabled()) {
+            return;
+        }
         BLOCK_UPDATES_SKIPPED_EMPTY.increment();
         MOBS_SKIPPED_EMPTY.add(totalNavigatingMobs);
     }
 
     public static void recordBlockUpdateScanned(int activeMobs, int totalNavigatingMobs) {
+        if (!BootstrapDebugDiagnostics.enabled()) {
+            return;
+        }
         BLOCK_UPDATES_SCANNED.increment();
         ACTIVE_MOBS_SCANNED.add(activeMobs);
         TOTAL_NAV_MOBS_SEEN.add(totalNavigatingMobs);
     }
 
     public static void recordEquipmentEnumCloneElided() {
+        if (!BootstrapDebugDiagnostics.enabled()) {
+            return;
+        }
         EQUIPMENT_ENUM_CLONES_ELIDED.increment();
     }
 
     public static void recordDirectionEnumCloneElided() {
+        if (!BootstrapDebugDiagnostics.enabled()) {
+            return;
+        }
         DIRECTION_ENUM_CLONES_ELIDED.increment();
     }
 
     public static void recordEmptyBrainProviderReused() {
+        if (!BootstrapDebugDiagnostics.enabled()) {
+            return;
+        }
         EMPTY_BRAIN_PROVIDER_REUSED.increment();
     }
 
     public static void recordBrainCodecParseBypassed() {
+        if (!BootstrapDebugDiagnostics.enabled()) {
+            return;
+        }
         BRAIN_CODEC_PARSE_BYPASSED.increment();
     }
 

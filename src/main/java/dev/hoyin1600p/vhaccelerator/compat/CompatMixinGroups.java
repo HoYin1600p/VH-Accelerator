@@ -174,13 +174,27 @@ public final class CompatMixinGroups {
                 }
                 cachedGroups.add(group);
                 if (!cached.allowed) {
-                    StartupDiagnostics.run("compatibility preflight warning", () -> LOGGER.warn(
-                            "Skipping VH Accelerator compatibility group {} because the "
-                                    + "installed mod no longer matches it; that mod keeps its "
-                                    + "original behavior. Details: {}",
-                            group,
-                            cached.reason
-                    ));
+                    boolean expectedSkip = group.endsWith(".vaulthunters.GroupUtilsMixin")
+                            || dev.hoyin1600p.vhaccelerator.compat.modleaks.VaultIntegrationsAltarConduitLayouts.GROUP.equals(group);
+                    StartupDiagnostics.run("compatibility preflight warning", () -> {
+                        if (expectedSkip) {
+                            LOGGER.info(
+                                    "Skipping VH Accelerator compatibility group {} because the "
+                                            + "installed mod no longer matches it; that mod keeps its "
+                                            + "original behavior. Details: {}",
+                                    group,
+                                    cached.reason
+                            );
+                        } else {
+                            LOGGER.warn(
+                                    "Skipping VH Accelerator compatibility group {} because the "
+                                            + "installed mod no longer matches it; that mod keeps its "
+                                            + "original behavior. Details: {}",
+                                    group,
+                                    cached.reason
+                            );
+                        }
+                    });
                 }
                 return cached.allowed;
             }
@@ -333,13 +347,27 @@ public final class CompatMixinGroups {
                     : "whole-group target preflight passed; application not yet confirmed";
         } else {
             reason = String.join("; ", problems);
-            StartupDiagnostics.run("compatibility preflight warning", () -> LOGGER.warn(
-                    "Skipping VH Accelerator compatibility group {} because the "
-                            + "installed mod no longer matches it; that mod keeps its "
-                            + "original behavior. Details: {}",
-                    group,
-                    reason
-            ));
+            boolean expectedSkip = group.endsWith(".vaulthunters.GroupUtilsMixin")
+                    || dev.hoyin1600p.vhaccelerator.compat.modleaks.VaultIntegrationsAltarConduitLayouts.GROUP.equals(group);
+            StartupDiagnostics.run("compatibility preflight warning", () -> {
+                if (expectedSkip) {
+                    LOGGER.info(
+                            "Skipping VH Accelerator compatibility group {} because the "
+                                    + "installed mod no longer matches it; that mod keeps its "
+                                    + "original behavior. Details: {}",
+                            group,
+                            reason
+                    );
+                } else {
+                    LOGGER.warn(
+                            "Skipping VH Accelerator compatibility group {} because the "
+                                    + "installed mod no longer matches it; that mod keeps its "
+                                    + "original behavior. Details: {}",
+                            group,
+                            reason
+                    );
+                }
+            });
         }
         reasons.put(group, reason);
         if (preflightCache != null && tracker != null) {

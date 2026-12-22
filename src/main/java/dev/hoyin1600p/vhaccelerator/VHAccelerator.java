@@ -135,8 +135,11 @@ public final class VHAccelerator {
                 (net.minecraftforge.event.server.ServerStoppedEvent event) ->
                         dev.hoyin1600p.vhaccelerator.security.CrashHardeningMetrics.logSummary("server_stopped"));
         MinecraftForge.EVENT_BUS.addListener(
-                (net.minecraftforge.event.TagsUpdatedEvent event) ->
-                        dev.hoyin1600p.vhaccelerator.recipe.RecipeIndexEpoch.invalidate());
+                (net.minecraftforge.event.TagsUpdatedEvent event) -> {
+                    if (event.shouldUpdateStaticData()) {
+                        dev.hoyin1600p.vhaccelerator.recipe.RecipeIndexEpoch.invalidate();
+                    }
+                });
         MinecraftForge.EVENT_BUS.addListener(
                 (net.minecraftforge.event.server.ServerStoppedEvent event) ->
                         dev.hoyin1600p.vhaccelerator.recipe.RecipeIndexMetrics.logSummary("server_stopped"));

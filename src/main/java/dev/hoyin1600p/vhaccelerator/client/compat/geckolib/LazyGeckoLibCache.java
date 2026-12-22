@@ -215,6 +215,9 @@ public final class LazyGeckoLibCache {
 
         @Override
         public V get(Object key) {
+            if (key == null) {
+                return null;
+            }
             V value = loaded.get(key);
             if (value != null || !(key instanceof ResourceLocation location) || !keys.contains(location)) {
                 return value;
@@ -243,7 +246,7 @@ public final class LazyGeckoLibCache {
 
         @Override
         public boolean containsKey(Object key) {
-            return keys.contains(key);
+            return key != null && keys.contains(key);
         }
 
         @Override
@@ -256,6 +259,9 @@ public final class LazyGeckoLibCache {
 
         @Override
         public V remove(Object key) {
+            if (key == null) {
+                return null;
+            }
             V previous = get(key);
             keys.remove(key);
             loaded.remove(key);

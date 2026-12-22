@@ -42,13 +42,13 @@ public abstract class RecipeManagerIndexMixin {
     @Inject(method = "apply(Ljava/util/Map;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V", at = @At("TAIL"))
     private void vha$invalidateOnApply(CallbackInfo ci) {
         this.vha$indexedTables.clear();
-        RecipeIndexEpoch.invalidate();
+        IndexedRecipeTable.invalidateManager((RecipeManager) (Object) this);
     }
 
     @Inject(method = "replaceRecipes", at = @At("TAIL"))
     private void vha$invalidateOnReplace(Iterable<Recipe<?>> newRecipes, CallbackInfo ci) {
         this.vha$indexedTables.clear();
-        RecipeIndexEpoch.invalidate();
+        IndexedRecipeTable.invalidateManager((RecipeManager) (Object) this);
     }
 
     @Inject(method = "getRecipeFor", at = @At("HEAD"), cancellable = true)
@@ -98,7 +98,7 @@ public abstract class RecipeManagerIndexMixin {
         if (typeMap == null) {
             return null;
         }
-        long epoch = RecipeIndexEpoch.current();
+        long epoch = IndexedRecipeTable.epochFor((RecipeManager) (Object) this);
         IndexedRecipeTable existing = this.vha$indexedTables.get(type);
         if (existing != null && existing.isValidFor(typeMap, epoch)) {
             return existing;

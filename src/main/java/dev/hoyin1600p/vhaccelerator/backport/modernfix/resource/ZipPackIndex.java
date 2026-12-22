@@ -10,6 +10,8 @@
  * Modified: 2026-08-30; retargeted the central-directory tree to Minecraft
  * 1.18.2's collection-returning FilePackResources API and retained its
  * max-depth, filename-filter, and metadata-exclusion contracts.
+ * Modified: 2026-12-22; the central directory is copied to the heap instead of
+ * mapped, so the index never keeps a Windows lock on the archive.
  */
 package dev.hoyin1600p.vhaccelerator.backport.modernfix.resource;
 
@@ -19,7 +21,6 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.channels.FileChannel;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -254,7 +255,7 @@ public final class ZipPackIndex {
     }
 
     private static ByteBuffer readCentralDirectoryObservedBody(Path path) throws IOException {
-        try (SeekableByteChannel channel = openChannel(path)) {
+        try (SeekableByteChannel channel = Files.newByteChannel(path, StandardOpenOption.READ)) {
             long fileSize = channel.size();
             if (fileSize < EOCD_SIZE) {
                 throw new IOException("ZIP is too short to contain a central directory");
@@ -314,32 +315,12 @@ public final class ZipPackIndex {
                 throw new IOException("Invalid ZIP central-directory range");
             }
 
-            if (channel instanceof FileChannel fileChannel) {
-                try {
-                    return fileChannel.map(
-                            FileChannel.MapMode.READ_ONLY,
-                            directoryOffset,
-                            directorySize
-                    ).order(ByteOrder.LITTLE_ENDIAN);
-                } catch (IOException | RuntimeException ignored) {
-                    // Some filesystems cannot map archives. Heap-copy instead.
-                }
-            }
-
+            // Not memory-mapped: a mapping outlives the channel and locks the file on Windows.
             ByteBuffer directory = ByteBuffer.allocate((int) directorySize)
                     .order(ByteOrder.LITTLE_ENDIAN);
             readFully(channel, directory, directoryOffset);
             directory.flip();
             return directory;
-        }
-    }
-
-    private static SeekableByteChannel openChannel(Path path)
-            throws IOException {
-        try {
-            return FileChannel.open(path, StandardOpenOption.READ);
-        } catch (IOException | RuntimeException failure) {
-            return Files.newByteChannel(path, StandardOpenOption.READ);
         }
     }
 

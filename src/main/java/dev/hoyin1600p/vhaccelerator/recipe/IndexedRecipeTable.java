@@ -1,14 +1,21 @@
 package dev.hoyin1600p.vhaccelerator.recipe;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
+import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.Item;
@@ -51,6 +58,13 @@ import net.minecraft.world.level.Level;
  */
 public final class IndexedRecipeTable {
     private static final Entry[] EMPTY_ENTRIES = new Entry[0];
+    private static final Item[] NO_ITEMS = new Item[0];
+    /** Per-manager bumps, keyed weakly; {@code RecipeManager} keeps identity equality. */
+    private static final Map<Object, Long> MANAGER_EPOCHS = Collections.synchronizedMap(new WeakHashMap<>());
+    // Located by declared type so no obfuscated field names are needed.
+    private static final Field INGREDIENT_VALUES = findField(Ingredient.class, type ->
+            type.isArray() && type.getComponentType().getDeclaringClass() == Ingredient.class);
+    private static final Field INGREDIENT_STACKS = findField(Ingredient.class, type -> type == ItemStack[].class);
     private static final Comparator<Recipe<?>> RESULT_DESCRIPTION_ORDER =
             Comparator.comparing(recipe -> recipe.getResultItem().getDescriptionId());
 
@@ -95,6 +109,19 @@ public final class IndexedRecipeTable {
                 || type == RecipeType.SMOKING
                 || type == RecipeType.CAMPFIRE_COOKING
                 || type == RecipeType.STONECUTTING;
+    }
+
+    /**
+     * Epoch for one recipe manager: the shared tag/ingredient epoch plus that manager's own
+     * bumps. Both only grow, so any change yields a new value.
+     */
+    public static long epochFor(Object recipeManager) {
+        return RecipeIndexEpoch.current() + MANAGER_EPOCHS.getOrDefault(recipeManager, 0L);
+    }
+
+    /** Invalidates tables and cached recipes of one manager without touching any other. */
+    public static void invalidateManager(Object recipeManager) {
+        MANAGER_EPOCHS.merge(recipeManager, 1L, Long::sum);
     }
 
     public boolean isValidFor(Map<ResourceLocation, Recipe<?>> currentMap, long currentEpoch) {
@@ -507,11 +534,10 @@ public final class IndexedRecipeTable {
                     allVanillaStrict = false;
                     continue;
                 }
-                ItemStack[] stacks = ing.getItems();
-                if (stacks.length == 0) {
+                Item[] items = resolveVanillaItems(ing);
+                if (items == NO_ITEMS) {
                     continue;
                 }
-                Item[] items = extractDistinctNonAirItems(stacks);
                 if (items == null) {
                     allVanillaStrict = false;
                     continue;
@@ -548,11 +574,67 @@ public final class IndexedRecipeTable {
         if (ingredient == null || !ingredient.isVanilla()) {
             return null;
         }
+        Item[] items = resolveVanillaItems(ingredient);
+        return items == NO_ITEMS ? null : items;
+    }
+
+    /**
+     * Items of a vanilla ingredient: {@link #NO_ITEMS} when it expands to nothing,
+     * {@code null} when it cannot safely anchor a bucket.
+     */
+    private static Item[] resolveVanillaItems(Ingredient ingredient) {
+        Item[] tagged = readSingleTag(ingredient);
+        if (tagged != null) {
+            return tagged;
+        }
         ItemStack[] stacks = ingredient.getItems();
-        if (stacks.length == 0) {
+        return stacks.length == 0 ? NO_ITEMS : extractDistinctNonAirItems(stacks);
+    }
+
+    /**
+     * Reads the bound holders of an unresolved single-tag ingredient without building its
+     * stack array. Returns {@code null} (use {@code getItems()}) for anything else, including
+     * empty tags, whose placeholder behaviour belongs to {@code getItems()}.
+     */
+    @SuppressWarnings("unchecked")
+    private static Item[] readSingleTag(Ingredient ingredient) {
+        if (INGREDIENT_VALUES == null || INGREDIENT_STACKS == null) {
             return null;
         }
-        return extractDistinctNonAirItems(stacks);
+        try {
+            if (INGREDIENT_STACKS.get(ingredient) != null) {
+                return null;
+            }
+            Object[] values = (Object[]) INGREDIENT_VALUES.get(ingredient);
+            if (values == null || values.length != 1
+                    || values[0].getClass().getDeclaringClass() != Ingredient.class) {
+                return null;
+            }
+            Field tagField = findField(values[0].getClass(), type -> type == TagKey.class);
+            if (tagField == null) {
+                return null;
+            }
+            ArrayList<Item> items = new ArrayList<>();
+            for (Holder<Item> holder : Registry.ITEM.getTagOrEmpty((TagKey<Item>) tagField.get(values[0]))) {
+                Item item = holder.value();
+                if (item == Items.AIR) {
+                    return null;
+                }
+                items.add(item);
+            }
+            return items.isEmpty() ? null : items.toArray(NO_ITEMS);
+        } catch (IllegalAccessException exception) {
+            return null;
+        }
+    }
+
+    private static Field findField(Class<?> owner, java.util.function.Predicate<Class<?>> typeTest) {
+        for (Field field : owner.getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers()) && typeTest.test(field.getType())) {
+                return field.trySetAccessible() ? field : null;
+            }
+        }
+        return null;
     }
 
     /**
