@@ -19,24 +19,25 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 final class PersistentFuelCache {
     private static final int MAGIC = 0x56484146;
-    private static final int FORMAT_VERSION = 2;
+    private static final int SINGLE_SLOT_FORMAT_VERSION = 2;
+    private static final int FORMAT_VERSION = 3;
     private static final int MAX_ENTRIES = 100_000;
     private static final Path DIRECTORY = FMLPaths.GAMEDIR.get()
             .resolve("cache")
             .resolve("vhaccelerator")
             .resolve("iron-furnaces-fuels");
 
-    private static volatile CompletableFuture<Map<String, CachedFuelList>> preload;
+    private static volatile CompletableFuture<Map<String, List<CachedFuelList>>> preload;
     private static boolean released;
     private static String retainedServerKey;
 
@@ -47,8 +48,8 @@ final class PersistentFuelCache {
         loaded();
     }
 
-    private static CompletableFuture<Map<String, CachedFuelList>> loaded() {
-        CompletableFuture<Map<String, CachedFuelList>> current = preload;
+    private static CompletableFuture<Map<String, List<CachedFuelList>>> loaded() {
+        CompletableFuture<Map<String, List<CachedFuelList>>> current = preload;
         if (current != null) {
             return current;
         }
@@ -78,7 +79,7 @@ final class PersistentFuelCache {
      * finished, everything is released. Cache files always stay on disk.
      */
     public static synchronized void releaseMemory(String keepServerKey) {
-        CompletableFuture<Map<String, CachedFuelList>> current = preload;
+        CompletableFuture<Map<String, List<CachedFuelList>>> current = preload;
         if (current == null) {
             return;
         }
@@ -115,11 +116,32 @@ final class PersistentFuelCache {
             LoginStateFingerprint.FuelDependencies current
     ) {
         prewarm();
-        CachedFuelList cached = loaded().join().get(serverKey);
-        if (cached == null) {
+        Map<String, List<CachedFuelList>> caches = loaded().join();
+        List<CachedFuelList> slots = caches.get(serverKey);
+        if (slots == null || slots.isEmpty()) {
             return LookupResult.miss("no compatible cache exists for this server");
         }
-        LoginStateFingerprint.FuelDependencies stored = cached.dependencies();
+        int match = Slots.indexOf(slots, current);
+        if (match >= 0) {
+            CachedFuelList cached = slots.get(match);
+            if (match > 0) {
+                caches.put(serverKey, Slots.put(slots, cached));
+                CompletableFuture.runAsync(
+                        () -> persist(serverKey, caches), SharedWorkers.io()
+                );
+            }
+            return LookupResult.hit(cached);
+        }
+        LoginStateFingerprint.FuelDependencies stored = slots.get(0).dependencies();
+        if (!stored.tagPayloadHash().equals(current.tagPayloadHash())) {
+            VHAccelerator.LOGGER.info(
+                    "Iron Furnaces fuel cache tag fingerprint changed from {} to {} "
+                            + "({} cached variant(s))",
+                    Slots.abbreviate(stored.tagPayloadHash()),
+                    Slots.abbreviate(current.tagPayloadHash()),
+                    slots.size()
+            );
+        }
         if (!stored.localCodeHash().equals(current.localCodeHash())) {
             return LookupResult.miss(
                     "local mods, mod files, or item registry changed"
@@ -133,10 +155,7 @@ final class PersistentFuelCache {
                     "the synchronized Forge server configs changed"
             );
         }
-        if (!stored.value().equals(current.value())) {
-            return LookupResult.miss("the fuel-cache schema changed");
-        }
-        return LookupResult.hit(cached);
+        return LookupResult.miss("the fuel-cache schema changed");
     }
 
     static void save(
@@ -149,6 +168,20 @@ final class PersistentFuelCache {
                 dependencies,
                 List.copyOf(entries)
         );
+        Map<String, List<CachedFuelList>> caches = loaded().join();
+        caches.compute(serverKey, (key, slots) -> Slots.put(slots, cached));
+        persist(serverKey, caches);
+    }
+
+    /** Writes the server's current slots, so a late write is never stale. */
+    private static synchronized void persist(
+            String serverKey,
+            Map<String, List<CachedFuelList>> caches
+    ) {
+        List<CachedFuelList> slots = caches.get(serverKey);
+        if (slots == null) {
+            return;
+        }
         Path temporary = null;
         try {
             Files.createDirectories(DIRECTORY);
@@ -161,25 +194,15 @@ final class PersistentFuelCache {
             try (DataOutputStream output = new DataOutputStream(
                     new BufferedOutputStream(Files.newOutputStream(temporary))
             )) {
-                output.writeInt(MAGIC);
-                output.writeInt(FORMAT_VERSION);
-                output.writeUTF(dependencies.value());
-                output.writeUTF(dependencies.localCodeHash());
-                output.writeUTF(dependencies.tagPayloadHash());
-                output.writeUTF(dependencies.serverConfigHash());
-                output.writeInt(entries.size());
-                for (FuelEntry entry : entries) {
-                    output.writeUTF(entry.itemId());
-                    output.writeInt(entry.burnTime());
-                }
-                output.writeUTF(manifestHash(entries));
+                Slots.write(output, slots);
             }
 
             AtomicFiles.moveIntoPlace(temporary, target);
-            loaded().join().put(serverKey, cached);
             VHAccelerator.LOGGER.info(
-                    "Persisted {} Iron Furnaces fuel entries for future logins",
-                    entries.size()
+                    "Persisted {} Iron Furnaces fuel entries for future logins "
+                            + "({} cached variant(s))",
+                    slots.get(0).entries().size(),
+                    slots.size()
             );
         } catch (IOException exception) {
             VHAccelerator.LOGGER.warn(
@@ -197,8 +220,8 @@ final class PersistentFuelCache {
         }
     }
 
-    private static Map<String, CachedFuelList> loadAll() {
-        Map<String, CachedFuelList> caches = new HashMap<>();
+    private static Map<String, List<CachedFuelList>> loadAll() {
+        Map<String, List<CachedFuelList>> caches = new ConcurrentHashMap<>();
         if (!Files.isDirectory(DIRECTORY)) {
             return caches;
         }
@@ -224,14 +247,125 @@ final class PersistentFuelCache {
 
     private static void loadOne(
             Path path,
-            Map<String, CachedFuelList> destination
+            Map<String, List<CachedFuelList>> destination
     ) {
         try (DataInputStream input = new DataInputStream(
                 new BufferedInputStream(Files.newInputStream(path))
         )) {
-            if (input.readInt() != MAGIC || input.readInt() != FORMAT_VERSION) {
+            List<CachedFuelList> slots = Slots.read(input);
+            if (slots.isEmpty()) {
                 return;
             }
+
+            String fileName = path.getFileName().toString();
+            String serverKey = fileName.substring(0, fileName.length() - 4);
+            if (serverKey.length() != 64) {
+                throw new IOException("Invalid server cache key");
+            }
+            destination.put(serverKey, slots);
+        } catch (EOFException exception) {
+            VHAccelerator.LOGGER.warn(
+                    "Ignoring truncated Iron Furnaces cache {}", path.getFileName()
+            );
+        } catch (IOException | RuntimeException exception) {
+            VHAccelerator.LOGGER.warn(
+                    "Ignoring invalid Iron Furnaces cache {}", path.getFileName(),
+                    exception
+            );
+        }
+    }
+
+    private static Path cachePath(String serverKey) {
+        return DIRECTORY.resolve(serverKey + ".bin");
+    }
+
+    /**
+     * One server's variants, most recently used first. Kept free of the outer
+     * class's game paths so it can be tested.
+     */
+    static final class Slots {
+        static final int MAX_SLOTS = 3;
+
+        private Slots() {
+        }
+
+        static int indexOf(
+                List<CachedFuelList> slots,
+                LoginStateFingerprint.FuelDependencies dependencies
+        ) {
+            for (int index = 0; index < slots.size(); index++) {
+                if (slots.get(index).dependencies().equals(dependencies)) {
+                    return index;
+                }
+            }
+            return -1;
+        }
+
+        /** A new list with {@code used} in front and the oldest overflow dropped. */
+        static List<CachedFuelList> put(
+                List<CachedFuelList> slots,
+                CachedFuelList used
+        ) {
+            List<CachedFuelList> result = new ArrayList<>(MAX_SLOTS);
+            result.add(used);
+            if (slots != null) {
+                for (CachedFuelList slot : slots) {
+                    if (result.size() < MAX_SLOTS
+                            && !slot.dependencies().equals(used.dependencies())) {
+                        result.add(slot);
+                    }
+                }
+            }
+            return List.copyOf(result);
+        }
+
+        static String abbreviate(String hash) {
+            return hash.length() <= 8 ? hash : hash.substring(0, 8);
+        }
+
+        static void write(DataOutputStream output, List<CachedFuelList> slots)
+                throws IOException {
+            output.writeInt(MAGIC);
+            output.writeInt(FORMAT_VERSION);
+            output.writeInt(slots.size());
+            for (CachedFuelList slot : slots) {
+                LoginStateFingerprint.FuelDependencies dependencies =
+                        slot.dependencies();
+                output.writeUTF(dependencies.value());
+                output.writeUTF(dependencies.localCodeHash());
+                output.writeUTF(dependencies.tagPayloadHash());
+                output.writeUTF(dependencies.serverConfigHash());
+                output.writeInt(slot.entries().size());
+                for (FuelEntry entry : slot.entries()) {
+                    output.writeUTF(entry.itemId());
+                    output.writeInt(entry.burnTime());
+                }
+                output.writeUTF(manifestHash(slot.entries()));
+            }
+        }
+
+        /** Empty for another format; a single-slot file is read as one slot. */
+        static List<CachedFuelList> read(DataInputStream input) throws IOException {
+            if (input.readInt() != MAGIC) {
+                return List.of();
+            }
+            int version = input.readInt();
+            if (version != SINGLE_SLOT_FORMAT_VERSION && version != FORMAT_VERSION) {
+                return List.of();
+            }
+            int slotCount = version == SINGLE_SLOT_FORMAT_VERSION ? 1 : input.readInt();
+            if (slotCount < 0 || slotCount > MAX_SLOTS) {
+                throw new IOException("Invalid fuel cache slot count " + slotCount);
+            }
+            List<CachedFuelList> slots = new ArrayList<>(slotCount);
+            for (int slot = 0; slot < slotCount; slot++) {
+                slots.add(readSlot(input));
+            }
+            return List.copyOf(slots);
+        }
+
+        private static CachedFuelList readSlot(DataInputStream input)
+                throws IOException {
             LoginStateFingerprint.FuelDependencies dependencies =
                     new LoginStateFingerprint.FuelDependencies(
                             input.readUTF(),
@@ -253,49 +387,26 @@ final class PersistentFuelCache {
                 }
                 entries.add(new FuelEntry(itemId, burnTime));
             }
-            String storedManifestHash = input.readUTF();
-            if (!storedManifestHash.equals(manifestHash(entries))) {
+            if (!input.readUTF().equals(manifestHash(entries))) {
                 throw new IOException("Fuel manifest checksum mismatch");
             }
+            return new CachedFuelList(dependencies, List.copyOf(entries));
+        }
 
-            String fileName = path.getFileName().toString();
-            String serverKey = fileName.substring(0, fileName.length() - 4);
-            if (serverKey.length() != 64) {
-                throw new IOException("Invalid server cache key");
+        private static String manifestHash(List<FuelEntry> entries) {
+            MessageDigest digest = Digests.sha256();
+            for (FuelEntry entry : entries) {
+                byte[] item = entry.itemId().getBytes(StandardCharsets.UTF_8);
+                digest.update(item);
+                digest.update((byte) 0);
+                int burnTime = entry.burnTime();
+                digest.update((byte) (burnTime >>> 24));
+                digest.update((byte) (burnTime >>> 16));
+                digest.update((byte) (burnTime >>> 8));
+                digest.update((byte) burnTime);
             }
-            destination.put(
-                    serverKey,
-                    new CachedFuelList(dependencies, List.copyOf(entries))
-            );
-        } catch (EOFException exception) {
-            VHAccelerator.LOGGER.warn(
-                    "Ignoring truncated Iron Furnaces cache {}", path.getFileName()
-            );
-        } catch (IOException | RuntimeException exception) {
-            VHAccelerator.LOGGER.warn(
-                    "Ignoring invalid Iron Furnaces cache {}", path.getFileName(),
-                    exception
-            );
+            return HexFormat.of().formatHex(digest.digest());
         }
-    }
-
-    private static Path cachePath(String serverKey) {
-        return DIRECTORY.resolve(serverKey + ".bin");
-    }
-
-    private static String manifestHash(List<FuelEntry> entries) {
-        MessageDigest digest = Digests.sha256();
-        for (FuelEntry entry : entries) {
-            byte[] item = entry.itemId().getBytes(StandardCharsets.UTF_8);
-            digest.update(item);
-            digest.update((byte) 0);
-            int burnTime = entry.burnTime();
-            digest.update((byte) (burnTime >>> 24));
-            digest.update((byte) (burnTime >>> 16));
-            digest.update((byte) (burnTime >>> 8));
-            digest.update((byte) burnTime);
-        }
-        return HexFormat.of().formatHex(digest.digest());
     }
 
     record FuelEntry(String itemId, int burnTime) {

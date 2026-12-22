@@ -142,6 +142,16 @@ class ForeignOverlapCoordinatorTest {
         assertEquals(List.of("OtherMixin"), cfg.mixinClasses);
     }
 
+    @Test
+    void claimSingleMixinYieldsWhenModLoadedAndConfigAbsent() {
+        assertTrue(ForeignOverlapCoordinator.claimSingleMixin(
+                "test_feature", "ExampleMod", false, "nonexistent.mixins.json", "com.example.Missing"));
+        assertFalse(ForeignOverlapCoordinator.claimSingleMixin(
+                "test_feature", "ExampleMod", true, "nonexistent.mixins.json", "com.example.Missing"));
+        assertFalse(ForeignOverlapCoordinator.claimSingleMixin(
+                "test_feature", "ExampleMod", true, "nonexistent.mixins.json", "com.example.Missing"));
+    }
+
     private static final class FakeConfigWrapper {
         @SuppressWarnings("unused")
         private final FakeMixinConfig config;

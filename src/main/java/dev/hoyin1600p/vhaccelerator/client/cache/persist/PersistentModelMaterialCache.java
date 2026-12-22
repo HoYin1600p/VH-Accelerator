@@ -2,6 +2,7 @@ package dev.hoyin1600p.vhaccelerator.client.cache.persist;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.client.VHAcceleratorClientConfig;
+import dev.hoyin1600p.vhaccelerator.client.cache.StartupCacheRecoveryLatch;
 import dev.hoyin1600p.vhaccelerator.client.cache.fingerprint.ClientAssetFingerprint;
 import dev.hoyin1600p.vhaccelerator.client.model.deferred.DynamicModelGuard;
 import dev.hoyin1600p.vhaccelerator.client.profiling.LaunchTimer;
@@ -214,7 +215,7 @@ public final class PersistentModelMaterialCache {
     }
 
     private static CachedFile read() {
-        if (!Files.isRegularFile(CACHE_FILE)) {
+        if (StartupCacheRecoveryLatch.inRecoveryMode() || !Files.isRegularFile(CACHE_FILE)) {
             return null;
         }
         long started = System.nanoTime();

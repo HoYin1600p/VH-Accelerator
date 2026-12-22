@@ -337,6 +337,9 @@ public final class BlockGraphManifest {
     }
 
     private static CompletableFuture<Manifest> startRead() {
+        if (StartupCacheRecoveryLatch.inRecoveryMode()) {
+            return CompletableFuture.completedFuture(null);
+        }
         return CompletableFuture.supplyAsync(BlockGraphManifest::readFile, SharedWorkers.io());
     }
 

@@ -103,6 +103,7 @@ final class PackIndexConcurrentBuildTest {
 
         // Fresh indexes over the same packs, all built at once by many threads,
         // each pack requested by two threads so the per-pack lock is exercised.
+        ImmutablePathPackIndex.resetSharedStateForTesting();
         List<ImmutablePathPackIndex> fresh = new ArrayList<>();
         for (Path root : roots) {
             fresh.add(index(root));
@@ -137,6 +138,7 @@ final class PackIndexConcurrentBuildTest {
         for (Path root : roots) {
             reference.add(index(root));
         }
+        ImmutablePathPackIndex.resetSharedStateForTesting();
         List<ImmutablePathPackIndex> racing = new ArrayList<>();
         for (Path root : roots) {
             racing.add(index(root));

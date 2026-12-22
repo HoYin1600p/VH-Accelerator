@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import net.minecraftforge.fml.loading.LoadingModList;
 
 /**
  * Coordinates surgical per-feature overlap blocking against other optimization
@@ -70,13 +71,20 @@ public final class ForeignOverlapCoordinator {
             return false;
         }
         String cacheKey = "mixin:" + configName + ":" + targetMixinFullName;
-        return CLAIM_RESULTS.computeIfAbsent(cacheKey, k -> {
-            if (!ForeignMixinSuppressor.isConfigPresent(configName)) {
-                // Config may not have loaded yet or belongs to another MC version; fail closed only if config exists.
-                return false;
-            }
-            return ForeignMixinSuppressor.suppressMixin(featureId, modLabel, configName, targetMixinFullName);
-        });
+        Boolean cached = CLAIM_RESULTS.get(cacheKey);
+        if (Boolean.TRUE.equals(cached)) {
+            return true;
+        }
+        if (!ForeignMixinSuppressor.isConfigPresent(configName)) {
+            // Do not cache false while the config is absent: it may register after VHA's onLoad().
+            return false;
+        }
+        if (Boolean.FALSE.equals(cached)) {
+            return false;
+        }
+        boolean result = ForeignMixinSuppressor.suppressMixin(featureId, modLabel, configName, targetMixinFullName);
+        CLAIM_RESULTS.put(cacheKey, result);
+        return result;
     }
 
     /**
@@ -111,6 +119,16 @@ public final class ForeignOverlapCoordinator {
             return false;
         }
         return suppressedAny || ForeignMixinSuppressor.isSuppressed(targetMixinFullName);
+    }
+
+    /** Null-safe early mod-presence check safe during unit tests and early mixin loading. */
+    public static boolean isModLoaded(String modId) {
+        try {
+            LoadingModList modList = LoadingModList.get();
+            return modList != null && modList.getModFileById(modId) != null;
+        } catch (RuntimeException | LinkageError ignored) {
+            return false;
+        }
     }
 
     /** Test-only reset. */

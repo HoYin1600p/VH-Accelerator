@@ -300,6 +300,9 @@ public final class MixinGateRules {
             rule(contains(".backport.modernfix.blockstate.definition."),
                     (f, in, n) -> f.ferriteCoreLoaded
                             && in.vhaOwns(BackportFeature.STATE_DEFINITION_CONSTRUCTION)),
+            rule(endsWith(".backport.modernfix.blockstate.AbstractBlockStateCacheMixin"),
+                    (f, in, n) -> !f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.cache_blockstate_cache_arrays.AbstractBlockStateCacheMixin")),
             owned(".backport.modernfix.blockstate.palette.", BackportFeature.COMPACT_PALETTE_VALIDATION),
             owned(".backport.modernfix.network.", BackportFeature.FORGE_HANDSHAKE_BATCHING),
             owned(".backport.modernfix.attribute.", BackportFeature.ATTRIBUTE_SUPPLIER_DEDUPLICATION),
@@ -354,6 +357,11 @@ public final class MixinGateRules {
             owned(".backport.modernfix.registry.location.",
                     BackportFeature.RESOURCE_LOCATION_NAMESPACE_DEDUPLICATION),
             owned(".backport.modernfix.model.property.", BackportFeature.BLOCK_PROPERTY_NAME_DEDUPLICATION),
+            rule(endsWith(".backport.modernfix.model.MultiVariantMixin"),
+                    (f, in, n) -> f.physicalClient
+                            && (!f.modernFixLoaded
+                            || (!in.modernFixDynamicResourcesEnabled()
+                            && !in.modernFixOptionEnabled("perf.model_optimizations.MultiVariantMixin")))),
             rule(contains(".backport.modernfix.resource."),
                     (f, in, n) -> n.endsWith(".resource.VanillaPackResourcesMixin") && f.optifinePresent
                             ? Boolean.FALSE
@@ -498,8 +506,28 @@ public final class MixinGateRules {
             rule(endsWith(".compat.ironfurnaces.IronFurnacesBurnTimeMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.commonMasterEnabled && f.ironFurnacesLoaded),
+            // Common KubeJS 1802 JSON release (ModernFix ab988015); both sides.
+            rule(endsWith(".compat.kubejs.RecipeEventJSReleaseJsonMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled
+                            && ForeignOverlapCoordinator.isModLoaded("kubejs")),
+            // Common VHAPI server-load marker for singleplayer client sync skip.
+            rule(endsWith(".compat.vhapi.VhapiDataLoaderHookMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled && f.vhapiLoaded),
             rule(n -> n.contains(".client.") || n.contains(".compat."),
                     (f, in, n) -> f.physicalClient ? null : Boolean.FALSE),
+            rule(endsWith(".compat.vhapi.VhapiSyncSkipMixin"), (f, in, n) -> f.vhapiLoaded),
+            rule(contains(".compat.patchouli."),
+                    (f, in, n) -> ForeignOverlapCoordinator.isModLoaded("patchouli")),
+            rule(endsWith(".client.SpriteMipmapParallelMixin", ".client.FontManagerReverseClaimMixin"),
+                    (f, in, n) -> !ForeignOverlapCoordinator.isModLoaded("quickpack")
+                            && !ForeignOverlapCoordinator.isModLoaded("quick-pack")),
+            rule(endsWith(".client.PackSelectionNoopReloadMixin"),
+                    (f, in, n) -> !ForeignOverlapCoordinator.isModLoaded("pack2reload")
+                            && !ForeignOverlapCoordinator.isModLoaded("0pack2reload")),
+            rule(endsWith(".client.LanguageReloadOnlyMixin"),
+                    (f, in, n) -> !ForeignOverlapCoordinator.isModLoaded("languagereload")),
             // VRO takes this over once it declares its own bound; never weave both.
             rule(contains(".compat.farsight."), (f, in, n) -> f.farsightLoaded && !f.vroOwnsFarsightBound),
             rule(contains(".compat.jei.v10."), (f, in, n) -> f.jeiLoaded && f.jeiGeneration == 10),

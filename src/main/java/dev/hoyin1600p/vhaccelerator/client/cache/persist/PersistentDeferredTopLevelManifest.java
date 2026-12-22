@@ -1,6 +1,7 @@
 package dev.hoyin1600p.vhaccelerator.client.cache.persist;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
+import dev.hoyin1600p.vhaccelerator.client.cache.StartupCacheRecoveryLatch;
 import dev.hoyin1600p.vhaccelerator.concurrent.SharedWorkers;
 import dev.hoyin1600p.vhaccelerator.util.AtomicFiles;
 import dev.hoyin1600p.vhaccelerator.util.Digests;
@@ -383,6 +384,9 @@ public final class PersistentDeferredTopLevelManifest {
     }
 
     private static CompletableFuture<Manifest> startRead() {
+        if (StartupCacheRecoveryLatch.inRecoveryMode()) {
+            return CompletableFuture.completedFuture(null);
+        }
         return CompletableFuture.supplyAsync(
                 PersistentDeferredTopLevelManifest::readFile,
                 SharedWorkers.io()

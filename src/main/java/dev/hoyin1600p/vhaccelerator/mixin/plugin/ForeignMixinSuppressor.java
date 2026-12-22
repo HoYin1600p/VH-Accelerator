@@ -58,7 +58,7 @@ public final class ForeignMixinSuppressor {
         Set<Config> configs;
         try {
             configs = Mixins.getConfigs();
-        } catch (RuntimeException | LinkageError failure) {
+        } catch (RuntimeException | LinkageError | org.spongepowered.asm.service.ServiceNotAvailableError failure) {
             LOGGER.debug("Could not query Mixins.getConfigs() while claiming {}", featureId, failure);
             return false;
         }
@@ -161,7 +161,7 @@ public final class ForeignMixinSuppressor {
                     return true;
                 }
             }
-        } catch (RuntimeException | LinkageError ignored) {
+        } catch (RuntimeException | LinkageError | org.spongepowered.asm.service.ServiceNotAvailableError ignored) {
             return false;
         }
         return false;

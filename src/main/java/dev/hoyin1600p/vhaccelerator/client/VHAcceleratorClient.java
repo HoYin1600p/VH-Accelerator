@@ -7,6 +7,7 @@ import dev.hoyin1600p.vhaccelerator.bootstrap.ConfigMigration;
 import dev.hoyin1600p.vhaccelerator.client.cache.BlockGraphManifest;
 import dev.hoyin1600p.vhaccelerator.client.cache.ClientConfigReloadObserver;
 import dev.hoyin1600p.vhaccelerator.client.cache.FerriteCoreQuadCacheCapacity;
+import dev.hoyin1600p.vhaccelerator.client.cache.StartupCacheRecoveryLatch;
 import dev.hoyin1600p.vhaccelerator.client.cache.fingerprint.ClientAssetFingerprint;
 import dev.hoyin1600p.vhaccelerator.client.cache.fingerprint.LoginStateFingerprint;
 import dev.hoyin1600p.vhaccelerator.client.cache.persist.PersistentBlockStateJsonCache;
@@ -148,6 +149,11 @@ public final class VHAcceleratorClient {
             MinecraftForge.EVENT_BUS.addListener(FarsightChunkBound::onClientTick);
         }
         if (VHAcceleratorClientConfig.optimizationsEnabled()) {
+            // Ahead of every prewarm, so cache readers see the recovery state.
+            if (StartupCacheRecoveryLatch.shared().beginLaunch()) {
+                VHAccelerator.LOGGER.warn(
+                        "The previous launch did not finish loading; this launch is in cache recovery mode");
+            }
             SharedWorkers.markLoading();
             // Every persistent login cache is consumed during JEI start.
             JeiRuntimeEpoch.setAfterStart(VHAcceleratorClient::releaseLoginCacheMemory);
@@ -367,6 +373,7 @@ public final class VHAcceleratorClient {
             return;
         }
 
+        StartupCacheRecoveryLatch.shared().markLaunchComplete();
         // The launch reload is over, so an untaken manifest will never be used.
         PersistentDeferredTopLevelManifest.releasePrewarm();
         BlockGraphManifest.releasePrewarm();
@@ -465,6 +472,8 @@ public final class VHAcceleratorClient {
             return;
         }
 
+        // A launch that joins straight away may never draw the title screen.
+        StartupCacheRecoveryLatch.shared().markLaunchComplete();
         if (ServerLoginTimer.markPlayerReady()) {
             return;
         }
