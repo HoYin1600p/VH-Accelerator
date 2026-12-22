@@ -5,6 +5,7 @@
  */
 package dev.hoyin1600p.vhaccelerator.mixin.server;
 
+import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.compat.optin.SpawnChunkBypassSupport;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -12,11 +13,8 @@ import net.minecraft.server.level.progress.ChunkProgressListener;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ForcedChunksSavedData;
 import net.minecraftforge.common.world.ForgeChunkManager;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -24,8 +22,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // Priority above the startup profiler's so its HEAD checkpoint still runs before this cancels.
 @Mixin(value = MinecraftServer.class, priority = 1100)
 public abstract class SpawnChunkBypassMixin {
-    @Unique private static final Logger vhaccelerator$LOGGER = LogManager.getLogger("VH Accelerator");
-
     @Shadow
     private void updateMobSpawningFlags() {
         throw new AssertionError();
@@ -55,7 +51,7 @@ public abstract class SpawnChunkBypassMixin {
         }
         listener.stop();
         updateMobSpawningFlags();
-        vhaccelerator$LOGGER.info("Spawn chunks are not being loaded (vhaccelerator.skipSpawnChunks): farms and "
+        VHAccelerator.LOGGER.info("Spawn chunks are not being loaded (vhaccelerator.skipSpawnChunks): farms and "
                 + "machines that rely on always-loaded spawn chunks will not run until a player is nearby");
         callback.cancel();
     }

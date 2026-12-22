@@ -1,5 +1,6 @@
 package dev.hoyin1600p.vhaccelerator.mixin.compat.patchouli;
 
+import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.client.ClientWorkSession;
 import dev.hoyin1600p.vhaccelerator.client.VHAcceleratorClientConfig;
 import dev.hoyin1600p.vhaccelerator.client.compat.patchouli.PatchouliReloadSlicer;
@@ -9,12 +10,9 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -28,9 +26,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "vazkii.patchouli.common.book.BookRegistry", remap = false)
 public abstract class PatchouliSlicedReloadMixin {
-    @Unique
-    private static final Logger VHA_LOGGER = LogManager.getLogger("VH Accelerator");
-
     @Shadow(remap = false)
     public Map<?, ?> books;
 
@@ -80,7 +75,7 @@ public abstract class PatchouliSlicedReloadMixin {
                     try {
                         bookReloadContents.invoke(book, Boolean.FALSE);
                     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
-                        VHA_LOGGER.warn("Deferred Patchouli book reload failed", failure);
+                        VHAccelerator.LOGGER.warn("Deferred Patchouli book reload failed", failure);
                     }
                 });
             }
@@ -88,14 +83,14 @@ public abstract class PatchouliSlicedReloadMixin {
                 try {
                     reloadLocks.invoke(clientRegistry, Boolean.FALSE);
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
-                    VHA_LOGGER.warn("Deferred Patchouli reloadLocks failed", failure);
+                    VHAccelerator.LOGGER.warn("Deferred Patchouli reloadLocks failed", failure);
                 }
                 this.loaded = true;
                 PatchouliStackDedup.scheduleAfterReload();
             });
             callback.cancel();
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
-            VHA_LOGGER.debug("Patchouli sliced reload unavailable; falling back to synchronous reload", unavailable);
+            VHAccelerator.LOGGER.debug("Patchouli sliced reload unavailable; falling back to synchronous reload", unavailable);
         }
     }
 }
