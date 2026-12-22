@@ -105,7 +105,11 @@ public abstract class JigsawBoxOctreeMixin {
             Rotation rotation,
             Random random
     ) {
-        this.vha$candidateRigid = candidate.getProjection() == StructureTemplatePool.Projection.RIGID;
+        // Restrict early skip to vanilla pool elements whose boxes always cover their jigsaws.
+        String cls = candidate.getClass().getName();
+        boolean vanillaElement = cls.startsWith("net.minecraft.world.level.levelgen.structure.pools.");
+        this.vha$candidateRigid = vanillaElement
+                && candidate.getProjection() == StructureTemplatePool.Projection.RIGID;
         return candidate.getShuffledJigsawBlocks(structureManager, origin, rotation, random);
     }
 

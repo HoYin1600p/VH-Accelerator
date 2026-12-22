@@ -45,6 +45,9 @@ public final class VHAccelerator {
         ServerLaunchTimer.checkpoint("construction", "proxy:VHA constructor; other mods not covered");
         ConfigMigration.migrateCommon();
         BootstrapCompareMode.capture();
+        if (!BootstrapCompareMode.enabled()) {
+            dev.hoyin1600p.vhaccelerator.logging.AsyncLogWrapper.install();
+        }
         BootstrapDebugDiagnostics.capture();
         BootstrapBackportConfig.capture();
         if (BootstrapDebugDiagnostics.enabled()) {

@@ -122,6 +122,7 @@ public final class IndexedRecipeTable {
     /** Invalidates tables and cached recipes of one manager without touching any other. */
     public static void invalidateManager(Object recipeManager) {
         MANAGER_EPOCHS.merge(recipeManager, 1L, Long::sum);
+        RecipeIndexMetrics.recordInvalidation();
     }
 
     public boolean isValidFor(Map<ResourceLocation, Recipe<?>> currentMap, long currentEpoch) {

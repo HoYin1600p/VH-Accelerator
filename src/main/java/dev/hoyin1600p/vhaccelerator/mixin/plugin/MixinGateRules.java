@@ -250,8 +250,9 @@ public final class MixinGateRules {
             // Indexed crafting, cooking, and stonecutting recipe lookup (Piece 7, both sides).
             // Yields to FastSuite if installed; composes cleanly with FastWorkbench and Polymorph.
             rule(endsWith(".mixin.recipe.CraftingLastRecipeMixin"),
-                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
-                            && f.commonMasterEnabled
+                    (f, in, n) -> Boolean.getBoolean("vhaccelerator.lastRecipeCache")
+                            && f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled && f.indexCraftingRecipes
                             && !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
                             && !f.fastSuiteLoaded
                             && !ForeignOverlapCoordinator.isModLoaded("fastbench")
@@ -444,6 +445,12 @@ public final class MixinGateRules {
                     (f, in, n) -> !f.physicalClient),
             rule(endsWith(".ServerWorldStartupProfilerMixin", ".ServerModLoaderStartupMixin"),
                     (f, in, n) -> !f.physicalClient && in.debugEnabled()),
+            rule(endsWith(".mixin.server.SpawnChunkBypassMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.compat.optin.SpawnChunkBypassSupport.shouldSkip()),
+            rule(endsWith(".mixin.network.ConnectionFlushConsolidationMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && Boolean.getBoolean("vhaccelerator.nettyFlushConsolidation")),
             // Both physical sides. A client decides at run time from its launch snapshot; a dedicated
             // server needs a known mod list and the common setting read here. Lithium turns all of them
             // off (its Forge port is unchecked). Canary injects at the same createIndexMerger site as the
