@@ -36,6 +36,7 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -52,6 +53,10 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
 
     private static final String REGISTRY_WRITE_LOCK_PACKAGE =
             "dev.hoyin1600p.vhaccelerator.mixin.fix.registry.";
+    private static final String OFF_THREAD_DISCONNECT_MIXIN =
+            "dev.hoyin1600p.vhaccelerator.mixin.bugfix.OffThreadDisconnectDeadlockMixin";
+    private static final String OFF_THREAD_DISCONNECT_HANDLER =
+            "vha$deferOffThreadDisconnect";
 
     private Boolean registryWriteLayoutSupported;
     private Boolean forgeIntrusiveLayoutSupported;
@@ -416,7 +421,40 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
         if (launchDiagnostics) {
             CompatibilityApplicationObserver.instrument(targetClass, mixinClassName);
         }
+        if (OFF_THREAD_DISCONNECT_MIXIN.equals(mixinClassName)
+                && !hasOffThreadDisconnectRedirect(targetClass)) {
+            LOGGER.info(
+                    "Off-thread disconnect deadlock redirect in OffThreadDisconnectDeadlockMixin "
+                            + "was skipped on {}; likely because another mod redirected or overwrote "
+                            + "executeBlocking at priority >= 900",
+                    targetClassName
+            );
+        }
         ServerLaunchTimer.endSpan(applicationSpans.remove(mixinClassName + " -> " + targetClassName), null);
+    }
+
+    /**
+     * Checks whether {@code OffThreadDisconnectDeadlockMixin}'s redirect handler has at least one
+     * live call site in {@code targetClass} after Mixin application (so skipped {@code require = 0}
+     * redirects leave a clear startup diagnostic).
+     */
+    public static boolean hasOffThreadDisconnectRedirect(ClassNode targetClass) {
+        if (targetClass == null || targetClass.methods == null) {
+            return false;
+        }
+        for (var method : targetClass.methods) {
+            if (method.instructions == null) {
+                continue;
+            }
+            for (var insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                if (insn instanceof MethodInsnNode call
+                        && call.name != null
+                        && call.name.contains(OFF_THREAD_DISCONNECT_HANDLER)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean isCdfMixin(String mixinClassName) {

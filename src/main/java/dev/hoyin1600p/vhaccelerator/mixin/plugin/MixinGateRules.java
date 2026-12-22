@@ -28,10 +28,16 @@ public final class MixinGateRules {
                             ".compat.vaulthunters.ChallengeDataAccessor",
                             ".compat.vaulthunters.ChallengeDataNullKeyGuardMixin",
                             ".compat.vaulthunters.ChallengeDataUnloadGuardMixin",
+                            ".compat.vaulthunters.ChallengeDataServerStartGuardMixin",
                             ".compat.vaulthunters.ChallengeManagerUnloadGuardMixin",
-                            ".compat.vaulthunters.ChallengeControllerNullGuardMixin",
-                            ".compat.vaulthunters.EliteControllerNullZoneMixin"),
+                            ".compat.vaulthunters.ChallengeAnimationUnloadGuardMixin",
+                            ".compat.vaulthunters.RaidAnimationUnloadGuardMixin"),
                     (f, in, n) -> f.vaultHuntersLoaded),
+            // Vault 22.0.3-remastered.7297+ and 3.22.3.7297+ initialize ChallengeController
+            // uuid/curses in <init> and guard null EliteController zone via hasChallengeManager().
+            rule(endsWith(".compat.vaulthunters.ChallengeControllerNullGuardMixin",
+                            ".compat.vaulthunters.EliteControllerNullZoneMixin"),
+                    (f, in, n) -> f.vaultHuntersLoaded && !f.vaultChallengeControllerFixed),
             // Dead-vault login rescue (both sides); yields to MasuCraftFixes and Vault builds with native DeadVaults.
             rule(endsWith(".compat.vaulthunters.DeadVaultLoginRescueMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
@@ -244,10 +250,12 @@ public final class MixinGateRules {
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.optimizeEntityAndNetwork && !f.kryptonLoaded && !f.plutoLoaded),
             // Off-thread disconnect deadlock protection (both sides).
-            // Yields to MasuCraftFixes only (neither Debugify nor Neruina ships this fix).
+            // Yields to MasuCraftFixes and Vault 22.0.3-remastered.7297+ / 3.22.3.7297+
+            // (neither Debugify nor Neruina ships this fix).
             rule(endsWith(".mixin.bugfix.OffThreadDisconnectDeadlockMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
-                            && f.fixVanillaGameplayBugs && !f.masuCraftFixesLoaded),
+                            && f.fixVanillaGameplayBugs && !f.masuCraftFixesLoaded
+                            && !f.vaultOffThreadDisconnectFixed),
             // Curated non-render vanilla 1.18.2 gameplay & engine bug fixes (Piece 11, both sides).
             // Yields automatically to Debugify if installed.
             rule(contains(".mixin.bugfix."),

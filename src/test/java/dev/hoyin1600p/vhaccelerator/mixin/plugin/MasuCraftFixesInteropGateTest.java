@@ -204,6 +204,25 @@ final class MasuCraftFixesInteropGateTest {
     }
 
     @Test
+    void offThreadDisconnectYieldsWhenVaultShipsNativeFixWhileOtherFourFixesStayActive() {
+        for (boolean client : new boolean[] {true, false}) {
+            GateFactsBuilder b = enabledBase(client);
+            b.vaultOffThreadDisconnectFixed = true;
+            MixinGateRules rules = new MixinGateRules(b.build(), NOOP_INPUTS);
+
+            assertFalse(rules.shouldApply(DISCONNECT),
+                    "OffThreadDisconnectDeadlockMixin must yield when Vault ships native disconnect fix on client="
+                            + client);
+            assertTrue(rules.shouldApply(DEAD_VAULT));
+            assertTrue(rules.shouldApply(RS_CRAFTING));
+            for (String mixin : RS_UNLOADED) {
+                assertTrue(rules.shouldApply(mixin));
+            }
+            assertTrue(rules.shouldApply(QUARK));
+        }
+    }
+
+    @Test
     void failClosedResourceProbeReturnsTrueWhenModListIsUnavailable() {
         assertTrue(ModPresence.hasResourceFailClosed(
                 null, "the_vault", "iskallia/vault/world/data/DeadVaults.class"));

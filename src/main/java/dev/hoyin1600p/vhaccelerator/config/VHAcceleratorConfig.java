@@ -213,7 +213,10 @@ public final class VHAcceleratorConfig {
                     "Protect Villager, Memory, Horde Rush) from ticking against an unloaded, deleting, or closed",
                     "VirtualWorld, which otherwise deadlocks ServerChunkCache.getChunk in managedBlock until",
                     "watchdog kills the server. Purges orphaned managers for missing/deleting Vaults on boot,",
-                    "detaches active managers on WorldEvent.Unload before world.close(), and guards server ticks.",
+                    "refuses onServerStart attaches to missing/inactive/deleting worlds or on halting servers,",
+                    "detaches active managers on WorldEvent.Unload before world.close(), releases listeners on",
+                    "ServerStoppedEvent without deleting live rooms, guards server ticks, and skips delayed",
+                    "challenge animation and raid hatch tasks on inactive worlds.",
                     "Integrated and dedicated server. Read live; no restart required.",
                     "Independent of Compare Mode and the optimization master switch: this is a correctness fix.")
                     .define("fixVaultChallengeUnloadHang", true);
@@ -226,6 +229,9 @@ public final class VHAcceleratorConfig {
                     "mutations against null UUID keys, guards EliteControllerBlockEntity against null zones,",
                     "and upgrades ChallengeData's manager map to ConcurrentHashMap on older Vault builds where",
                     "parallel VirtualWorld ticks otherwise race on an unsynchronized HashMap.",
+                    "On Vault 22.0.3-remastered.7297+ and 3.22.3.7297+, controller UUID/curse initialization and",
+                    "EliteController null-zone mixins yield automatically to Vault's native fixes while",
+                    "ChallengeData null-key guards remain active.",
                     "Integrated and dedicated server. Read live; no restart required (the ConcurrentHashMap",
                     "upgrade on older Vault builds takes effect when ChallengeData is created).",
                     "Independent of Compare Mode and the optimization master switch: this is a correctness fix.")
@@ -647,8 +653,9 @@ public final class VHAcceleratorConfig {
                             "(MC-119417), stops dying pufferfish from stinging players (MC-155509), clears dead",
                             "Mob.target references (MC-183990), attributes fishing-rod pulls to the caster",
                             "(MC-100991), and prevents off-thread disconnect deadlocks when disconnect() runs",
-                            "outside the server thread. Yields automatically to Debugify (gameplay fixes) and",
-                            "MasuCraftFixes (disconnect deadlock protection) if installed. Restart required.")
+                            "outside the server thread. Yields automatically to Debugify (gameplay fixes),",
+                            "MasuCraftFixes (disconnect deadlock protection), and Vault 22.0.3-remastered.7297+ /",
+                            "3.22.3.7297+ (disconnect deadlock protection) if installed. Restart required.")
                     .define("fixVanillaGameplayBugs", true);
             guardTickingCrashExceptions = builder
                     .comment(

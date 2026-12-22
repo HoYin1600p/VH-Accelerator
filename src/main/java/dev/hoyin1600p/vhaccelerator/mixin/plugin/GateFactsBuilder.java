@@ -78,6 +78,8 @@ final class GateFactsBuilder {
     boolean vaultCascadeScan;
     boolean vaultEventDispatchCopies;
     boolean vaultEmptyItemStackFixed;
+    boolean vaultOffThreadDisconnectFixed;
+    boolean vaultChallengeControllerFixed;
     boolean xaeroMinimapCompatible;
     boolean xaeroWorldMapCompatible;
     boolean xaeroMinimapLoaded;

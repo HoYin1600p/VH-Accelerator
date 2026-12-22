@@ -104,6 +104,8 @@ public final class VHAccelerator {
         MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultChallengeUnloadEvents::onWorldUnload);
         MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultChallengeUnloadEvents::onServerStopped);
+        MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescue::onPlayerLoggedIn);
         MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescue::onPlayerLoggedOut);

@@ -1,12 +1,15 @@
 package dev.hoyin1600p.vhaccelerator.compat.vaulthunters;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -18,11 +21,25 @@ final class VaultChallengeUnloadPolicy {
     private VaultChallengeUnloadPolicy() {
     }
 
+    static boolean isServerActive(MinecraftServer server) {
+        return server != null && server.isRunning() && !server.isStopped();
+    }
+
+    /**
+     * Vault's {@code ChallengeData.onServerTick} removes deleted managers and runs their
+     * {@code onRemove}, so a world that only looks inactive because the server is stopping must
+     * not mark its challenge rooms deleted.
+     */
+    static boolean shouldMarkDeletedOnInactiveWorld(ServerLevel world) {
+        return world != null && isServerActive(world.getServer());
+    }
+
     static boolean isWorldActive(ServerLevel world, boolean markedForDeletion) {
         if (world == null || markedForDeletion) {
             return false;
         }
         MinecraftServer server = world.getServer();
+        // Not isRunning(): console 'stop' clears it before the final tick and save; closed worlds fail getLevel.
         if (server == null || server.isStopped()) {
             return false;
         }
@@ -42,7 +59,7 @@ final class VaultChallengeUnloadPolicy {
             return false;
         }
         MinecraftServer server = unloadingLevel.getServer();
-        if (server == null || !server.isRunning() || server.isStopped()) {
+        if (!isServerActive(server)) {
             return false;
         }
         return server.getLevel(unloadingLevel.dimension()) != unloadingLevel;
@@ -77,6 +94,57 @@ final class VaultChallengeUnloadPolicy {
         };
     }
 
+    static Runnable wrapWorldTask(
+            BooleanSupplier guardEnabled,
+            BooleanSupplier worldActive,
+            Runnable onSkipped,
+            Runnable original) {
+        if (original == null) {
+            return () -> {};
+        }
+        return () -> {
+            if (!guardEnabled.getAsBoolean() || worldActive.getAsBoolean()) {
+                original.run();
+            } else if (onSkipped != null) {
+                onSkipped.run();
+            }
+        };
+    }
+
+    static TickTask wrapTickTask(
+            BooleanSupplier guardEnabled,
+            BooleanSupplier worldActive,
+            Runnable onSkipped,
+            TickTask task) {
+        if (task == null) {
+            return null;
+        }
+        return new TickTask(task.getTick(), wrapWorldTask(guardEnabled, worldActive, onSkipped, task));
+    }
+
+    static <K, M> BiConsumer<K, M> wrapServerStartAttach(
+            BooleanSupplier guardEnabled,
+            BooleanSupplier serverActive,
+            Predicate<M> shouldReject,
+            BiConsumer<K, M> original) {
+        if (original == null) {
+            return (key, manager) -> {};
+        }
+        return (key, manager) -> {
+            if (!guardEnabled.getAsBoolean()) {
+                original.accept(key, manager);
+                return;
+            }
+            if (manager == null || !serverActive.getAsBoolean()) {
+                return;
+            }
+            if (shouldReject != null && shouldReject.test(manager)) {
+                return;
+            }
+            original.accept(key, manager);
+        };
+    }
+
     static <M> int detachMatching(
             Map<UUID, M> managers,
             Predicate<M> shouldDetach,
@@ -95,6 +163,21 @@ final class VaultChallengeUnloadPolicy {
             if (shouldDetach.test(manager)) {
                 detachAction.accept(manager);
                 iterator.remove();
+                detached++;
+            }
+        }
+        return detached;
+    }
+
+    static <M> int detachAllWithoutRemoving(Map<UUID, M> managers, Consumer<M> detachAction) {
+        if (managers == null || managers.isEmpty() || detachAction == null) {
+            return 0;
+        }
+        int detached = 0;
+        // Snapshot: detaching may touch the map, and List.copyOf would reject null values.
+        for (M manager : new ArrayList<>(managers.values())) {
+            if (manager != null) {
+                detachAction.accept(manager);
                 detached++;
             }
         }

@@ -199,6 +199,27 @@ public record VaultVersion(int major, int minor, int patch, String flavor, int b
     }
 
     /**
+     * Vault 22.0.3-remastered.7297+ and 3.22.3.7297+ ship their own off-thread disconnect
+     * {@code @Redirect} on {@code ServerGamePacketListenerImpl.disconnect}
+     * ({@code MixinServerPlayNetHandler#finishDisconnectWithoutWaitingOnTheMainThread}),
+     * which would supersede VHA's {@code OffThreadDisconnectDeadlockMixin} if both apply.
+     */
+    public boolean hasOffThreadDisconnectFix() {
+        return (isRemastered() && atLeast(22, 0, 3, 7297))
+                || (isOriginal() && atLeast(3, 22, 3, 7297));
+    }
+
+    /**
+     * Vault 22.0.3-remastered.7297+ and 3.22.3.7297+ initialize {@code uuid} and {@code curses}
+     * in {@code ChallengeControllerBlockEntity.<init>} and guard null {@code zone} via
+     * {@code EliteControllerBlockEntity#hasChallengeManager}.
+     */
+    public boolean hasChallengeControllerInitFix() {
+        return (isRemastered() && atLeast(22, 0, 3, 7297))
+                || (isOriginal() && atLeast(3, 22, 3, 7297));
+    }
+
+    /**
      * Custom 3.21.62+ forks (such as custom 3.21.77 builds) may ship a native {@code DeadVaults}
      * class; official VH3 (3.21.5/3.21.6, 3.22.x+) and Remastered (20.0.x+, 22.0.x+) builds never
      * do.

@@ -241,6 +241,10 @@ public final class GateFactsDiscovery {
                     && modList.getModFileById("quark") != null;
             b.vaultDeadVaultsPresent = b.vaultHuntersLoaded
                     && ModPresence.vaultDeadVaultsPresent(modList);
+            b.vaultOffThreadDisconnectFixed = b.vaultHuntersLoaded
+                    && ModPresence.vaultOffThreadDisconnectFixed(modList);
+            b.vaultChallengeControllerFixed = b.vaultHuntersLoaded
+                    && ModPresence.vaultChallengeControllerFixed(modList);
             boolean viStorageFixPresent = b.vaultIntegrationsLoaded
                     && ModPresence.hasResourceFailClosed(modList, "vaultintegrations",
                             "iskallia/vaultintegrations/storage/StorageFix.class");
@@ -434,6 +438,8 @@ public final class GateFactsDiscovery {
             b.rsChunkFixLoaded = true;
             b.vaultIntegrationsRsChunkFixActive = true;
             b.vaultDeadVaultsPresent = true;
+            b.vaultOffThreadDisconnectFixed = true;
+            b.vaultChallengeControllerFixed = true;
             b.quarkLoaded = false;
             b.launchShapeCache = false;
             b.flatShapeMerger = false;

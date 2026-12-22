@@ -5,6 +5,28 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-22
+
+Stability release hardening challenge-room unload, shutdown, animation and hatch handling (`compatibility.fixVaultChallengeUnloadHang`), and yielding to the native fixes in Vault Hunters `22.0.3-remastered.7297+` / `3.22.3.7297+`.
+See [1.4.1 release notes](docs/releases/1.4.1.md).
+
+### Added
+
+- **Standalone `ChallengeDataServerStartGuardMixin`:** Guards the `Map.forEach` attach loop in `ChallengeData.onServerStart` in its own isolated preflight group, so rejected managers skip `ChallengeManager.onAttach` and all subclass overrides (9 subclasses override `onAttach`), and a future Vault change to `onServerStart` can never disable the core `challenge_unload` group.
+
+### Changed
+
+- **Vault `22.0.3-remastered.7297+` / `3.22.3.7297+` native yield gates (`VaultVersion`, `ModPresence`, `GateFactsDiscovery`, `MixinGateRules`):** `OffThreadDisconnectDeadlockMixin`, `ChallengeControllerNullGuardMixin`, and `EliteControllerNullZoneMixin` now yield to Vault's native fixes, while the `ChallengeData` null-key and challenge-unload guards stay active. `OffThreadDisconnectDeadlockMixin` also runs at Mixin priority `900` with `require = 0`, logging a startup skip diagnostic if another mod overrides `executeBlocking`.
+
+### Fixed
+
+- **Challenge-room unload and shutdown hardening (`compatibility.fixVaultChallengeUnloadHang`):**
+  - Added a `ServerStoppedEvent` listener detach (`VaultChallengeUnloadEvents.onServerStopped`) without calling `onRemove`, setting `deleted = true`, or removing map entries. It is needed for Vault builds before `22.0.1-remastered.7249` / `3.22.2.7276` that lack `ChallengeData.onServerStopped`, and runs safely and idempotently on all Vault builds.
+  - Added shutdown-safe checks (`isServerActive` / `shouldMarkDeletedOnInactiveWorld`) so halting servers never mark live challenge rooms deleted or purge them during startup.
+  - `VaultChallengeUnloadPolicy.isWorldActive` keeps checking `server == null || server.isStopped()` (not `!server.isRunning()`), so a dedicated-server console `stop` never detaches active curses (`MobEffect`, `DisableTrinket`, `DisableAbility`) or raid attribute modifiers before saving.
+  - Added standalone `ChallengeAnimationUnloadGuardMixin`, which cancels `AbstractChallengeAnimation.place(...)` on inactive worlds and wraps its deferred `TickTask` chunk-sync tasks while preserving `getTick()`.
+  - Added `RaidAnimationUnloadGuardMixin`, which wraps all 10 `ServerScheduler.schedule` hatch tasks in `RaidAnimation.onTick`.
+
 ## [1.4.0] - 2026-12-11
 
 Critical stability, startup-speed, and UI release replacing Cloth Config with a built-in Vault Hunters-themed settings screen, integrating directly into Vault Hunters' Options tab with live update badges, caching compatibility preflight across launches, switching Vault upstream fix detection to Forge mod metadata, and keeping JEI search indexing on the render thread whenever Vault Hunters is installed.

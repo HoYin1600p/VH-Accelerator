@@ -37,6 +37,7 @@ final class GateScenarios {
             "copycatsLoaded", "parallelKubeJsFilters", "indexKubeJsRecipeRemovals", "asyncChunkDiskReads",
             "create051i", "geckoLib3057", "arsNouveauGeckoLib",
             "everyCompatPackCache", "vaultCascadeScan", "vaultEventDispatchCopies", "vaultEmptyItemStackFixed",
+            "vaultOffThreadDisconnectFixed", "vaultChallengeControllerFixed",
             "xaeroMinimapCompatible", "xaeroWorldMapCompatible",
             "xaeroMinimapLoaded", "xaeroWorldMapLoaded",
             "farsightLoaded", "vroOwnsFarsightBound", "physicalClient",
@@ -143,6 +144,10 @@ final class GateScenarios {
                 with(optionBActive, "vaultIntegrationsRsChunkFixActive", true)));
         variants.add(new Facts("optionb-yield-dead-vaults",
                 with(optionBActive, "vaultDeadVaultsPresent", true)));
+        variants.add(new Facts("optionb-yield-vault-disconnect",
+                with(optionBActive, "vaultOffThreadDisconnectFixed", true)));
+        variants.add(new Facts("optionb-yield-vault-controller",
+                with(optionBActive, "vaultChallengeControllerFixed", true)));
         return variants;
     }
 
