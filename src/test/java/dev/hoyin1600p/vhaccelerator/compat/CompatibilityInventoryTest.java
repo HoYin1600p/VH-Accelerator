@@ -203,6 +203,10 @@ class CompatibilityInventoryTest {
             case "modelbake.MegaCellsModelBakeMixin" -> "megacells=1.4.2-1.18.2";
             case "modelbake.MekanismModelBakeMixin" -> "mekanism=10.2.5";
             case "modelbake.RefinedStorageModelBakeMixin" -> "refinedstorage:presence";
+            case "vhapi" -> "vhapi:presence; singleplayer duplicate client sync skip gated by VhapiServerLoadState";
+            case "patchouli" -> "patchouli:presence; client sliced book reload and empty-NBT dedup with require=0";
+            case "watermedia" -> "watermedia:presence; opt-in (-Dvhaccelerator.deferWaterMediaStart=true) deferred background start";
+            case "distanthorizons" -> "distanthorizons:presence; opt-in (-Dvhaccelerator.suppressDhExplicitGc=true) SharedApi System.gc() no-op";
             default -> throw new AssertionError("Uncatalogued compatibility policy: " + group);
         };
         String owners = switch (suffix) {
