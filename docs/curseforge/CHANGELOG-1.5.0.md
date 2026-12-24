@@ -4,10 +4,10 @@ Performance, memory, and stability update for Minecraft 1.18.2 Forge (clients & 
 
 **Added**
 
-- **Surgical mod-overlap coordination:** Coordinates individual overlapping mixins and exact options alongside MemoryLeakFix, Saturn, Canary, Fastload, Ksyxis, Krypton/Pluto, FastSuite, FastBench, FastFurnace, and Polymorph without disabling unrelated optimizations.
+- **Surgical mod-overlap coordination:** Coordinates individual overlapping mixins and exact options alongside MemoryLeakFix, Saturn, Canary, Fastload, Krypton/Pluto, FastSuite, FastBench, FastFurnace, and Polymorph without disabling unrelated optimizations.
 - **Startup, JEI, fuel, reload & registry optimizations:** Adds cached Iron Furnaces burn-time lookups, volatile config exclusion before fingerprint quiet-waits, per-mob active navigation tracking, 64 KB buffered GZIP persistent caches with early prewarm and recovery latch, render-thread sliced JEI tooltip indexing (JEI 9 & 10), compacted JEI/fuel caches, VHAPI singleplayer sync skip, Patchouli sliced reload, KubeJS JSON release, FontSet/mipmap pool routing, and `PackSelectionScreen` no-op guard.
 - **Memory, worldgen & leak fixes:** Adds `VaultDimensionLeakCleaner`, `TagKeyWeakInternerMixin` (`MC-248621`), `DrownedNavigationLeakMixin` (`MC-202246`), `HugeScreenshotNativeImageMixin`, `FakePlayerAdvancementsCleanup` LRU cap, `ModStaticLeakCleaner`, `SharedBlockPosTable` in Vault template loaders, eager `ClimateRTreeBuilder`, `LockFreeStructureManagerMixin`, `SkipEnclosedWaterTicksMixin`, `IndexedRecipeTable` single-tag reads, and `PlayerAdvancementsVisibilityMixin`.
-- **Opt-in JVM-flagged features (default off):** Power-user Wave 3–5 options including `DfuIdleBlaster`, `BoundedNbtStringDedup`, `MixinTreeReleaseHook`, `CraftingLastRecipeMixin`, `AsyncLogWrapper`, `SpawnChunkBypassMixin`, and `ConnectionFlushConsolidationMixin` (documented in `docs/CONFIGURATION.md`).
+- **Opt-in JVM-flagged features (default off):** Power-user Wave 3–5 options including `DfuIdleBlaster`, `BoundedNbtStringDedup`, `MixinTreeReleaseHook`, `CraftingLastRecipeMixin`, `AsyncLogWrapper`, and `ConnectionFlushConsolidationMixin` (documented in `docs/CONFIGURATION.md`).
 
 **Changed & Fixed**
 
