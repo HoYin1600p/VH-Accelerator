@@ -83,6 +83,14 @@ public final class PersistentJeiRecipeIndexCache {
             ConcurrentHashMap.newKeySet();
     /** Keys hit or recorded this session; the only ones kept after use. */
     private static final Set<String> USED = ConcurrentHashMap.newKeySet();
+    /** Recorded but not yet written; survives a release of {@link #MEMORY}. */
+    private static final Map<String, Manifest> DIRTY =
+            new ConcurrentHashMap<>();
+    /** Recorded UIDs and groups shared until the next flush; class-locked. */
+    private static final Map<String, String> RECORDED_STRINGS = new HashMap<>();
+    private static final Map<List<String>, List<String>> RECORDED_GROUPS =
+            new HashMap<>();
+    private static final Runnable FLUSH = PersistentJeiRecipeIndexCache::flush;
     private static volatile CompletableFuture<Void> preload;
     private static boolean released;
     private static String retainedServerKey;
@@ -173,7 +181,11 @@ public final class PersistentJeiRecipeIndexCache {
      */
     private static Manifest manifest(String cacheKey) {
         loaded().join();
-        Manifest manifest = MEMORY.get(cacheKey);
+        Manifest manifest = DIRTY.get(cacheKey);
+        if (manifest != null) {
+            return manifest;
+        }
+        manifest = MEMORY.get(cacheKey);
         if (manifest != null || ABSENT.contains(cacheKey)) {
             return manifest;
         }
@@ -315,7 +327,9 @@ public final class PersistentJeiRecipeIndexCache {
             }
             batches.put(batchKey, new CategoryPlan(
                     sourceRecipes.size(),
-                    List.copyOf(recipes)
+                    recipes.stream()
+                            .map(PersistentJeiRecipeIndexCache::share)
+                            .toList()
             ));
             if (batches.size() > MAX_BATCHES_PER_CATEGORY) {
                 return;
@@ -340,8 +354,43 @@ public final class PersistentJeiRecipeIndexCache {
             MEMORY.put(cacheKey, next);
             ABSENT.remove(cacheKey);
             USED.add(cacheKey);
+            DIRTY.put(cacheKey, next);
         }
-        CompletableFuture.runAsync(() -> write(next), WRITER);
+        // One write per JEI start instead of rewriting the file per category.
+        if (!JeiRuntimeEpoch.deferUntilStarted(FLUSH)) {
+            flush();
+        }
+    }
+
+    private static synchronized void flush() {
+        for (Manifest manifest : DIRTY.values()) {
+            CompletableFuture.runAsync(() -> write(manifest), WRITER);
+        }
+        DIRTY.clear();
+        RECORDED_STRINGS.clear();
+        RECORDED_GROUPS.clear();
+    }
+
+    private static RecipePlan share(RecipePlan plan) {
+        Map<String, List<List<String>>> roles = new LinkedHashMap<>();
+        plan.roleGroups.forEach((role, groups) -> {
+            List<List<String>> shared = new ArrayList<>(groups.size());
+            for (List<String> group : groups) {
+                List<String> known = RECORDED_GROUPS.get(group);
+                if (known == null) {
+                    known = group.stream()
+                            .map(uid -> RECORDED_STRINGS.computeIfAbsent(uid, value -> value))
+                            .toList();
+                    RECORDED_GROUPS.put(known, known);
+                }
+                shared.add(known);
+            }
+            roles.put(
+                    RECORDED_STRINGS.computeIfAbsent(role, value -> value),
+                    List.copyOf(shared)
+            );
+        });
+        return new RecipePlan(plan.recipeId, Map.copyOf(roles));
     }
 
     public static <T> ActiveRecipe<T> activeRecipe(

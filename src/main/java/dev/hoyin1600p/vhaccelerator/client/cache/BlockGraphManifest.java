@@ -59,6 +59,7 @@ public final class BlockGraphManifest {
     static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
     private static final int DIGEST_BYTES = 32;
     private static final String FILE_NAME = "block-graphs-v" + FORMAT_VERSION + ".bin.gz";
+    private static CompletableFuture<Manifest> prewarmed;
 
     private BlockGraphManifest() {
     }
@@ -317,16 +318,39 @@ public final class BlockGraphManifest {
         return new String(input.readNBytes(length), StandardCharsets.UTF_8);
     }
 
-    public static CompletableFuture<Manifest> readAsync() {
+    /** Starts the launch read early; the next {@link #readAsync} takes it. */
+    public static synchronized void prewarm() {
+        if (prewarmed == null) {
+            prewarmed = startRead();
+        }
+    }
+
+    /** Drops a prewarmed read that nothing took or that is now out of date. */
+    public static synchronized void releasePrewarm() {
+        prewarmed = null;
+    }
+
+    public static synchronized CompletableFuture<Manifest> readAsync() {
+        CompletableFuture<Manifest> ready = prewarmed;
+        prewarmed = null;
+        return ready != null ? ready : startRead();
+    }
+
+    private static CompletableFuture<Manifest> startRead() {
+        if (StartupCacheRecoveryLatch.inRecoveryMode()) {
+            return CompletableFuture.completedFuture(null);
+        }
         return CompletableFuture.supplyAsync(BlockGraphManifest::readFile, SharedWorkers.io());
     }
 
     public static void writeAsync(Manifest manifest) {
+        releasePrewarm();
         CompletableFuture.runAsync(() -> writeFile(manifest), SharedWorkers.io());
     }
 
     /** Deletes a manifest proven stale at runtime; the next launch re-records it. */
     public static void invalidateAsync() {
+        releasePrewarm();
         CompletableFuture.runAsync(() -> {
             try {
                 Files.deleteIfExists(cacheFile());
@@ -350,7 +374,8 @@ public final class BlockGraphManifest {
             if (Files.size(file) > MAX_FILE_BYTES) {
                 throw new IOException("Block graph manifest is too large");
             }
-            try (InputStream input = new GZIPInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
+            try (InputStream input = new BufferedInputStream(
+                    new GZIPInputStream(new BufferedInputStream(Files.newInputStream(file)), 8_192), 65_536)) {
                 return read(input);
             }
         } catch (IOException | RuntimeException failure) {

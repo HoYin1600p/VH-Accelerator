@@ -20,6 +20,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.registries.ForgeRegistries;
 
 public final class IronFurnacesRecipeCache {
@@ -190,7 +192,8 @@ public final class IronFurnacesRecipeCache {
                 : null;
         for (Item item : ForgeRegistries.ITEMS.getValues()) {
             ItemStack stack = new ItemStack(item);
-            int burnTime = BlockIronFurnaceTileBase.getBurnTime(stack);
+            // The furnace's own getBurnTime rebuilds the vanilla fuel map on each miss.
+            int burnTime = ForgeHooks.getBurnTime(stack, RecipeType.SMELTING);
             if (burnTime > 0) {
                 regular.add(new SimpleGeneratorRecipe(burnTime * 20, stack));
                 ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(item);

@@ -28,10 +28,16 @@ public final class MixinGateRules {
                             ".compat.vaulthunters.ChallengeDataAccessor",
                             ".compat.vaulthunters.ChallengeDataNullKeyGuardMixin",
                             ".compat.vaulthunters.ChallengeDataUnloadGuardMixin",
+                            ".compat.vaulthunters.ChallengeDataServerStartGuardMixin",
                             ".compat.vaulthunters.ChallengeManagerUnloadGuardMixin",
-                            ".compat.vaulthunters.ChallengeControllerNullGuardMixin",
-                            ".compat.vaulthunters.EliteControllerNullZoneMixin"),
+                            ".compat.vaulthunters.ChallengeAnimationUnloadGuardMixin",
+                            ".compat.vaulthunters.RaidAnimationUnloadGuardMixin"),
                     (f, in, n) -> f.vaultHuntersLoaded),
+            // Vault 22.0.3-remastered.7297+ and 3.22.3.7297+ initialize ChallengeController
+            // uuid/curses in <init> and guard null EliteController zone via hasChallengeManager().
+            rule(endsWith(".compat.vaulthunters.ChallengeControllerNullGuardMixin",
+                            ".compat.vaulthunters.EliteControllerNullZoneMixin"),
+                    (f, in, n) -> f.vaultHuntersLoaded && !f.vaultChallengeControllerFixed),
             // Dead-vault login rescue (both sides); yields to MasuCraftFixes and Vault builds with native DeadVaults.
             rule(endsWith(".compat.vaulthunters.DeadVaultLoginRescueMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
@@ -149,6 +155,39 @@ public final class MixinGateRules {
                             && !f.forgetMeChunkLoaded && !f.debugifyLoaded),
             // Core vanilla/Forge memory-leak fixes (Piece 1). Each yields to standalone leak-fix mods
             // that patch the same target.
+            rule(endsWith(".mixin.BlockStateMixin"),
+                    (f, in, n) -> dev.hoyin1600p.vhaccelerator.startup.BlockStateMixinPolicy.shouldWeave(
+                            dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCommonConfig.bool(
+                                    "optimizations", "lazyBlockStateCache", false),
+                            dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCommonConfig.bool(
+                                    "optimizations", "parallelBlockStateInit", false))
+                            ? null : Boolean.FALSE),
+            rule(endsWith(".backport.modernfix.dfu.NbtUtilsDfuBlastMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.backport.modernfix.dfu.DfuIdleBlaster.enabled()
+                            && (!f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.dynamic_dfu.DataFixTypesMixin"))),
+            rule(endsWith(".mixin.memory.StringTagDedupMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.memory.BoundedNbtStringDedup.enabled()),
+            rule(endsWith(".mixin.leaks.TagKeyWeakInternerMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && !f.allTheLeaksLoaded && !f.putAPlugInItLoaded
+                            && ForeignOverlapCoordinator.canApplyWithoutForeignOverlap(
+                                    "memoryleakfix", f.memoryLeakFixLoaded, "TagKey_internerMixin")
+                            && ForeignOverlapCoordinator.canApplyWithoutForeignOverlap(
+                                    "saturn", f.saturnLoaded, "TagKeyMixin")),
+            rule(endsWith(".mixin.leaks.LivingEntityDamageSourceExpiryMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks && !f.allTheLeaksLoaded),
+            rule(endsWith(".mixin.leaks.DrownedNavigationLeakMixin",
+                            ".mixin.leaks.DrownedNavigationAccessor"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks
+                            && !f.allTheLeaksLoaded
+                            && ForeignOverlapCoordinator.canApplyWithoutForeignOverlap(
+                                    "memoryleakfix", f.memoryLeakFixLoaded, "Drowned_navigationMixin")),
             rule(endsWith(".mixin.leaks.EntityTickListLeakMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
@@ -164,6 +203,9 @@ public final class MixinGateRules {
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
                             && !f.memoryLeakFixLoaded && !f.putAPlugInItLoaded),
+            rule(endsWith(".mixin.client.leaks.HugeScreenshotNativeImageMixin"),
+                    (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
+                            && f.fixVanillaAndForgeMemoryLeaks),
             rule(endsWith(".mixin.client.leaks.TextureUtilBufferLeakMixin"),
                     (f, in, n) -> f.physicalClient && f.modListKnown && !f.modDiscoveryFailed
                             && f.fixVanillaAndForgeMemoryLeaks
@@ -209,11 +251,29 @@ public final class MixinGateRules {
                             && f.hardenPacketAndNbtParsing && !f.crashExploitFixerLoaded),
             // Indexed crafting, cooking, and stonecutting recipe lookup (Piece 7, both sides).
             // Yields to FastSuite if installed; composes cleanly with FastWorkbench and Polymorph.
+            rule(endsWith(".mixin.recipe.CraftingLastRecipeMixin"),
+                    (f, in, n) -> Boolean.getBoolean("vhaccelerator.lastRecipeCache")
+                            && f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled && f.indexCraftingRecipes
+                            && !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && !f.fastSuiteLoaded
+                            && !ForeignOverlapCoordinator.isModLoaded("fastbench")
+                            && !ForeignOverlapCoordinator.isModLoaded("fastfurnace")
+                            && !ForeignOverlapCoordinator.isModLoaded("polymorph")),
             rule(contains(".mixin.recipe."),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.indexCraftingRecipes && !f.fastSuiteLoaded),
             // Curated vanilla-parity Lithium tick & allocation optimizations (Piece 8, both sides).
-            // Yields to Canary, Radium, or Lithium if installed.
+            // Surgically overrides only the overlapping CaffeineMC options when possible; fails closed to yield.
+            rule(endsWith(".mixin.tick.ServerLevelInactiveNavMixin",
+                            ".mixin.tick.PathNavigationActiveTrackingMixin",
+                            ".mixin.tick.ServerLevelEntityCallbacksNavMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.optimizeServerTick
+                            && ForeignOverlapCoordinator.hasCaffeineClaim(
+                                    "inactive_navigations",
+                                    "entity.inactive_navigations",
+                                    f.canaryLoaded || f.radiumLoaded || f.lithiumLoaded)),
             rule(contains(".mixin.tick."),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.optimizeServerTick
@@ -244,10 +304,12 @@ public final class MixinGateRules {
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
                             && f.optimizeEntityAndNetwork && !f.kryptonLoaded && !f.plutoLoaded),
             // Off-thread disconnect deadlock protection (both sides).
-            // Yields to MasuCraftFixes only (neither Debugify nor Neruina ships this fix).
+            // Yields to MasuCraftFixes and Vault 22.0.3-remastered.7297+ / 3.22.3.7297+
+            // (neither Debugify nor Neruina ships this fix).
             rule(endsWith(".mixin.bugfix.OffThreadDisconnectDeadlockMixin"),
                     (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
-                            && f.fixVanillaGameplayBugs && !f.masuCraftFixesLoaded),
+                            && f.fixVanillaGameplayBugs && !f.masuCraftFixesLoaded
+                            && !f.vaultOffThreadDisconnectFixed),
             // Curated non-render vanilla 1.18.2 gameplay & engine bug fixes (Piece 11, both sides).
             // Yields automatically to Debugify if installed.
             rule(contains(".mixin.bugfix."),
@@ -283,6 +345,11 @@ public final class MixinGateRules {
             rule(contains(".backport.modernfix.blockstate.definition."),
                     (f, in, n) -> f.ferriteCoreLoaded
                             && in.vhaOwns(BackportFeature.STATE_DEFINITION_CONSTRUCTION)),
+            rule(endsWith(".backport.modernfix.blockstate.AbstractBlockStateCacheMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled
+                            && (!f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.cache_blockstate_cache_arrays.AbstractBlockStateCacheMixin"))),
             owned(".backport.modernfix.blockstate.palette.", BackportFeature.COMPACT_PALETTE_VALIDATION),
             owned(".backport.modernfix.network.", BackportFeature.FORGE_HANDSHAKE_BATCHING),
             owned(".backport.modernfix.attribute.", BackportFeature.ATTRIBUTE_SUPPLIER_DEDUPLICATION),
@@ -304,6 +371,26 @@ public final class MixinGateRules {
                     BackportFeature.WORLDGEN_DIRECT_Y_CONDITIONS),
             ownedExact(".backport.modernfix.worldgen.ClimateParameterListMixin",
                     BackportFeature.WORLDGEN_DEFERRED_CLIMATE_TREE),
+            rule(endsWith(".backport.modernfix.worldgen.SkipEnclosedWaterTicksMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled
+                            && (!f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.skip_enclosed_water_ticks.LevelChunkMixin"))),
+            rule(endsWith(".backport.modernfix.structure.LockFreeStructureManagerMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled
+                            && (!f.modernFixLoaded
+                            || !in.modernFixOptionEnabled("perf.dynamic_structure_manager.StructureManagerMixin"))),
+            rule(endsWith(".mixin.advancement.InventoryChangeTriggerIndexMixin",
+                            ".mixin.advancement.SimpleCriterionTriggerIndexMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.advancement.InventoryTriggerIndex.enabled()),
+            rule(endsWith(".mixin.advancement.PlayerAdvancementsVisibilityMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled),
+            rule(contains(".mixin.alloc."),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && f.commonMasterEnabled),
             owned(".backport.modernfix.structure.rings.", BackportFeature.STRONGHOLD_RING_EARLY_REJECTION),
             owned(".backport.modernfix.structure.", BackportFeature.EARLY_STRUCTURE_LOCATION_REJECTION),
             owned(".backport.modernfix.biome.", BackportFeature.FASTER_BIOME_LOOKUPS),
@@ -337,6 +424,13 @@ public final class MixinGateRules {
             owned(".backport.modernfix.registry.location.",
                     BackportFeature.RESOURCE_LOCATION_NAMESPACE_DEDUPLICATION),
             owned(".backport.modernfix.model.property.", BackportFeature.BLOCK_PROPERTY_NAME_DEDUPLICATION),
+            rule(endsWith(".backport.modernfix.model.MultiVariantMixin"),
+                    (f, in, n) -> f.physicalClient
+                            && !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && (!f.modernFixLoaded
+                            || (!in.modernFixDynamicResourcesEnabled()
+                            && !(in.modernFixOptionEnabled("perf.model_optimizations.MultiVariantMixin")
+                            && ForeignManifestInspector.registersMixin("modernfix", "MultiVariantMixin"))))),
             rule(contains(".backport.modernfix.resource."),
                     (f, in, n) -> n.endsWith(".resource.VanillaPackResourcesMixin") && f.optifinePresent
                             ? Boolean.FALSE
@@ -354,6 +448,10 @@ public final class MixinGateRules {
                     (f, in, n) -> !f.physicalClient),
             rule(endsWith(".ServerWorldStartupProfilerMixin", ".ServerModLoaderStartupMixin"),
                     (f, in, n) -> !f.physicalClient && in.debugEnabled()),
+            rule(endsWith(".mixin.network.ConnectionFlushConsolidationMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && !f.kryptonLoaded && !f.plutoLoaded
+                            && Boolean.getBoolean("vhaccelerator.nettyFlushConsolidation")),
             // Both physical sides. A client decides at run time from its launch snapshot; a dedicated
             // server needs a known mod list and the common setting read here. Lithium turns all of them
             // off (its Forge port is unchecked). Canary injects at the same createIndexMerger site as the
@@ -477,8 +575,40 @@ public final class MixinGateRules {
                     (f, in, n) -> f.physicalClient ? f.indexKubeJsRecipeRemovals
                             : f.modListKnown && !f.modDiscoveryFailed
                             && f.commonMasterEnabled && f.indexKubeJsRecipeRemovals),
+            // Common Iron Furnaces burn-time fuel map cache (both sides; composes cleanly with Unobtainium).
+            rule(endsWith(".compat.ironfurnaces.IronFurnacesBurnTimeMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled && f.ironFurnacesLoaded),
+            // Common KubeJS 1802 JSON release (ModernFix ab988015); both sides.
+            rule(endsWith(".compat.kubejs.RecipeEventJSReleaseJsonMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled
+                            && ForeignOverlapCoordinator.isModLoaded("kubejs")),
+            // Common VHAPI server-load marker for singleplayer client sync skip.
+            rule(endsWith(".compat.vhapi.VhapiDataLoaderHookMixin"),
+                    (f, in, n) -> f.modListKnown && !f.modDiscoveryFailed
+                            && f.commonMasterEnabled && f.vhapiLoaded),
             rule(n -> n.contains(".client.") || n.contains(".compat."),
                     (f, in, n) -> f.physicalClient ? null : Boolean.FALSE),
+            rule(endsWith(".compat.vhapi.VhapiSyncSkipMixin"), (f, in, n) -> f.vhapiLoaded),
+            rule(endsWith(".compat.watermedia.WaterMediaDeferredStartMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.compat.optin.ThirdPartyPerfFlags.deferWaterMediaStart()
+                            && ForeignOverlapCoordinator.isModLoaded("watermedia")),
+            rule(endsWith(".compat.distanthorizons.DistantHorizonsNoExplicitGcMixin"),
+                    (f, in, n) -> !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                            && dev.hoyin1600p.vhaccelerator.compat.optin.ThirdPartyPerfFlags.suppressDhExplicitGc()
+                            && ForeignOverlapCoordinator.isModLoaded("distanthorizons")),
+            rule(contains(".compat.patchouli."),
+                    (f, in, n) -> ForeignOverlapCoordinator.isModLoaded("patchouli")),
+            rule(endsWith(".client.SpriteMipmapParallelMixin", ".client.FontManagerReverseClaimMixin"),
+                    (f, in, n) -> !ForeignOverlapCoordinator.isModLoaded("quickpack")
+                            && !ForeignOverlapCoordinator.isModLoaded("quick-pack")),
+            rule(endsWith(".client.PackSelectionNoopReloadMixin"),
+                    (f, in, n) -> !ForeignOverlapCoordinator.isModLoaded("pack2reload")
+                            && !ForeignOverlapCoordinator.isModLoaded("0pack2reload")),
+            rule(endsWith(".client.LanguageReloadOnlyMixin"),
+                    (f, in, n) -> !ForeignOverlapCoordinator.isModLoaded("languagereload")),
             // VRO takes this over once it declares its own bound; never weave both.
             rule(contains(".compat.farsight."), (f, in, n) -> f.farsightLoaded && !f.vroOwnsFarsightBound),
             rule(contains(".compat.jei.v10."), (f, in, n) -> f.jeiLoaded && f.jeiGeneration == 10),

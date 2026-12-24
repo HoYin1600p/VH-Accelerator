@@ -3,9 +3,11 @@ package dev.hoyin1600p.vhaccelerator.recipe;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Global epoch bumped whenever recipe maps or ingredient tags are invalidated
- * ({@code Ingredient.invalidateAll()}, {@code TagsUpdatedEvent},
- * {@code RecipesUpdatedEvent}, or {@code RecipeManager.apply}/{@code replaceRecipes}).
+ * Global epoch bumped whenever shared static ingredient tags are invalidated
+ * ({@code Ingredient.invalidateAll()} or {@code TagsUpdatedEvent} with
+ * {@code shouldUpdateStaticData()}). Per-manager reloads ({@code apply} /
+ * {@code replaceRecipes}) bump {@link IndexedRecipeTable#invalidateManager(Object)}
+ * so a client packet never invalidates an integrated server's tables.
  */
 public final class RecipeIndexEpoch {
     private static final AtomicLong EPOCH = new AtomicLong(1L);

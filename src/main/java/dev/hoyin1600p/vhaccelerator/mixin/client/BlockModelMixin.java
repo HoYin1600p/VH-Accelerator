@@ -3,8 +3,8 @@ package dev.hoyin1600p.vhaccelerator.mixin.client;
 import com.mojang.datafixers.util.Pair;
 import dev.hoyin1600p.vhaccelerator.client.VHAcceleratorClientConfig;
 import dev.hoyin1600p.vhaccelerator.client.cache.persist.PersistentModelMaterialCache;
+import dev.hoyin1600p.vhaccelerator.client.model.BakeryRetention;
 import dev.hoyin1600p.vhaccelerator.client.model.MaterialMemoHolder;
-import dev.hoyin1600p.vhaccelerator.client.model.deferred.DynamicModelGuard;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -35,10 +35,7 @@ public abstract class BlockModelMixin implements MaterialMemoHolder {
             Set<Pair<String, String>> missingTextureErrors,
             CallbackInfoReturnable<Collection<Material>> callback
     ) {
-        if (vhaccelerator$requiresLiveMaterialLookup(modelGetter)) {
-            return;
-        }
-
+        // Only non-dynamic models are ever memoized, so a hit needs no scan.
         if (vhaccelerator$memoizationEnabled()) {
             Collection<Material> cached =
                     vhaccelerator$cachedMaterials;
@@ -46,6 +43,9 @@ public abstract class BlockModelMixin implements MaterialMemoHolder {
                 callback.setReturnValue(cached);
                 return;
             }
+        }
+        if (vhaccelerator$requiresLiveMaterialLookup(modelGetter)) {
+            return;
         }
         Collection<Material> persistent =
                 PersistentModelMaterialCache.restore(
@@ -88,15 +88,16 @@ public abstract class BlockModelMixin implements MaterialMemoHolder {
         return VHAcceleratorClientConfig.launchValue(
                 VHAcceleratorClientConfig.VALUES.protectDynamicModels
         )
-                && DynamicModelGuard.requiresSequentialBaking(
-                        (UnbakedModel) (Object) this,
-                        modelGetter
-                );
+                && BakeryRetention.materialScanner(modelGetter)
+                        .requiresSequentialBaking(
+                                (UnbakedModel) (Object) this
+                        );
     }
 
     @Unique
     private static boolean vhaccelerator$memoizationEnabled() {
-        return VHAcceleratorClientConfig.optimizationsEnabled()
+        return !BakeryRetention.memoizingStopped()
+                && VHAcceleratorClientConfig.optimizationsEnabled()
                 && VHAcceleratorClientConfig.launchValue(
                         VHAcceleratorClientConfig.VALUES.memoizeModelMaterials
                 );

@@ -17,6 +17,14 @@ public final class StartupReport {
         if (facts.masuCraftFixesLoaded) {
             LOGGER.info("MasuCraftFixes detected; disabling overlapping VH Accelerator fixes");
         }
+        if (facts.discoveryKnown()
+                && (facts.vaultOffThreadDisconnectFixed || facts.vaultChallengeControllerFixed)) {
+            LOGGER.info(
+                    "Vault Hunters ships native fixes (offThreadDisconnect={}, challengeControllerInit={}); yielding overlapping VH Accelerator mixins",
+                    facts.vaultOffThreadDisconnectFixed,
+                    facts.vaultChallengeControllerFixed
+            );
+        }
         if (facts.rsChunkFixLoaded) {
             LOGGER.info("RSChunkFix detected; disabling overlapping Refined Storage fixes");
         }

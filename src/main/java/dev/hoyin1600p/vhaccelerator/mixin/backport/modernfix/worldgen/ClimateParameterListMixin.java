@@ -3,46 +3,25 @@
  *
  * Adapted for VH Accelerator from ModernFix.
  * Upstream repository: https://github.com/embeddedt/ModernFix
- * Upstream source: src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/ClimateParameterListMixin.java
- * Upstream commit: 4e3ec7898ed34a1eabb87d3ff39129e264434e3f
+ * Upstream source: src/main/java/org/embeddedt/modernfix/world/gen/ClimateRTreeBuilder.java
+ * Upstream commit: c3fa11c28623bd77d609e6dd84d36a9098d23818
  * Original copyright: Copyright (c) 2026 embeddedt and ModernFix contributors
  * VH Accelerator modifications: Copyright (C) 2026 HoYin1600p
- * Modified: 2026-08-30; retargeted Minecraft 1.18.2 descriptors and retained safe volatile publication.
+ * Modified: 2026-12-22; replaced the deferred build (upstream 4e3ec789) with an eager fast build for 1.18.2.
  */
 package dev.hoyin1600p.vhaccelerator.mixin.backport.modernfix.worldgen;
 
 import com.mojang.datafixers.util.Pair;
+import dev.hoyin1600p.vhaccelerator.backport.modernfix.worldgen.ClimateRTreeBuilder;
 import java.util.List;
 import net.minecraft.world.level.biome.Climate;
-import org.objectweb.asm.Opcodes;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/**
- * Defers the climate R-tree from datapack/bootstrap construction until the
- * first indexed biome lookup. This shifts unused biome-source setup out of
- * launch without changing the tree or its search algorithm.
- */
+/** Builds the climate R-tree with the faster builder, at construction as vanilla does. */
 @Mixin(value = Climate.ParameterList.class, priority = 500)
 public abstract class ClimateParameterListMixin<T> {
-    @Shadow
-    @Final
-    @Mutable
-    private Climate.RTree<T> index;
-
-    @Shadow
-    @Final
-    private List<Pair<Climate.ParameterPoint, T>> values;
-
-    /* Deliberately has no initializer: JVM false is safe during target <clinit>. */
-    @Unique
-    private volatile boolean vha$climateTreeInitialized;
-
     @Redirect(
             method = "<init>",
             at = @At(
@@ -51,33 +30,9 @@ public abstract class ClimateParameterListMixin<T> {
                             + "create(Ljava/util/List;)Lnet/minecraft/world/level/biome/Climate$RTree;"
             )
     )
-    private Climate.RTree<T> vha$deferClimateTree(
+    private Climate.RTree<T> vha$buildClimateTree(
             List<Pair<Climate.ParameterPoint, T>> nodes
     ) {
-        return null;
-    }
-
-    @Redirect(
-            method = "findValueIndex(Lnet/minecraft/world/level/biome/Climate$TargetPoint;"
-                    + "Lnet/minecraft/world/level/biome/Climate$DistanceMetric;)Ljava/lang/Object;",
-            at = @At(
-                    value = "FIELD",
-                    target = "Lnet/minecraft/world/level/biome/Climate$ParameterList;"
-                            + "index:Lnet/minecraft/world/level/biome/Climate$RTree;",
-                    opcode = Opcodes.GETFIELD
-            )
-    )
-    private Climate.RTree<T> vha$getClimateTree(
-            Climate.ParameterList<T> ignoredInstance
-    ) {
-        if (!this.vha$climateTreeInitialized) {
-            synchronized (this) {
-                if (!this.vha$climateTreeInitialized) {
-                    this.index = Climate.RTree.create(this.values);
-                    this.vha$climateTreeInitialized = true;
-                }
-            }
-        }
-        return this.index;
+        return ClimateRTreeBuilder.create(nodes);
     }
 }

@@ -45,6 +45,9 @@ public final class VHAccelerator {
         ServerLaunchTimer.checkpoint("construction", "proxy:VHA constructor; other mods not covered");
         ConfigMigration.migrateCommon();
         BootstrapCompareMode.capture();
+        if (!BootstrapCompareMode.enabled()) {
+            dev.hoyin1600p.vhaccelerator.logging.AsyncLogWrapper.install();
+        }
         BootstrapDebugDiagnostics.capture();
         BootstrapBackportConfig.capture();
         if (BootstrapDebugDiagnostics.enabled()) {
@@ -104,6 +107,8 @@ public final class VHAccelerator {
         MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultChallengeUnloadEvents::onWorldUnload);
         MinecraftForge.EVENT_BUS.addListener(
+                dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultChallengeUnloadEvents::onServerStopped);
+        MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescue::onPlayerLoggedIn);
         MinecraftForge.EVENT_BUS.addListener(
                 dev.hoyin1600p.vhaccelerator.compat.vaulthunters.DeadVaultLoginRescue::onPlayerLoggedOut);
@@ -133,8 +138,11 @@ public final class VHAccelerator {
                 (net.minecraftforge.event.server.ServerStoppedEvent event) ->
                         dev.hoyin1600p.vhaccelerator.security.CrashHardeningMetrics.logSummary("server_stopped"));
         MinecraftForge.EVENT_BUS.addListener(
-                (net.minecraftforge.event.TagsUpdatedEvent event) ->
-                        dev.hoyin1600p.vhaccelerator.recipe.RecipeIndexEpoch.invalidate());
+                (net.minecraftforge.event.TagsUpdatedEvent event) -> {
+                    if (event.shouldUpdateStaticData()) {
+                        dev.hoyin1600p.vhaccelerator.recipe.RecipeIndexEpoch.invalidate();
+                    }
+                });
         MinecraftForge.EVENT_BUS.addListener(
                 (net.minecraftforge.event.server.ServerStoppedEvent event) ->
                         dev.hoyin1600p.vhaccelerator.recipe.RecipeIndexMetrics.logSummary("server_stopped"));

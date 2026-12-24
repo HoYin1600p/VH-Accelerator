@@ -11,6 +11,7 @@ import dev.hoyin1600p.vhaccelerator.client.compat.jei.JeiRecoveryReload;
 import dev.hoyin1600p.vhaccelerator.client.compat.jei.JeiRuntimeEpoch;
 import dev.hoyin1600p.vhaccelerator.client.compat.jei.JeiSearchThreadSafety;
 import dev.hoyin1600p.vhaccelerator.client.compat.jei.ParallelJeiPrefixIndexer;
+import dev.hoyin1600p.vhaccelerator.client.compat.jei.SlicedJeiTooltipIndexer;
 import dev.hoyin1600p.vhaccelerator.client.profiling.PostLoginWorkTimer;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -85,6 +86,10 @@ public abstract class IngredientFilterMixin implements DeferredIngredientMutatio
     private int vhaccelerator$skippedVisibilityChecks;
     @Unique
     private boolean vhaccelerator$loggedVaultTooltipGuard;
+    @Unique
+    private boolean vhaccelerator$tooltipStageChecked;
+    @Unique
+    private SlicedJeiTooltipIndexer.Stage<IListElementInfo<?>> vhaccelerator$tooltipStage;
 
     @Override
     public boolean vhaccelerator$deferIngredientMutation(Runnable mutation) {
@@ -119,6 +124,15 @@ public abstract class IngredientFilterMixin implements DeferredIngredientMutatio
                             "Keeping JEI 10 search indexing on the render thread because "
                                     + "Vault Hunters (the_vault) tooltips require the render thread"
                     );
+                }
+                if (!vhaccelerator$tooltipStageChecked) {
+                    vhaccelerator$tooltipStageChecked = true;
+                    vhaccelerator$tooltipStage =
+                            SlicedJeiTooltipIndexer.stage(elementSearch);
+                }
+                if (vhaccelerator$tooltipStage != null
+                        && vhaccelerator$tooltipStage.add(info)) {
+                    return;
                 }
             } else {
                 if (vhaccelerator$initialIngredients == null) {
@@ -210,6 +224,19 @@ public abstract class IngredientFilterMixin implements DeferredIngredientMutatio
             }
         }
         vhaccelerator$constructing = false;
+        if (vhaccelerator$tooltipStage != null) {
+            SlicedJeiTooltipIndexer.start(
+                    vhaccelerator$tooltipStage,
+                    "JEI 10 sliced tooltip index",
+                    () -> {
+                        invalidateCache();
+                        listeners.forEach(
+                                IIngredientGridSource.SourceListChangedListener::onSourceListChanged
+                        );
+                    }
+            );
+            vhaccelerator$tooltipStage = null;
+        }
         if (vhaccelerator$initialIngredients == null
                 || vhaccelerator$initialIngredients.isEmpty()) {
             return;

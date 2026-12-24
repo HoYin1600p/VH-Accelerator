@@ -93,23 +93,29 @@ class ServerTickSupportTest {
 
     @Test
     void metricsAccumulateAndResetCleanly() {
-        ServerTickMetrics.recordBlockUpdateSkippedEmpty(40);
-        ServerTickMetrics.recordBlockUpdateScanned(3, 40);
-        ServerTickMetrics.recordEquipmentEnumCloneElided();
-        ServerTickMetrics.recordDirectionEnumCloneElided();
-        ServerTickMetrics.recordEmptyBrainProviderReused();
-        ServerTickMetrics.recordBrainCodecParseBypassed();
+        boolean prevDebug = dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapDebugDiagnostics.enabled();
+        dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapDebugDiagnostics.set(true);
+        try {
+            ServerTickMetrics.recordBlockUpdateSkippedEmpty(40);
+            ServerTickMetrics.recordBlockUpdateScanned(3, 40);
+            ServerTickMetrics.recordEquipmentEnumCloneElided();
+            ServerTickMetrics.recordDirectionEnumCloneElided();
+            ServerTickMetrics.recordEmptyBrainProviderReused();
+            ServerTickMetrics.recordBrainCodecParseBypassed();
 
-        ServerTickMetrics.Snapshot snap = ServerTickMetrics.snapshot();
-        assertTrue(snap.anyActivity());
-        assertEquals(1, snap.blockUpdatesSkippedEmpty());
-        assertEquals(40, snap.mobsSkippedEmpty());
-        assertEquals(1, snap.blockUpdatesScanned());
-        assertEquals(3, snap.activeMobsScanned());
-        assertEquals(40, snap.totalNavMobsSeen());
-        assertEquals(1, snap.equipmentEnumClonesElided());
-        assertEquals(1, snap.directionEnumClonesElided());
-        assertEquals(1, snap.emptyBrainProviderReused());
-        assertEquals(1, snap.brainCodecParseBypassed());
+            ServerTickMetrics.Snapshot snap = ServerTickMetrics.snapshot();
+            assertTrue(snap.anyActivity());
+            assertEquals(1, snap.blockUpdatesSkippedEmpty());
+            assertEquals(40, snap.mobsSkippedEmpty());
+            assertEquals(1, snap.blockUpdatesScanned());
+            assertEquals(3, snap.activeMobsScanned());
+            assertEquals(40, snap.totalNavMobsSeen());
+            assertEquals(1, snap.equipmentEnumClonesElided());
+            assertEquals(1, snap.directionEnumClonesElided());
+            assertEquals(1, snap.emptyBrainProviderReused());
+            assertEquals(1, snap.brainCodecParseBypassed());
+        } finally {
+            dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapDebugDiagnostics.set(prevDebug);
+        }
     }
 }

@@ -167,15 +167,18 @@ class CompatibilityInventoryTest {
                  "vaulthunters.event_dispatch",
                  "vaulthunters.AbstractTextureAtlasHolderMixin",
                  "vaulthunters.CascadeFilterFirstMixin",
-                 "vaulthunters.ChallengeControllerNullGuardMixin",
+                 "vaulthunters.ChallengeAnimationUnloadGuardMixin",
                  "vaulthunters.ChallengeDataNullKeyGuardMixin",
+                 "vaulthunters.ChallengeDataServerStartGuardMixin",
                  "vaulthunters.CrystalBuddingChunkLoadMixin",
-                 "vaulthunters.EliteControllerNullZoneMixin",
                  "vaulthunters.GroupUtilsMixin",
                  "vaulthunters.ModifiersViewCacheMixin",
+                 "vaulthunters.RaidAnimationUnloadGuardMixin",
                  "vaulthunters.SmeltingJeiRecipesMixin",
                  "vaulthunters.TieredLootTableGeneratorCdfMixin",
                  "vaulthunters.TooltipConfigMixin" -> "the_vault:presence; isolated Vault Hunters compatibility unit";
+            case "vaulthunters.ChallengeControllerNullGuardMixin",
+                 "vaulthunters.EliteControllerNullZoneMixin" -> "the_vault:version (< 22.0.3-remastered.7297 / < 3.22.3.7297); yields to Vault 22.0.3-remastered.7297+ and 3.22.3.7297+ native controller initialization and null-zone guards";
             case "vaulthunters.DeadVaultLoginRescueMixin" -> "the_vault:presence; ASM preflight verifies VirtualWorlds, VirtualWorld, ServerVaults, Vault.FINISHED, and IDataObject";
             case "refinedstorage.crafting_save" -> "refinedstorage:presence; ASM preflight verifies CraftingManager, ICraftingTask, and ICraftingPattern";
             case "refinedstorage.unloaded_chunks" -> "refinedstorage:presence; ASM preflight verifies Network, INetwork, NetworkNodeGraph, Operator, NetworkListener, NetworkNode, and NetworkUtils";
@@ -200,6 +203,10 @@ class CompatibilityInventoryTest {
             case "modelbake.MegaCellsModelBakeMixin" -> "megacells=1.4.2-1.18.2";
             case "modelbake.MekanismModelBakeMixin" -> "mekanism=10.2.5";
             case "modelbake.RefinedStorageModelBakeMixin" -> "refinedstorage:presence";
+            case "vhapi" -> "vhapi:presence; singleplayer duplicate client sync skip gated by VhapiServerLoadState";
+            case "patchouli" -> "patchouli:presence; client sliced book reload and empty-NBT dedup with require=0";
+            case "watermedia" -> "watermedia:presence; opt-in (-Dvhaccelerator.deferWaterMediaStart=true) deferred background start";
+            case "distanthorizons" -> "distanthorizons:presence; opt-in (-Dvhaccelerator.suppressDhExplicitGc=true) SharedApi System.gc() no-op";
             default -> throw new AssertionError("Uncatalogued compatibility policy: " + group);
         };
         String owners = switch (suffix) {
@@ -212,12 +219,17 @@ class CompatibilityInventoryTest {
             case "modleaks.VaultIntegrationsAltarConduitLeakMixin" -> "AllTheLeaks does not patch vaultintegrations; remains active alongside AllTheLeaks";
             case "terrablender" -> "TerraBlenderFix owns TerraBlender surface-rule optimization when installed";
             case "vaulthunters.DeadVaultLoginRescueMixin" -> "MasuCraftFixes owns dead-vault login rescue when installed";
+            case "vaulthunters.ChallengeControllerNullGuardMixin",
+                 "vaulthunters.EliteControllerNullZoneMixin" -> "Vault Hunters 22.0.3-remastered.7297+ and 3.22.3.7297+ own native ChallengeController initialization and EliteController null-zone checks";
             case "refinedstorage.crafting_save" -> "MasuCraftFixes or RSChunkFix owns Refined Storage crafting-task save preservation when installed";
             case "refinedstorage.unloaded_chunks" -> "MasuCraftFixes, RSChunkFix, or VaultIntegrations (when REFINED_STORAGE_NO_FORCED_CHUNK_LOADS is active) owns Refined Storage unloaded-chunk handling";
             case "quark" -> "MasuCraftFixes owns Quark deterministic module registration ordering when installed";
             default -> "no additional competing owner declared by the existing compatibility gate; runtime feature guards may decline work";
         };
-        return Map.of("supportedModPolicy", mods, "versionInterpretation", "presence means existing gate does not pin an exact version; installed version and whole-group layout preflight are recorded per boot",
+        String versionInterpretation = mods.startsWith("the_vault:version")
+                ? "version means existing gate compares Forge mod metadata against the listed Vault release/build threshold without scanning Vault class files"
+                : "presence means existing gate does not pin an exact version; installed version and whole-group layout preflight are recorded per boot";
+        return Map.of("supportedModPolicy", mods, "versionInterpretation", versionInterpretation,
                 "competingOwners", owners, "configurationDependencies", "configurationAccessors plus per-boot raw configurationSnapshots and bootstrap featureFacts",
                 "sidePolicy", "physical client unless an exact common-safe decision precedes dedicated rejection; registeredSides alone never authorizes application",
                 "correctionExceptions", "TargetDummySetupMixin and CrystalBuddingChunkLoadMixin retain independent correction semantics");

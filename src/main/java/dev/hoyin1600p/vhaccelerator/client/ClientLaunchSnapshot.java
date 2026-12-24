@@ -21,7 +21,8 @@ import net.minecraftforge.fml.loading.FMLPaths;
  * by Forge's later config load) cannot alter what the early loading path does.
  */
 final class ClientLaunchSnapshot {
-    private static volatile Map<List<String>, Boolean> launchBooleanSnapshot =
+    // Keyed by option instance: getPath() copies its list on every call.
+    private static volatile Map<ForgeConfigSpec.BooleanValue, Boolean> launchBooleanSnapshot =
             Map.of();
     private static volatile UpdateNoticeFilter launchUpdateFilterSnapshot =
             UpdateNoticeFilter.CRITICAL;
@@ -33,7 +34,7 @@ final class ClientLaunchSnapshot {
     static void capture(ClientConfigValues values) {
         Path configPath = FMLPaths.CONFIGDIR.get()
                 .resolve(ConfigMigration.CLIENT_CONFIG);
-        Map<List<String>, Boolean> snapshot = new HashMap<>();
+        Map<ForgeConfigSpec.BooleanValue, Boolean> snapshot = new HashMap<>();
         UpdateNoticeFilter updateFilter = UpdateNoticeFilter.CRITICAL;
 
         if (Files.isRegularFile(configPath)) {
@@ -47,7 +48,7 @@ final class ClientLaunchSnapshot {
 
                     Object configured = config.get(booleanValue.getPath());
                     if (configured instanceof Boolean enabled) {
-                        snapshot.put(List.copyOf(booleanValue.getPath()), enabled);
+                        snapshot.put(booleanValue, enabled);
                     }
                 }
                 updateFilter = UpdateNoticeFilter.fromConfigValue(
@@ -77,7 +78,7 @@ final class ClientLaunchSnapshot {
 
     static boolean launchValue(ForgeConfigSpec.BooleanValue value) {
         if (!LaunchTimer.isFinished() && launchSnapshotCaptured) {
-            Boolean configured = launchBooleanSnapshot.get(value.getPath());
+            Boolean configured = launchBooleanSnapshot.get(value);
             if (configured != null) {
                 return configured;
             }
@@ -90,7 +91,7 @@ final class ClientLaunchSnapshot {
             boolean defaultValue
     ) {
         if (!LaunchTimer.isFinished() && launchSnapshotCaptured) {
-            Boolean configured = launchBooleanSnapshot.get(value.getPath());
+            Boolean configured = launchBooleanSnapshot.get(value);
             return configured != null ? configured : defaultValue;
         }
         return value.get();

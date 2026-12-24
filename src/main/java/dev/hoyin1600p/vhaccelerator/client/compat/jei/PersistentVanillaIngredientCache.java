@@ -2,7 +2,6 @@ package dev.hoyin1600p.vhaccelerator.client.compat.jei;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.client.VHAcceleratorClientConfig;
-import dev.hoyin1600p.vhaccelerator.client.cache.ServerScopedCacheMemory;
 import dev.hoyin1600p.vhaccelerator.client.cache.fingerprint.LoginStateFingerprint;
 import dev.hoyin1600p.vhaccelerator.concurrent.SharedWorkers;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
@@ -16,7 +15,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -44,12 +45,14 @@ public final class PersistentVanillaIngredientCache {
             .resolve("cache")
             .resolve("vhaccelerator")
             .resolve("vanilla-item-ingredients");
+    private static final int MAX_FILES = 8;
     private static final Executor WRITER = SharedWorkers.io();
 
-    private static volatile CompletableFuture<Map<String, CachedIngredientList>>
-            preload;
+    /** At most one server's payload is held at a time. */
+    private static CompletableFuture<ServerCaches> preload;
+    /** Server {@link #preload} was requested for; null for the latest used. */
+    private static String preloadServerKey;
     private static boolean released;
-    private static String retainedServerKey;
     private static final ThreadLocal<List<ItemStack>> RESTORED_RESULT =
             new ThreadLocal<>();
     private static String reportedMissKey;
@@ -57,71 +60,77 @@ public final class PersistentVanillaIngredientCache {
     private PersistentVanillaIngredientCache() {
     }
 
+    /** Before a server is known, reads the most recently used server's files. */
     public static void prewarm() {
-        loaded();
+        loadedFor(null);
     }
 
-    private static CompletableFuture<Map<String, CachedIngredientList>> loaded() {
-        CompletableFuture<Map<String, CachedIngredientList>> current = preload;
-        if (current != null) {
-            return current;
-        }
-        synchronized (PersistentVanillaIngredientCache.class) {
-            if (preload == null) {
-                if (released && VHAcceleratorConfig.debugDiagnosticsEnabled()) {
-                    VHAccelerator.LOGGER.info(
-                            "[debug] Rereading released {} files from disk",
-                            "PersistentVanillaIngredientCache"
-                    );
-                }
-                released = false;
-                preload = CompletableFuture.supplyAsync(
-                        PersistentVanillaIngredientCache::loadAll,
-                        SharedWorkers.io()
-                );
+    /** A null key accepts whichever server is already held. */
+    private static synchronized CompletableFuture<ServerCaches> loadedFor(
+            String serverKey
+    ) {
+        if (preload != null) {
+            if (serverKey == null || serverKey.equals(preloadServerKey)) {
+                return preload;
             }
-            return preload;
+            if (preloadServerKey == null) {
+                // Reuse the latest-used preload if it turns out to be this server.
+                preloadServerKey = serverKey;
+                preload = preload.thenCompose(held ->
+                        serverKey.equals(held.serverKey())
+                                ? CompletableFuture.completedFuture(held)
+                                : readAsync(serverKey));
+                return preload;
+            }
         }
+        if (released && VHAcceleratorConfig.debugDiagnosticsEnabled()) {
+            VHAccelerator.LOGGER.info(
+                    "[debug] Rereading released {} files from disk",
+                    "PersistentVanillaIngredientCache"
+            );
+        }
+        released = false;
+        preloadServerKey = serverKey;
+        preload = readAsync(serverKey);
+        return preload;
+    }
+
+    private static CompletableFuture<ServerCaches> readAsync(String serverKey) {
+        return CompletableFuture.supplyAsync(
+                () -> load(serverKey),
+                SharedWorkers.io()
+        );
     }
 
     /**
-     * Once the client has consumed this cache, keeps only
-     * {@code keepServerKey}'s entries in memory, so a reconnect or proxy
-     * backend switch to the same address never rereads them, and releases
-     * every other server's data. With no key, or before the preload has
-     * finished, everything is released. Cache files always stay on disk.
+     * Once the client has consumed this cache, keeps it only if it holds
+     * {@code keepServerKey}'s entries, so a reconnect or proxy backend switch
+     * to the same address never rereads them. Otherwise, or before the preload
+     * has finished, it is released. Cache files stay on disk.
      */
     public static synchronized void releaseMemory(String keepServerKey) {
-        CompletableFuture<Map<String, CachedIngredientList>> current = preload;
+        CompletableFuture<ServerCaches> current = preload;
         if (current == null) {
             return;
         }
         if (keepServerKey == null
                 || !current.isDone()
-                || current.isCompletedExceptionally()) {
+                || current.isCompletedExceptionally()
+                || !keepServerKey.equals(current.join().serverKey())) {
             released = true;
-            retainedServerKey = null;
+            preloadServerKey = null;
             preload = null;
             return;
         }
-        preload = CompletableFuture.completedFuture(
-                ServerScopedCacheMemory.retain(current.join(), keepServerKey)
-        );
-        retainedServerKey = keepServerKey;
+        preloadServerKey = keepServerKey;
     }
 
     /**
      * Starts reading the cache files for a new connection unless this
      * server's entries are already held in memory.
      */
-    public static synchronized void prewarmFor(String serverKey) {
-        if (retainedServerKey != null
-                && (serverKey == null || !retainedServerKey.equals(serverKey))) {
-            released = true;
-            retainedServerKey = null;
-            preload = null;
-        }
-        prewarm();
+    public static void prewarmFor(String serverKey) {
+        loadedFor(serverKey);
     }
 
     public static synchronized void beginConnection() {
@@ -139,9 +148,9 @@ public final class PersistentVanillaIngredientCache {
             return null;
         }
 
-        prewarm();
         String cacheKey = cacheKey(fingerprint.serverKey(), jeiGeneration);
-        CachedIngredientList cached = loaded().join().get(cacheKey);
+        CachedIngredientList cached = loadedFor(fingerprint.serverKey())
+                .join().caches().get(cacheKey);
         if (cached == null) {
             reportMiss(
                     fingerprint,
@@ -184,6 +193,8 @@ public final class PersistentVanillaIngredientCache {
                     (System.nanoTime() - started) / 1_000_000L
             );
             RESTORED_RESULT.set(restored);
+            Path used = cachePath(fingerprint.serverKey(), jeiGeneration);
+            CompletableFuture.runAsync(() -> touch(used), WRITER);
             return restored;
         } catch (RuntimeException | LinkageError failure) {
             VHAccelerator.LOGGER.warn(
@@ -240,8 +251,7 @@ public final class PersistentVanillaIngredientCache {
                 List.copyOf(serialized)
         );
         String cacheKey = cacheKey(fingerprint.serverKey(), jeiGeneration);
-        prewarm();
-        loaded().join().put(cacheKey, cached);
+        loadedFor(fingerprint.serverKey()).join().caches().put(cacheKey, cached);
         VHAccelerator.LOGGER.info(
                 "Captured {} JEI {} vanilla item ingredients for persistent "
                         + "caching in {} ms",
@@ -311,20 +321,30 @@ public final class PersistentVanillaIngredientCache {
         );
     }
 
-    private static Map<String, CachedIngredientList> loadAll() {
+    private static ServerCaches load(String requestedServerKey) {
         Map<String, CachedIngredientList> caches = new ConcurrentHashMap<>();
-        if (!Files.isDirectory(DIRECTORY)) {
-            return caches;
-        }
-        try (var paths = Files.list(DIRECTORY)) {
-            paths.filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().endsWith(".nbt"))
-                    .forEach(path -> loadOne(path, caches));
-        } catch (IOException exception) {
-            VHAccelerator.LOGGER.warn(
-                    "Could not preload persistent vanilla ingredient caches",
-                    exception
-            );
+        String serverKey = requestedServerKey;
+        if (Files.isDirectory(DIRECTORY)) {
+            try {
+                List<Path> files = cacheFiles();
+                if (serverKey == null) {
+                    serverKey = files.stream()
+                            .max(Comparator.comparingLong(
+                                    PersistentVanillaIngredientCache::lastModified))
+                            .map(PersistentVanillaIngredientCache::serverKeyOf)
+                            .orElse(null);
+                }
+                for (Path path : files) {
+                    if (serverKey != null && serverKey.equals(serverKeyOf(path))) {
+                        loadOne(path, caches);
+                    }
+                }
+            } catch (IOException exception) {
+                VHAccelerator.LOGGER.warn(
+                        "Could not preload persistent vanilla ingredient caches",
+                        exception
+                );
+            }
         }
         if (!caches.isEmpty()) {
             VHAccelerator.LOGGER.info(
@@ -332,7 +352,63 @@ public final class PersistentVanillaIngredientCache {
                     caches.size()
             );
         }
-        return caches;
+        return new ServerCaches(serverKey, caches);
+    }
+
+    private static List<Path> cacheFiles() throws IOException {
+        try (var paths = Files.list(DIRECTORY)) {
+            return paths.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith(".nbt"))
+                    .toList();
+        }
+    }
+
+    /** The server part of a {@code <serverKey>-<generation>.nbt} name. */
+    private static String serverKeyOf(Path path) {
+        String name = path.getFileName().toString();
+        int separator = name.indexOf('-');
+        return separator < 0 ? name : name.substring(0, separator);
+    }
+
+    private static long lastModified(Path path) {
+        try {
+            return Files.getLastModifiedTime(path).toMillis();
+        } catch (IOException ignored) {
+            return 0L;
+        }
+    }
+
+    private static void touch(Path path) {
+        try {
+            Files.setLastModifiedTime(path, FileTime.fromMillis(System.currentTimeMillis()));
+        } catch (IOException ignored) {
+            // Only affects which server is preloaded and pruned first.
+        }
+    }
+
+    /** Deletes the least recently used other servers' files above the cap. */
+    private static void prune(String currentServerKey) {
+        try {
+            List<Path> files = cacheFiles();
+            int excess = files.size() - MAX_FILES;
+            if (excess <= 0) {
+                return;
+            }
+            List<Path> oldest = files.stream()
+                    .filter(path -> !currentServerKey.equals(serverKeyOf(path)))
+                    .sorted(Comparator.comparingLong(
+                            PersistentVanillaIngredientCache::lastModified))
+                    .limit(excess)
+                    .toList();
+            for (Path path : oldest) {
+                Files.deleteIfExists(path);
+            }
+        } catch (IOException | RuntimeException exception) {
+            VHAccelerator.LOGGER.warn(
+                    "Could not prune old vanilla ingredient caches",
+                    exception
+            );
+        }
     }
 
     private static void loadOne(
@@ -443,6 +519,7 @@ public final class PersistentVanillaIngredientCache {
                 NbtIo.writeCompressed(root, output);
             }
             AtomicFiles.moveIntoPlace(temporary, target);
+            prune(serverKey);
             VHAccelerator.LOGGER.info(
                     "Persisted {} JEI {} vanilla item ingredients for future logins",
                     cached.stacks().size(),
@@ -479,6 +556,12 @@ public final class PersistentVanillaIngredientCache {
         return DIRECTORY.resolve(
                 serverKey + "-" + jeiGeneration + ".nbt"
         );
+    }
+
+    private record ServerCaches(
+            String serverKey,
+            Map<String, CachedIngredientList> caches
+    ) {
     }
 
     private record CachedIngredientList(

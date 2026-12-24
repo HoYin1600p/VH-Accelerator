@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
@@ -23,6 +25,7 @@ import net.minecraftforge.forgespi.language.IModInfo;
  */
 public final class ClientAssetFingerprint {
     private static final int SCHEMA_VERSION = 5;
+    private static final int REPORTED_CHANGE_LIMIT = 5;
     private static volatile CompletableFuture<StableConfigFingerprint.EarlyConfigSnapshot>
             earlyConfigSnapshot;
     private static volatile CompletableFuture<BaseFingerprint>
@@ -167,13 +170,14 @@ public final class ClientAssetFingerprint {
 
         StableConfigFingerprint.StableConfigResult stableConfigs =
                 StableConfigFingerprint.resolveStableConfigContents(earlyConfigs);
-        if (VHAcceleratorConfig.debugDiagnosticsEnabled()) {
-            ConfigChangeReport.reportConfigChanges(
-                    earlyConfigs,
-                    stableConfigs.manifest(),
-                    stableConfigs.changedDuringLaunch()
-            );
-        }
+        VHAccelerator.LOGGER.info(
+                "Client asset config validation: {} ms quiet-wait, {} ms hashing, "
+                        + "{} ms retry/rescan",
+                stableConfigs.timing().waitNanos() / 1_000_000L,
+                stableConfigs.timing().hashNanos() / 1_000_000L,
+                stableConfigs.timing().retryNanos() / 1_000_000L
+        );
+        reportConfigChanges(earlyConfigs, stableConfigs);
 
         List<String> resourceFiles = new ArrayList<>();
         FileMetadataInputs.appendResourcePackMetadata(
@@ -197,6 +201,57 @@ public final class ClientAssetFingerprint {
                 (System.nanoTime() - started) / 1_000_000L
         );
         return fingerprint;
+    }
+
+    /**
+     * Names the first few files that changed since the previous launch or
+     * during this one, then leaves the manifest for the next launch.
+     */
+    private static void reportConfigChanges(
+            StableConfigFingerprint.EarlyConfigSnapshot earlyConfigs,
+            StableConfigFingerprint.StableConfigResult stableConfigs
+    ) {
+        Map<String, String> current = stableConfigs.manifest();
+        Map<String, String> previous = ConfigChangeReport.readConfigManifest();
+        TreeSet<String> changed = new TreeSet<>(stableConfigs.observedChanges());
+        changed.addAll(stableConfigs.changedDuringLaunch());
+        if (!previous.isEmpty()) {
+            current.forEach((key, value) -> {
+                if (!value.equals(previous.get(key))) {
+                    changed.add(key);
+                }
+            });
+            for (String key : previous.keySet()) {
+                // Keys are label\0relative; newly excluded files are not changes.
+                if (!current.containsKey(key)
+                        && !AssetConfigPathPolicy.isVolatileNonAssetConfig(
+                                key.substring(key.indexOf('\u0000') + 1))) {
+                    changed.add(key);
+                }
+            }
+        }
+        changed.stream()
+                .limit(REPORTED_CHANGE_LIMIT)
+                .forEach(key -> VHAccelerator.LOGGER.info(
+                        "Changed client asset config: {}",
+                        ConfigChangeReport.displayConfigKey(key)
+                ));
+        if (changed.size() > REPORTED_CHANGE_LIMIT) {
+            VHAccelerator.LOGGER.info(
+                    "{} more changed client asset config file(s) not listed",
+                    changed.size() - REPORTED_CHANGE_LIMIT
+            );
+        }
+
+        if (VHAcceleratorConfig.debugDiagnosticsEnabled()) {
+            ConfigChangeReport.reportConfigChanges(
+                    earlyConfigs,
+                    current,
+                    stableConfigs.changedDuringLaunch()
+            );
+        } else if (!current.equals(previous)) {
+            ConfigChangeReport.writeConfigManifest(current);
+        }
     }
 
     static String encode(

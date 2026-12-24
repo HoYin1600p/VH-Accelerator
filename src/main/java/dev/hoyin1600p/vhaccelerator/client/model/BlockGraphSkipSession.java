@@ -2,6 +2,7 @@ package dev.hoyin1600p.vhaccelerator.client.model;
 
 import com.mojang.datafixers.util.Pair;
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
+import dev.hoyin1600p.vhaccelerator.api.client.ModelBakeryEvents;
 import dev.hoyin1600p.vhaccelerator.client.VHAcceleratorClientConfig;
 import dev.hoyin1600p.vhaccelerator.client.cache.BlockGraphManifest;
 import dev.hoyin1600p.vhaccelerator.client.cache.fingerprint.ClientAssetFingerprint;
@@ -85,6 +86,7 @@ public final class BlockGraphSkipSession {
     private String lastNamespace;
     private String lastPath;
     private boolean lastDecision;
+    private boolean lastRecorded;
     private volatile boolean skipsClosed;
     private volatile boolean materialsAdded;
     private volatile boolean loadingClosed;
@@ -233,15 +235,28 @@ public final class BlockGraphSkipSession {
             return false;
         }
         warm = true;
+        long states = 0;
+        for (BlockGraphManifest.Block block : manifest.blocks().values()) {
+            states += block.states();
+        }
+        skippedKeys = new LinkedHashSet<>(hashCapacity(states));
         VHAccelerator.LOGGER.info("Validated block graph manifest: {} certified blocks, {} textures",
                 manifest.blocks().size(), manifest.textureCount());
         return true;
     }
 
-    /** True when {@code loadTopLevel} may be skipped for this block-state key. */
-    public boolean skip(
+    private static int hashCapacity(long entries) {
+        return (int) Math.min(1L << 24, entries * 4 / 3 + 1);
+    }
+
+    /**
+     * True when this key's block is certified for skipping, decided once per
+     * block. False for item keys, native providers and blocks already loaded.
+     * Records nothing as skipped; a state may still be loaded already, which
+     * {@link #skip} checks.
+     */
+    public boolean certifiedBlock(
             ModelResourceLocation location,
-            Map<ResourceLocation, UnbakedModel> topLevelModels,
             Map<ResourceLocation, UnbakedModel> unbakedCache
     ) {
         if (location == null || skipsClosed || loadingClosed
@@ -254,10 +269,25 @@ public final class BlockGraphSkipSession {
         if (!namespace.equals(lastNamespace) || !path.equals(lastPath)) {
             lastNamespace = namespace;
             lastPath = path;
+            lastRecorded = false;
             lastDecision = decideBlock(namespace, path, location, unbakedCache);
         }
-        if (!lastDecision || topLevelModels.containsKey(location) || unbakedCache.containsKey(location)) {
+        return lastDecision;
+    }
+
+    /** True when {@code loadTopLevel} may be skipped for this block-state key. */
+    public boolean skip(
+            ModelResourceLocation location,
+            Map<ResourceLocation, UnbakedModel> topLevelModels,
+            Map<ResourceLocation, UnbakedModel> unbakedCache
+    ) {
+        if (!certifiedBlock(location, unbakedCache)
+                || topLevelModels.containsKey(location) || unbakedCache.containsKey(location)) {
             return false;
+        }
+        if (!lastRecorded) {
+            skippedBlocks.add(lastNamespace + ":" + lastPath);
+            lastRecorded = true;
         }
         skippedKeys.add(location);
         return true;
@@ -269,9 +299,9 @@ public final class BlockGraphSkipSession {
             ModelResourceLocation first,
             Map<ResourceLocation, UnbakedModel> unbakedCache
     ) {
-        String blockId = namespace + ":" + path;
-        BlockGraphManifest.Block certified = manifest.block(blockId);
-        if (certified == null || unbakedCache.containsKey(first)) {
+        BlockGraphManifest.Block certified = manifest.block(namespace + ":" + path);
+        if (certified == null || ModelBakeryEvents.isRegistered(namespace)
+                || unbakedCache.containsKey(first)) {
             return false;
         }
         ResourceLocation id = new ResourceLocation(namespace, path);
@@ -279,11 +309,7 @@ public final class BlockGraphSkipSession {
             return false;
         }
         Block block = Registry.BLOCK.get(id);
-        if (block.getStateDefinition().getPossibleStates().size() != certified.states()) {
-            return false;
-        }
-        skippedBlocks.add(blockId);
-        return true;
+        return block.getStateDefinition().getPossibleStates().size() == certified.states();
     }
 
     /**

@@ -12,14 +12,17 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 
 /**
  * Prevents Vault Hunters challenge managers from ticking against a deregistered, deleting, or
@@ -34,10 +37,15 @@ import net.minecraftforge.event.server.ServerStartingEvent;
  * {@code ServerChunkCache.getChunk} in {@code BlockableEventLoop.managedBlock} until watchdog
  * kills the server. The same deadlock also loops on reboot if saved managers in
  * {@code the_vault_Challenges.dat} re-attach to a {@link VirtualWorld} queued for deletion.</p>
+ *
+ * <p>It also guards {@code onServerStart} attaches, detaches listeners on
+ * {@code ServerStoppedEvent} (needed on Vault builds before {@code 22.0.1-remastered.7249} /
+ * {@code 3.22.2.7276}, and safe and idempotent on all Vault builds), and guards delayed animation
+ * and raid hatch tasks.</p>
  */
 public final class VaultChallengeUnloadGuard {
     private static final int MAX_LOGGED_DIMENSIONS = 256;
-    private static final Set<String> LOGGED_REJECTED_DIMENSIONS = ConcurrentHashMap.newKeySet();
+    private static final Set<String> LOGGED_REJECTIONS = ConcurrentHashMap.newKeySet();
     private static final AtomicLong PURGED_ON_START = new AtomicLong();
     private static final AtomicLong DETACHED_ON_UNLOAD = new AtomicLong();
     private static final AtomicLong STALE_TICKS_BLOCKED = new AtomicLong();
@@ -61,26 +69,92 @@ public final class VaultChallengeUnloadGuard {
         if (isWorldActiveForChallenge(world)) {
             return false;
         }
-        if (manager != null) {
+        boolean markDeleted = VaultChallengeUnloadPolicy.shouldMarkDeletedOnInactiveWorld(world);
+        if (markDeleted && manager != null) {
             manager.setDeleted(true);
         }
         ATTACHES_REJECTED.incrementAndGet();
-        String dimName = world != null ? world.dimension().location().toString() : "null";
-        if (LOGGED_REJECTED_DIMENSIONS.size() >= MAX_LOGGED_DIMENSIONS) {
-            LOGGED_REJECTED_DIMENSIONS.clear();
-        }
-        if (LOGGED_REJECTED_DIMENSIONS.add(dimName)) {
+        String dimName = dimensionName(world);
+        String reason = markDeleted
+                ? "world is inactive/deleting"
+                : "server is stopping/inactive or world is null; room not deleted";
+        if (markFirstRejection(dimName)) {
             VHAccelerator.LOGGER.info(
-                    "[VHA][VaultCompat] Skipped attaching ChallengeManager {} to inactive/deleting world {}",
+                    "[VHA][VaultCompat] Skipped attaching ChallengeManager {} to world {} ({})",
                     manager != null ? manager.getUuid() : "null",
-                    dimName);
+                    dimName,
+                    reason);
         } else {
             VHAccelerator.LOGGER.debug(
-                    "[VHA][VaultCompat] Skipped attaching ChallengeManager {} to inactive/deleting world {}",
+                    "[VHA][VaultCompat] Skipped attaching ChallengeManager {} to world {} ({})",
                     manager != null ? manager.getUuid() : "null",
-                    dimName);
+                    dimName,
+                    reason);
         }
         return true;
+    }
+
+    public static boolean shouldSkipInactiveWorldAction(ServerLevel world, String source) {
+        if (!VHAcceleratorConfig.fixVaultChallengeUnloadHangEnabled() || isWorldActiveForChallenge(world)) {
+            return false;
+        }
+        recordBlockedAnimationAction(world, source);
+        return true;
+    }
+
+    public static Runnable wrapWorldTask(ServerLevel world, Runnable task, String source) {
+        return VaultChallengeUnloadPolicy.wrapWorldTask(
+                VHAcceleratorConfig::fixVaultChallengeUnloadHangEnabled,
+                () -> isWorldActiveForChallenge(world),
+                () -> recordBlockedAnimationAction(world, source),
+                task);
+    }
+
+    public static TickTask wrapWorldTickTask(ServerLevel world, TickTask task, String source) {
+        return VaultChallengeUnloadPolicy.wrapTickTask(
+                VHAcceleratorConfig::fixVaultChallengeUnloadHangEnabled,
+                () -> isWorldActiveForChallenge(world),
+                () -> recordBlockedAnimationAction(world, source),
+                task);
+    }
+
+    public static BiConsumer<UUID, ChallengeManager> wrapServerStartAttach(
+            MinecraftServer server,
+            BiConsumer<UUID, ChallengeManager> original) {
+        return VaultChallengeUnloadPolicy.wrapServerStartAttach(
+                VHAcceleratorConfig::fixVaultChallengeUnloadHangEnabled,
+                () -> VaultChallengeUnloadPolicy.isServerActive(server),
+                manager -> {
+                    ServerLevel world = worldOf(server, manager);
+                    return world == null || shouldRejectAttach(world, manager);
+                },
+                original);
+    }
+
+    private static ServerLevel worldOf(MinecraftServer server, ChallengeManager manager) {
+        return manager != null && manager.dimension != null ? server.getLevel(manager.dimension) : null;
+    }
+
+    private static String dimensionName(ServerLevel world) {
+        return world != null ? world.dimension().location().toString() : "null";
+    }
+
+    private static void recordBlockedAnimationAction(ServerLevel world, String source) {
+        String dimName = dimensionName(world);
+        if (markFirstRejection(source + ":" + dimName)) {
+            VHAccelerator.LOGGER.info(
+                    "[VHA][VaultCompat] Skipped {} on inactive/closing dimension {}", source, dimName);
+        } else {
+            VHAccelerator.LOGGER.debug(
+                    "[VHA][VaultCompat] Skipped {} on inactive/closing dimension {}", source, dimName);
+        }
+    }
+
+    private static boolean markFirstRejection(String key) {
+        if (LOGGED_REJECTIONS.size() >= MAX_LOGGED_DIMENSIONS) {
+            LOGGED_REJECTIONS.clear();
+        }
+        return LOGGED_REJECTIONS.add(key);
     }
 
     public static Consumer<TickEvent.ServerTickEvent> wrapServerTickListener(
@@ -96,7 +170,7 @@ public final class VaultChallengeUnloadGuard {
     }
 
     public static void onServerStarting(ServerStartingEvent event) {
-        LOGGED_REJECTED_DIMENSIONS.clear();
+        LOGGED_REJECTIONS.clear();
         if (!VHAcceleratorConfig.fixVaultChallengeUnloadHangEnabled()) {
             return;
         }
@@ -123,18 +197,48 @@ public final class VaultChallengeUnloadGuard {
         }
     }
 
+    public static void onServerStopped(ServerStoppedEvent event) {
+        LOGGED_REJECTIONS.clear();
+        if (!VHAcceleratorConfig.fixVaultChallengeUnloadHangEnabled()) {
+            return;
+        }
+        MinecraftServer server = event != null ? event.getServer() : null;
+        if (server == null || server.overworld() == null) {
+            return;
+        }
+        try {
+            ChallengeData data = ChallengeData.get(server);
+            Map<UUID, ChallengeManager> managers = managersOf(data);
+            if (managers == null) {
+                return;
+            }
+            // Release listeners only: the saved managers are live challenge rooms.
+            int detached = VaultChallengeUnloadPolicy.detachAllWithoutRemoving(
+                    managers, VaultChallengeUnloadGuard::safeDetachOnly);
+            if (detached > 0) {
+                VHAccelerator.LOGGER.info(
+                        "[VHA][VaultCompat] Detached {} ChallengeManager(s) on server stop",
+                        detached);
+            }
+        } catch (RuntimeException failure) {
+            VHAccelerator.LOGGER.warn(
+                    "[VHA][VaultCompat] Skipped server-stop ChallengeData detach: {}",
+                    failure.toString());
+        }
+    }
+
     static int purgeStaleManagers(MinecraftServer server, Map<UUID, ChallengeManager> managers) {
-        if (server == null) {
+        if (!VaultChallengeUnloadPolicy.isServerActive(server)) {
             return 0;
         }
         return VaultChallengeUnloadPolicy.detachMatching(
                 managers,
                 manager -> {
-                    ServerLevel world = manager.dimension != null ? server.getLevel(manager.dimension) : null;
+                    ServerLevel world = worldOf(server, manager);
                     return manager.isDeleted() || !isWorldActiveForChallenge(world);
                 },
                 manager -> {
-                    ServerLevel world = manager.dimension != null ? server.getLevel(manager.dimension) : null;
+                    ServerLevel world = worldOf(server, manager);
                     manager.setDeleted(true);
                     if (VaultChallengeUnloadPolicy.shouldCallOnRemoveOnBootPurge(world)) {
                         safeRemoveAndDetach(server, manager);
@@ -214,8 +318,11 @@ public final class VaultChallengeUnloadGuard {
 
     private static void detachStaleManager(ChallengeManager manager, ServerLevel world) {
         STALE_TICKS_BLOCKED.incrementAndGet();
+        boolean markDeleted = VaultChallengeUnloadPolicy.shouldMarkDeletedOnInactiveWorld(world);
         if (manager != null) {
-            manager.setDeleted(true);
+            if (markDeleted) {
+                manager.setDeleted(true);
+            }
             try {
                 manager.onDetach();
             } catch (RuntimeException failure) {
@@ -226,9 +333,12 @@ public final class VaultChallengeUnloadGuard {
             }
         }
         VHAccelerator.LOGGER.info(
-                "[VHA][VaultCompat] Blocked stale ChallengeManager {} tick on unloaded/closing dimension {}",
+                markDeleted
+                        ? "[VHA][VaultCompat] Blocked stale ChallengeManager {} tick on unloaded/closing dimension {}"
+                        : "[VHA][VaultCompat] Detached ChallengeManager {} listeners without deleting the room"
+                                + " (server stopping/inactive or world is null), dimension {}",
                 manager != null ? manager.getUuid() : "null",
-                world != null ? world.dimension().location() : "null");
+                dimensionName(world));
     }
 
     private static void safeRemoveAndDetach(MinecraftServer server, ChallengeManager manager) {
@@ -296,7 +406,7 @@ public final class VaultChallengeUnloadGuard {
     }
 
     static void resetMetricsForTests() {
-        LOGGED_REJECTED_DIMENSIONS.clear();
+        LOGGED_REJECTIONS.clear();
         PURGED_ON_START.set(0);
         DETACHED_ON_UNLOAD.set(0);
         STALE_TICKS_BLOCKED.set(0);

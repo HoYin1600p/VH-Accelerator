@@ -7,6 +7,8 @@
  * Upstream commit: 4cde23f4fe2c3c8422ea21195a6f6f9125ef7dc8
  * Original copyright: Copyright (c) 2025 embeddedt and ModernFix contributors
  * VH Accelerator modifications: Copyright (C) 2026 HoYin1600p
+ * Modified: 2026-12-22; one lazy snapshot per PackType, softly shared between
+ * packs that resolve to the same root.
  * Modified: 2026-10-24; added prewarm() so a worker can build the snapshot ahead of the first query.
  * Modified: 2026-08-30; retargeted the tree index to Forge 40's PathResourcePack API,
  * restricted it to immutable filesystems, and added fail-closed scan limits and
@@ -15,7 +17,11 @@
 package dev.hoyin1600p.vhaccelerator.backport.modernfix.resource;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
+import dev.hoyin1600p.vhaccelerator.resource.PackIndexPrewarmer;
 import java.io.IOException;
+import java.lang.ref.SoftReference;
+import java.lang.ref.WeakReference;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,12 +29,15 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
@@ -37,23 +46,36 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 
 /**
- * Lazy, immutable tree of the {@code assets/} and {@code data/} roots in a
- * jar-backed Forge path pack.
+ * Lazy, immutable trees of the {@code assets/} and {@code data/} roots in a
+ * jar-backed Forge path pack. Each root is walked only when its
+ * {@link PackType} is first needed.
  *
- * <p>The entire pack is accepted atomically. Any failed or suspicious scan
- * permanently returns control to Forge's original implementation, so callers
- * can never observe a partial index.</p>
+ * <p>Each tree is accepted atomically. Any failed or suspicious scan
+ * permanently returns control of the whole pack to Forge's original
+ * implementation, so callers can never observe a partial tree.</p>
+ *
+ * <p>Built trees are shared through soft references between packs that resolve
+ * to the same root of the same filesystem. A pack holds its own trees strongly;
+ * once it is gone only the soft reference remains.</p>
  */
 public final class ImmutablePathPackIndex {
-    private static final int MAX_FILES_PER_PACK = 1_000_000;
+    private static final int MAX_FILES_PER_ROOT = 1_000_000;
     private static final List<PackType> INDEXED_TYPES = List.of(
             PackType.CLIENT_RESOURCES,
             PackType.SERVER_DATA
     );
+    /** Weakly keyed by filesystem so a closed one is not kept alive. */
+    private static final Map<FileSystem, Map<RootKey, SharedSlot>> SHARED =
+            new WeakHashMap<>();
+    private static final Set<PackType> DEMANDED = ConcurrentHashMap.newKeySet();
+    /** Packs to prewarm again when a second type comes into use; guarded by itself. */
+    private static final List<WeakReference<PackIndexPrewarmer.Source>> TRACKED =
+            new ArrayList<>();
 
     private final Map<PackType, Path> resolvedRoots;
     private final String debugName;
-    private volatile Snapshot snapshot;
+    private final AtomicReferenceArray<Snapshot> snapshots =
+            new AtomicReferenceArray<>(PackType.values().length);
     private volatile boolean rejected;
 
     private ImmutablePathPackIndex(
@@ -118,17 +140,23 @@ public final class ImmutablePathPackIndex {
     }
 
     /**
-     * Returns null until another indexed operation has built the snapshot.
+     * Returns null until another indexed operation has built the tree it needs.
      * Namespace discovery therefore never turns one cheap query into a full
      * pack scan.
      */
     @Nullable
     public Set<String> cachedNamespaces(PackType type) {
-        Snapshot current = this.snapshot;
-        if (current == null || this.rejected) {
+        if (this.rejected) {
             return null;
         }
-        return current.namespaces(type);
+        Snapshot current = peek(type);
+        // Without a data root, server namespaces come from assets (language files).
+        if (type == PackType.SERVER_DATA && (current == null
+                ? !Files.isDirectory(this.resolvedRoots.get(type))
+                : !current.present())) {
+            current = peek(PackType.CLIENT_RESOURCES);
+        }
+        return current == null ? null : current.namespaces();
     }
 
     /** Returns null when this path cannot be answered safely by the index. */
@@ -138,15 +166,11 @@ public final class ImmutablePathPackIndex {
         if (parsed == null) {
             return null;
         }
-        Snapshot current = snapshot();
+        Snapshot current = snapshot(parsed.type());
         if (current == null) {
             return null;
         }
-        Node node = current.root(parsed.type());
-        if (node == null) {
-            return false;
-        }
-        node = node.find(parsed.components());
+        Node node = current.root().find(parsed.components());
         return node != null && node.file;
     }
 
@@ -166,7 +190,7 @@ public final class ImmutablePathPackIndex {
                 || prefix.indexOf('\\') >= 0) {
             return null;
         }
-        Snapshot current = snapshot();
+        Snapshot current = snapshot(type);
         if (current == null) {
             return null;
         }
@@ -183,11 +207,7 @@ public final class ImmutablePathPackIndex {
             return new ArrayList<>();
         }
 
-        Node typeRoot = current.root(type);
-        if (typeRoot == null) {
-            return new ArrayList<>();
-        }
-        Node namespaceRoot = typeRoot.child(namespace);
+        Node namespaceRoot = current.root().child(namespace);
         if (namespaceRoot == null) {
             return new ArrayList<>();
         }
@@ -216,59 +236,137 @@ public final class ImmutablePathPackIndex {
     }
 
     /**
-     * Builds the snapshot now if no thread has yet. Safe to call from any
-     * thread: the build is serialized per pack, a pack already built or
-     * rejected returns immediately, and a failed build leaves the pack on
-     * Forge's original path exactly as a lazy query would.
+     * Builds the trees of the types in use (both when none has been noted) if
+     * no thread has yet. Safe to call from any thread: the build is serialized
+     * per pack, a tree already built or rejected returns immediately, and a
+     * failed build leaves the pack on Forge's original path exactly as a lazy
+     * query would.
      */
     public void prewarm() {
-        snapshot();
+        for (PackType type : INDEXED_TYPES) {
+            if (DEMANDED.isEmpty() || DEMANDED.contains(type)) {
+                snapshot(type);
+            }
+        }
+    }
+
+    /** Records a pack so it can be prewarmed again for a later second type. */
+    public static void track(PackIndexPrewarmer.Source pack) {
+        synchronized (TRACKED) {
+            if (DEMANDED.size() < INDEXED_TYPES.size()) {
+                TRACKED.add(new WeakReference<>(pack));
+            }
+        }
     }
 
     /**
-     * Canonical text of the built snapshot (types in index order, children in
-     * insertion order, files marked), or null when it was rejected. Test seam
-     * for proving that two builds of one pack are identical.
+     * Records that resources of this type are in use, which is what prewarming
+     * builds. Returns true when it joins a type already in use: the tracked
+     * packs are then registered with the prewarmer again and the caller should
+     * kick it.
+     */
+    public static boolean noteDemand(PackType type) {
+        if (DEMANDED.contains(type)) {
+            return false;
+        }
+        synchronized (TRACKED) {
+            if (!DEMANDED.add(type) || DEMANDED.size() < 2) {
+                return false;
+            }
+            for (WeakReference<PackIndexPrewarmer.Source> reference : TRACKED) {
+                PackIndexPrewarmer.Source pack = reference.get();
+                if (pack != null) {
+                    PackIndexPrewarmer.register(pack);
+                }
+            }
+            TRACKED.clear();
+            return true;
+        }
+    }
+
+    static void resetSharedStateForTesting() {
+        synchronized (SHARED) {
+            SHARED.clear();
+        }
+        synchronized (TRACKED) {
+            DEMANDED.clear();
+            TRACKED.clear();
+        }
+    }
+
+    /**
+     * Canonical text of both trees (types in index order, children in
+     * insertion order, files marked), or null when rejected. Test seam for
+     * proving that two builds of one pack are identical.
      */
     @Nullable
     String describeForTesting() {
-        Snapshot built = snapshot();
-        if (built == null) {
-            return null;
-        }
         StringBuilder text = new StringBuilder();
         for (PackType type : INDEXED_TYPES) {
-            text.append(type.getDirectory())
-                    .append(built.rootPresence().getOrDefault(type, false) ? "+" : "-")
-                    .append('\n');
-            Node root = built.root(type);
-            if (root != null) {
-                root.describe(text, 1);
+            Snapshot built = snapshot(type);
+            if (built == null) {
+                return null;
             }
+            text.append(type.getDirectory())
+                    .append(built.present() ? "+" : "-")
+                    .append('\n');
+            built.root().describe(text, 1);
         }
         return text.toString();
     }
 
+    /** The tree of one type if this pack or a pack sharing its root built it. */
     @Nullable
-    private Snapshot snapshot() {
-        Snapshot current = this.snapshot;
-        if (current != null) {
-            return current;
+    private Snapshot peek(PackType type) {
+        Snapshot current = this.snapshots.get(type.ordinal());
+        if (current == null) {
+            current = sharedSlot(type).get();
+            if (current != null) {
+                this.snapshots.set(type.ordinal(), current);
+            }
         }
+        return current;
+    }
+
+    private SharedSlot sharedSlot(PackType type) {
+        Path root = this.resolvedRoots.get(type);
+        synchronized (SHARED) {
+            return SHARED
+                    .computeIfAbsent(root.getFileSystem(), ignored -> new HashMap<>())
+                    .computeIfAbsent(
+                            new RootKey(root.toString(), type),
+                            ignored -> new SharedSlot()
+                    );
+        }
+    }
+
+    @Nullable
+    private Snapshot snapshot(PackType type) {
         if (this.rejected) {
             return null;
         }
+        Snapshot current = this.snapshots.get(type.ordinal());
+        if (current != null) {
+            return current;
+        }
         synchronized (this) {
-            current = this.snapshot;
-            if (current != null) {
-                return current;
-            }
             if (this.rejected) {
                 return null;
             }
+            current = this.snapshots.get(type.ordinal());
+            if (current != null) {
+                return current;
+            }
             try {
-                current = build();
-                this.snapshot = current;
+                SharedSlot slot = sharedSlot(type);
+                synchronized (slot) {
+                    current = slot.get();
+                    if (current == null) {
+                        current = build(type);
+                        slot.snapshot = new SoftReference<>(current);
+                    }
+                }
+                this.snapshots.set(type.ordinal(), current);
                 return current;
             } catch (IOException | RuntimeException | LinkageError failure) {
                 this.rejected = true;
@@ -282,24 +380,15 @@ public final class ImmutablePathPackIndex {
         }
     }
 
-    private Snapshot build() throws IOException {
+    private Snapshot build(PackType type) throws IOException {
         dev.hoyin1600p.vhaccelerator.startup.StartupWorkObserver.enter("resource.index.path.build", this);
         long started = System.nanoTime();
-        EnumMap<PackType, Node> roots = new EnumMap<>(PackType.class);
-        EnumMap<PackType, Boolean> rootPresence =
-                new EnumMap<>(PackType.class);
+        Path typePath = this.resolvedRoots.get(type).toAbsolutePath();
+        boolean present = Files.isDirectory(typePath);
+        Node root = new Node();
         int files = 0;
 
-        for (PackType type : INDEXED_TYPES) {
-            Path typePath = this.resolvedRoots.get(type).toAbsolutePath();
-            boolean present = Files.isDirectory(typePath);
-            rootPresence.put(type, present);
-            Node root = new Node();
-            roots.put(type, root);
-            if (!present) {
-                continue;
-            }
-
+        if (present) {
             try (Stream<Path> stream = Files.find(
                     typePath,
                     Integer.MAX_VALUE,
@@ -307,7 +396,7 @@ public final class ImmutablePathPackIndex {
             )) {
                 Iterator<Path> iterator = stream.iterator();
                 while (iterator.hasNext()) {
-                    if (++files > MAX_FILES_PER_PACK) {
+                    if (++files > MAX_FILES_PER_ROOT) {
                         throw new IOException(
                                 "resource pack exceeds the file safety limit"
                         );
@@ -324,14 +413,12 @@ public final class ImmutablePathPackIndex {
             }
         }
 
-        roots.values().forEach(Node::freeze);
-        Snapshot complete = new Snapshot(
-                Collections.unmodifiableMap(roots),
-                Collections.unmodifiableMap(rootPresence)
-        );
+        root.freeze();
+        Snapshot complete = new Snapshot(root, present);
         VHAccelerator.LOGGER.debug(
-                "Indexed {} immutable resources for {} in {} ms",
+                "Indexed {} immutable {} resources for {} in {} ms",
                 files,
+                type.getDirectory(),
                 this.debugName,
                 (System.nanoTime() - started) / 1_000_000L
         );
@@ -591,27 +678,22 @@ public final class ImmutablePathPackIndex {
         }
     }
 
-    private record Snapshot(
-            Map<PackType, Node> roots,
-            Map<PackType, Boolean> rootPresence
-    ) {
-        @Nullable
-        private Node root(PackType type) {
-            return this.roots.get(type);
-        }
+    private record RootKey(String path, PackType type) {
+    }
 
-        private Set<String> namespaces(PackType type) {
-            Node root = root(type);
-            if (root == null) {
-                return Set.of();
-            }
-            if (type == PackType.SERVER_DATA
-                    && !this.rootPresence.getOrDefault(type, false)) {
-                root = root(PackType.CLIENT_RESOURCES);
-                if (root == null) {
-                    return Set.of();
-                }
-            }
+    /** One root's shared tree; its monitor serializes the build. */
+    private static final class SharedSlot {
+        private volatile SoftReference<Snapshot> snapshot;
+
+        @Nullable
+        private Snapshot get() {
+            SoftReference<Snapshot> reference = this.snapshot;
+            return reference == null ? null : reference.get();
+        }
+    }
+
+    private record Snapshot(Node root, boolean present) {
+        private Set<String> namespaces() {
             Set<String> namespaces = new LinkedHashSet<>();
             for (int slot = 0; slot < root.size; slot++) {
                 if (root.nodes[slot].hasChildren()) {

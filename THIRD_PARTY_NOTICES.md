@@ -78,6 +78,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Additional 1.5.0 design references & adaptations
+
+No third-party mod jar is bundled in VH Accelerator. The following projects
+informed clean-room or MIT/LGPL-3.0-or-later adaptations in `1.5.0-perf`:
+
+- **ModernFix** (`LGPL-3.0-or-later`, `embeddedt/ModernFix`): additional
+  backports and adaptations (`NamespacedHolderHelperGrowthMixin`,
+  `MultiVariantMixin`, `AbstractBlockStateCacheMixin`,
+  `RecipeEventJSReleaseJsonMixin`, `ModFileScanDataCompactor` `41cbbbed`,
+  `DfuIdleBlaster` `7688fc2b`, `ClimateRTreeBuilder` `c3fa11c2`,
+  `LockFreeStructureManagerMixin` `355755b1`, `SkipEnclosedWaterTicksMixin`
+  `c2a9f176`). Full commits and file paths are recorded in
+  [docs/MODERNFIX_BACKPORTS.md](docs/MODERNFIX_BACKPORTS.md).
+- **quick-pack** (`MIT`, `DrexHD/quick-pack`): reverse-order font glyph claim
+  pattern (`FontGlyphClaim`).
+- **Language Reload** (`MIT`, `Jerozgen/LanguageReload`): opt-in language-only
+  reload pattern (`FastLanguageReloadSupport`).
+- **LightLoad** (`MIT`, `mynamexiaopiao/LightLoad`): launch crash-recovery latch
+  pattern (`StartupCacheRecoveryLatch`).
+- **StructureLayoutOptimizer** (`MIT`, `TelepathicGrunt/StructureLayoutOptimizer`):
+  blocked rigid jigsaw early-skip pattern (`JigsawBoxOctreeMixin`).
+- **AllTheLeaks** (`MIT`, `pietro-lopes/AllTheLeaks`): static leak cleanup
+  discovery targets (`ModStaticLeakCleaner`, `FakePlayerAdvancementsCleanup`).
+- **Krypton Reforged** (`MIT`, `txnimc/KryptonReforged`): Netty
+  `FlushConsolidationHandler` pipeline pattern (`NettyFlushConsolidationSupport`).
+
 ## Other projects
 
 Projects used only for discovery, compatibility research, APIs, or testing are

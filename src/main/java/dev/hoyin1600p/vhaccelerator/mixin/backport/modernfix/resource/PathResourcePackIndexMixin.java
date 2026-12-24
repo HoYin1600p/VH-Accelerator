@@ -7,6 +7,8 @@
  * Upstream commit: debfbdc017340186401a61f7f302bb733927a90d
  * Original copyright: Copyright (c) 2023 embeddedt and ModernFix contributors
  * VH Accelerator modifications: Copyright (C) 2026 HoYin1600p
+ * Modified: 2026-12-22; tell the index which PackType is in use so prewarming
+ * builds only those trees.
  * Modified: 2026-08-30; retargeted Forge 40's PathResourcePack, limited caching
  * to immutable filesystems, retained language fallback, and avoided overriding
  * mutable/generated pack implementations.
@@ -51,6 +53,7 @@ public abstract class PathResourcePackIndexMixin implements PackIndexPrewarmer.S
             if (VHAcceleratorConfig.commonOptimizationsEnabled()
                     && VHAcceleratorConfig.COMMON.indexImmutableModResources.get()) {
                 PackIndexPrewarmer.register(this);
+                ImmutablePathPackIndex.track(this);
             }
         } catch (RuntimeException unavailable) {
             // Config not readable yet: the pack is indexed lazily, as before.
@@ -63,8 +66,8 @@ public abstract class PathResourcePackIndexMixin implements PackIndexPrewarmer.S
     }
 
     @Unique
-    private void vhaccelerator$kickPrewarm() {
-        if (!this.vhaccelerator$prewarmKicked) {
+    private void vhaccelerator$kickPrewarm(PackType type) {
+        if (ImmutablePathPackIndex.noteDemand(type) || !this.vhaccelerator$prewarmKicked) {
             this.vhaccelerator$prewarmKicked = true;
             PackIndexPrewarmer.kick(this);
         }
@@ -104,7 +107,7 @@ public abstract class PathResourcePackIndexMixin implements PackIndexPrewarmer.S
         if (index == null) {
             return;
         }
-        vhaccelerator$kickPrewarm();
+        vhaccelerator$kickPrewarm(type);
         Collection<ResourceLocation> resources = index.resources(
                 type,
                 namespace,
@@ -130,7 +133,11 @@ public abstract class PathResourcePackIndexMixin implements PackIndexPrewarmer.S
         if (index == null) {
             return;
         }
-        vhaccelerator$kickPrewarm();
+        if (name.startsWith("assets/")) {
+            vhaccelerator$kickPrewarm(PackType.CLIENT_RESOURCES);
+        } else if (name.startsWith("data/")) {
+            vhaccelerator$kickPrewarm(PackType.SERVER_DATA);
+        }
         Boolean exists = index.hasResource(name);
         if (exists != null) {
             callback.setReturnValue(exists);

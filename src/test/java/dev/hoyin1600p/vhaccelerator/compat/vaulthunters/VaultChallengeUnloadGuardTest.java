@@ -3,14 +3,20 @@ package dev.hoyin1600p.vhaccelerator.compat.vaulthunters;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.hoyin1600p.vhaccelerator.compat.CompatMixinGroups;
+import dev.hoyin1600p.vhaccelerator.compat.MixinTargetPreflight;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -27,17 +34,22 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import sun.misc.Unsafe;
@@ -84,6 +96,9 @@ class VaultChallengeUnloadGuardTest {
         levels.put(liveDim, liveWorld);
         setField(MinecraftServer.class, server, "levels", levels);
 
+        // allocateInstance skips field initializers, so a live server must be marked running.
+        setField(MinecraftServer.class, server, "running", true);
+
         assertFalse(VaultChallengeUnloadPolicy.isWorldActive(null, false));
         assertTrue(VaultChallengeUnloadPolicy.isWorldActive(liveWorld, false));
         assertFalse(VaultChallengeUnloadPolicy.isWorldActive(liveWorld, true),
@@ -91,9 +106,43 @@ class VaultChallengeUnloadGuardTest {
         assertFalse(VaultChallengeUnloadPolicy.isWorldActive(unloadedWorld, false),
                 "World removed from server.levels must be treated as inactive");
 
+        // Console 'stop' clears running before the final tick and save; detaching live curses
+        // there would corrupt the saved curse player lists.
+        setField(MinecraftServer.class, server, "running", false);
+        setField(MinecraftServer.class, server, "stopped", false);
+        assertTrue(VaultChallengeUnloadPolicy.isWorldActive(liveWorld, false),
+                "Halting server with an open registered world must stay active through the final tick");
+
+        setField(MinecraftServer.class, server, "running", true);
         setField(MinecraftServer.class, server, "stopped", true);
         assertFalse(VaultChallengeUnloadPolicy.isWorldActive(liveWorld, false),
                 "Stopped server worlds must be treated as inactive");
+    }
+
+    @Test
+    void shouldMarkDeletedOnInactiveWorldProtectsShutdownAndNullWorlds() throws Exception {
+        Unsafe unsafe = unsafe();
+        MinecraftServer server = (MinecraftServer) unsafe.allocateInstance(DedicatedServer.class);
+        ServerLevel world = (ServerLevel) unsafe.allocateInstance(ServerLevel.class);
+        setField(ServerLevel.class, world, "server", server);
+
+        assertFalse(VaultChallengeUnloadPolicy.isServerActive(null));
+        assertFalse(VaultChallengeUnloadPolicy.shouldMarkDeletedOnInactiveWorld(null));
+
+        // Columns: running, stopped, expected.
+        boolean[][] cases = {
+                {false, false, false},
+                {true, true, false},
+                {false, true, false},
+                {true, false, true},
+        };
+        for (boolean[] row : cases) {
+            setField(MinecraftServer.class, server, "running", row[0]);
+            setField(MinecraftServer.class, server, "stopped", row[1]);
+            String state = "running=" + row[0] + ", stopped=" + row[1];
+            assertEquals(row[2], VaultChallengeUnloadPolicy.isServerActive(server), state);
+            assertEquals(row[2], VaultChallengeUnloadPolicy.shouldMarkDeletedOnInactiveWorld(world), state);
+        }
     }
 
     @Test
@@ -169,6 +218,23 @@ class VaultChallengeUnloadGuardTest {
         assertTrue(hasInjectTargetMethod(dataMixin, "onServerStart"));
         assertTrue(hasInjectTargetMethod(dataMixin, "add"));
 
+        ClassNode serverStartMixin = readClass("mixin/compat/vaulthunters/ChallengeDataServerStartGuardMixin");
+        assertMixinTargets(serverStartMixin, "iskallia/vault/world/data/ChallengeData");
+        assertTrue(hasRedirectTarget(serverStartMixin, "onServerStart",
+                "Ljava/util/Map;forEach(Ljava/util/function/BiConsumer;)V"));
+
+        ClassNode animationMixin = readClass("mixin/compat/vaulthunters/ChallengeAnimationUnloadGuardMixin");
+        assertMixinTargets(animationMixin,
+                "iskallia/vault/core/vault/challenge/base/animation/AbstractChallengeAnimation");
+        assertTrue(hasInjectTargetMethod(animationMixin, "place"));
+        assertTrue(hasRedirectTarget(animationMixin, "place",
+                "Lnet/minecraft/server/MinecraftServer;tell(Ljava/lang/Runnable;)V"));
+
+        ClassNode raidAnimationMixin = readClass("mixin/compat/vaulthunters/RaidAnimationUnloadGuardMixin");
+        assertMixinTargets(raidAnimationMixin, "iskallia/vault/core/vault/challenge/raid/RaidAnimation");
+        assertTrue(hasRedirectTarget(raidAnimationMixin, "onTick",
+                "Liskallia/vault/util/ServerScheduler;schedule(ILjava/lang/Runnable;)V"));
+
         ClassNode managerMixin = readClass("mixin/compat/vaulthunters/ChallengeManagerUnloadGuardMixin");
         assertMixinTargets(managerMixin, "iskallia/vault/core/vault/challenge/base/ChallengeManager");
         assertTrue(hasInjectTargetMethod(managerMixin, "onAttach"));
@@ -195,6 +261,31 @@ class VaultChallengeUnloadGuardTest {
             assertTrue(hasMethod(challengeData, "add",
                     "(Lnet/minecraft/server/level/ServerLevel;Liskallia/vault/core/vault/challenge/base/ChallengeManager;)V"),
                     "ChallengeData.add missing in Vault jar");
+            MethodNode onServerStart = findMethod(challengeData, "onServerStart",
+                    "(Lnet/minecraftforge/event/server/ServerStartingEvent;)V");
+            assertNotNull(onServerStart, "ChallengeData.onServerStart missing in Vault jar");
+            assertTrue(containsInvoke(onServerStart,
+                    "java/util/Map", "forEach", "(Ljava/util/function/BiConsumer;)V"),
+                    "ChallengeData.onServerStart no longer invokes Map.forEach");
+
+            ClassNode abstractAnimation = readJarClass(jar,
+                    "iskallia/vault/core/vault/challenge/base/animation/AbstractChallengeAnimation.class");
+            MethodNode place = findMethod(abstractAnimation, "place",
+                    "(Lnet/minecraft/server/level/ServerLevel;Liskallia/vault/core/world/template/Template;"
+                            + "Lnet/minecraft/core/BlockPos;Ljava/util/function/Consumer;)V");
+            assertNotNull(place, "AbstractChallengeAnimation.place missing in Vault jar");
+            assertTrue(containsInvoke(place,
+                    "net/minecraft/server/MinecraftServer", "tell", "(Ljava/lang/Runnable;)V"),
+                    "AbstractChallengeAnimation.place no longer invokes MinecraftServer.tell");
+
+            ClassNode raidAnimation = readJarClass(jar,
+                    "iskallia/vault/core/vault/challenge/raid/RaidAnimation.class");
+            MethodNode raidOnTick = findMethod(raidAnimation, "onTick",
+                    "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V");
+            assertNotNull(raidOnTick, "RaidAnimation.onTick missing in Vault jar");
+            assertEquals(10, countInvoke(raidOnTick,
+                    "iskallia/vault/util/ServerScheduler", "schedule", "(ILjava/lang/Runnable;)V"),
+                    "RaidAnimation.onTick ServerScheduler.schedule call count changed");
 
             ClassNode challengeManager = readJarClass(jar, "iskallia/vault/core/vault/challenge/base/ChallengeManager.class");
             assertTrue(hasMethod(challengeManager, "onAttach",
@@ -203,6 +294,8 @@ class VaultChallengeUnloadGuardTest {
             assertTrue(hasMethod(challengeManager, "unregisterZone",
                     "(Lnet/minecraft/server/MinecraftServer;)V"),
                     "ChallengeManager.unregisterZone missing in Vault jar");
+            assertTrue(hasMethod(challengeManager, "onDetach", "()V"),
+                    "ChallengeManager.onDetach()V missing in Vault jar");
             MethodNode registerEvents = findMethod(challengeManager, "registerEvents",
                     "(Lnet/minecraft/server/level/ServerLevel;)V");
             assertNotNull(registerEvents, "ChallengeManager.registerEvents missing in Vault jar");
@@ -256,6 +349,194 @@ class VaultChallengeUnloadGuardTest {
     }
 
     @Test
+    void wrapWorldTaskSkipsInactiveWorldsAndRespectsLiveToggle() {
+        AtomicBoolean enabled = new AtomicBoolean(true);
+        AtomicBoolean worldActive = new AtomicBoolean(true);
+        AtomicInteger originalCalls = new AtomicInteger();
+        AtomicInteger skippedCalls = new AtomicInteger();
+
+        VaultChallengeUnloadPolicy.wrapWorldTask(
+                enabled::get, worldActive::get, skippedCalls::incrementAndGet, null).run();
+        assertEquals(0, skippedCalls.get());
+
+        Runnable wrapped = VaultChallengeUnloadPolicy.wrapWorldTask(
+                enabled::get,
+                worldActive::get,
+                skippedCalls::incrementAndGet,
+                originalCalls::incrementAndGet);
+
+        wrapped.run();
+        assertEquals(1, originalCalls.get());
+        assertEquals(0, skippedCalls.get());
+
+        // World state is read when the scheduled task runs, not when it is wrapped.
+        worldActive.set(false);
+        wrapped.run();
+        assertEquals(1, originalCalls.get());
+        assertEquals(1, skippedCalls.get());
+
+        VaultChallengeUnloadPolicy.wrapWorldTask(
+                enabled::get, worldActive::get, null, originalCalls::incrementAndGet).run();
+        assertEquals(1, originalCalls.get());
+
+        enabled.set(false);
+        wrapped.run();
+        assertEquals(2, originalCalls.get());
+        assertEquals(1, skippedCalls.get());
+    }
+
+    @Test
+    void wrapTickTaskPreservesScheduledTickAndSkipsInactiveWorld() {
+        AtomicBoolean enabled = new AtomicBoolean(true);
+        AtomicBoolean worldActive = new AtomicBoolean(true);
+        AtomicInteger originalCalls = new AtomicInteger();
+        AtomicInteger skippedCalls = new AtomicInteger();
+
+        assertNull(VaultChallengeUnloadPolicy.wrapTickTask(
+                enabled::get, worldActive::get, skippedCalls::incrementAndGet, null));
+
+        TickTask wrapped = VaultChallengeUnloadPolicy.wrapTickTask(
+                enabled::get,
+                worldActive::get,
+                skippedCalls::incrementAndGet,
+                new TickTask(42, originalCalls::incrementAndGet));
+        assertNotNull(wrapped);
+        assertEquals(42, wrapped.getTick());
+
+        wrapped.run();
+        assertEquals(1, originalCalls.get());
+        assertEquals(0, skippedCalls.get());
+
+        worldActive.set(false);
+        wrapped.run();
+        assertEquals(1, originalCalls.get());
+        assertEquals(1, skippedCalls.get());
+
+        enabled.set(false);
+        wrapped.run();
+        assertEquals(2, originalCalls.get());
+        assertEquals(1, skippedCalls.get());
+    }
+
+    @Test
+    void wrapServerStartAttachGuardsInactiveServerAndRejectedManagers() {
+        AtomicBoolean enabled = new AtomicBoolean(true);
+        AtomicBoolean serverActive = new AtomicBoolean(true);
+        AtomicBoolean reject = new AtomicBoolean(false);
+        AtomicInteger rejectChecks = new AtomicInteger();
+        List<String> attached = new ArrayList<>();
+
+        BiConsumer<String, String> withoutOriginal = VaultChallengeUnloadPolicy.wrapServerStartAttach(
+                enabled::get, serverActive::get, ignored -> false, null);
+        withoutOriginal.accept("key", "manager");
+
+        BiConsumer<String, String> wrapped = VaultChallengeUnloadPolicy.wrapServerStartAttach(
+                enabled::get,
+                serverActive::get,
+                ignored -> {
+                    rejectChecks.incrementAndGet();
+                    return reject.get();
+                },
+                (key, manager) -> attached.add(key + "=" + manager));
+
+        wrapped.accept("nullManager", null);
+        assertEquals(0, rejectChecks.get());
+        assertTrue(attached.isEmpty());
+
+        serverActive.set(false);
+        wrapped.accept("inactive", "manager");
+        assertEquals(0, rejectChecks.get());
+        assertTrue(attached.isEmpty());
+
+        serverActive.set(true);
+        reject.set(true);
+        wrapped.accept("rejected", "manager");
+        assertEquals(1, rejectChecks.get());
+        assertTrue(attached.isEmpty());
+
+        reject.set(false);
+        wrapped.accept("accepted", "manager");
+        assertEquals(2, rejectChecks.get());
+        assertEquals(List.of("accepted=manager"), attached);
+
+        // Live toggle off passes everything through without consulting the guard.
+        enabled.set(false);
+        serverActive.set(false);
+        reject.set(true);
+        wrapped.accept("off", null);
+        assertEquals(2, rejectChecks.get());
+        assertEquals(List.of("accepted=manager", "off=null"), attached);
+    }
+
+    @Test
+    void animationUnloadMixinsUseIndependentPreflightGroups() throws Exception {
+        String prefix = "dev.hoyin1600p.vhaccelerator.mixin.compat.vaulthunters.";
+        String data = prefix + "ChallengeDataUnloadGuardMixin";
+        String manager = prefix + "ChallengeManagerUnloadGuardMixin";
+        String animation = prefix + "ChallengeAnimationUnloadGuardMixin";
+        String raidAnimation = prefix + "RaidAnimationUnloadGuardMixin";
+        String serverStart = prefix + "ChallengeDataServerStartGuardMixin";
+        List<String> configured = List.of(
+                prefix + "ChallengeDataAccessor", data, manager, serverStart, animation, raidAnimation);
+        String abstractAnimationTarget =
+                "iskallia/vault/core/vault/challenge/base/animation/AbstractChallengeAnimation";
+        String raidAnimationTarget = "iskallia/vault/core/vault/challenge/raid/RaidAnimation";
+        String vaultJarPath = System.getProperty("vha.test.vaultApiJar");
+        assertNotNull(vaultJarPath, "build.gradle must supply vha.test.vaultApiJar");
+
+        try (JarFile jar = new JarFile(Path.of(vaultJarPath).toFile())) {
+            CompatMixinGroups complete = new CompatMixinGroups(
+                    configured, (target, mixin) -> true, vaultLookup(jar, Set.of()));
+            for (String mixin : configured) {
+                assertTrue(complete.allows(mixin), mixin);
+            }
+
+            // Hypothetical/partial Vault layouts missing animation classes keep the core guards.
+            CompatMixinGroups noRaid = new CompatMixinGroups(
+                    configured, (target, mixin) -> true, vaultLookup(jar, Set.of(raidAnimationTarget)));
+            assertTrue(noRaid.allows(data));
+            assertTrue(noRaid.allows(manager));
+            assertTrue(noRaid.allows(serverStart));
+            assertTrue(noRaid.allows(animation));
+            assertFalse(noRaid.allows(raidAnimation));
+
+            // Also hypothetical: real 3.19/3.20 builds relocated ChallengeManager rather than
+            // only dropping the animations.
+            CompatMixinGroups noAnimations = new CompatMixinGroups(
+                    configured,
+                    (target, mixin) -> true,
+                    vaultLookup(jar, Set.of(abstractAnimationTarget, raidAnimationTarget)));
+            assertTrue(noAnimations.allows(data));
+            assertTrue(noAnimations.allows(manager));
+            assertTrue(noAnimations.allows(serverStart));
+            assertFalse(noAnimations.allows(animation));
+            assertFalse(noAnimations.allows(raidAnimation));
+
+            // The server-start redirect fails alone, leaving the core unload guards in place.
+            CompatMixinGroups noServerStart = new CompatMixinGroups(
+                    configured,
+                    (target, mixin) -> true,
+                    vaultLookup(jar, Set.of(serverStart.replace('.', '/'))));
+            assertTrue(noServerStart.allows(data));
+            assertTrue(noServerStart.allows(manager));
+            assertFalse(noServerStart.allows(serverStart));
+        }
+    }
+
+    private static MixinTargetPreflight.ClassLookup vaultLookup(JarFile jar, Set<String> missing) {
+        return internalName -> {
+            if (missing.contains(internalName)) {
+                return null;
+            }
+            if (internalName.startsWith("dev/hoyin1600p/vhaccelerator/")) {
+                return readClass(internalName.substring("dev/hoyin1600p/vhaccelerator/".length()));
+            }
+            String entryName = internalName + ".class";
+            return jar.getJarEntry(entryName) == null ? null : readJarClass(jar, entryName);
+        };
+    }
+
+    @Test
     void detachMatchingRemovesOnlyTargetDimensionEntriesAndPreservesOthers() {
         UUID staleA = UUID.randomUUID();
         UUID staleB = UUID.randomUUID();
@@ -274,6 +555,44 @@ class VaultChallengeUnloadGuardTest {
         assertEquals(2, removed);
         assertEquals(2, detachedCallbacks.get());
         assertEquals(Set.of(active), managers.keySet());
+    }
+
+    @Test
+    void detachAllWithoutRemovingDetachesEveryNonNullManagerAndPreservesMapEntries() {
+        List<String> detached = new ArrayList<>();
+        assertEquals(0, VaultChallengeUnloadPolicy.<String>detachAllWithoutRemoving(null, detached::add));
+        assertEquals(0, VaultChallengeUnloadPolicy.<String>detachAllWithoutRemoving(
+                new LinkedHashMap<>(), detached::add));
+        assertTrue(detached.isEmpty());
+
+        Map<UUID, String> managers = new LinkedHashMap<>();
+        managers.put(UUID.randomUUID(), "first");
+        managers.put(UUID.randomUUID(), null);
+        managers.put(UUID.randomUUID(), "second");
+        Map<UUID, String> original = new LinkedHashMap<>(managers);
+
+        assertEquals(2, VaultChallengeUnloadPolicy.detachAllWithoutRemoving(managers, detached::add));
+        assertEquals(List.of("first", "second"), detached);
+        assertEquals(original, managers);
+
+        assertEquals(0, VaultChallengeUnloadPolicy.detachAllWithoutRemoving(managers, null));
+        assertEquals(original, managers);
+    }
+
+    @Test
+    void onServerStoppedBridgeIsRegisteredAndVaultFree() throws Exception {
+        Method bridge = VaultChallengeUnloadEvents.class.getMethod("onServerStopped", ServerStoppedEvent.class);
+        assertTrue(Modifier.isPublic(bridge.getModifiers()));
+        assertTrue(Modifier.isStatic(bridge.getModifiers()));
+
+        Handle expected = new Handle(
+                Opcodes.H_INVOKESTATIC,
+                "dev/hoyin1600p/vhaccelerator/compat/vaulthunters/VaultChallengeUnloadEvents",
+                "onServerStopped",
+                "(Lnet/minecraftforge/event/server/ServerStoppedEvent;)V",
+                false);
+        assertTrue(hasMethodReference(readClass("VHAccelerator"), expected),
+                "VHAccelerator must register VaultChallengeUnloadEvents::onServerStopped");
     }
 
     @Test
@@ -361,6 +680,31 @@ class VaultChallengeUnloadGuardTest {
                     && name.equals(call.name)
                     && desc.equals(call.desc)) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    private static int countInvoke(MethodNode method, String owner, String name, String desc) {
+        int count = 0;
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call
+                    && owner.equals(call.owner)
+                    && name.equals(call.name)
+                    && desc.equals(call.desc)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean hasMethodReference(ClassNode node, Handle expected) {
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof InvokeDynamicInsnNode dynamic
+                        && List.of(dynamic.bsmArgs).contains(expected)) {
+                    return true;
+                }
             }
         }
         return false;

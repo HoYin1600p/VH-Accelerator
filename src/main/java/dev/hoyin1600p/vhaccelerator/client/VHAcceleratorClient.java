@@ -4,11 +4,14 @@ import com.mojang.realmsclient.RealmsMainScreen;
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.VHAcceleratorCommand;
 import dev.hoyin1600p.vhaccelerator.bootstrap.ConfigMigration;
+import dev.hoyin1600p.vhaccelerator.client.cache.BlockGraphManifest;
 import dev.hoyin1600p.vhaccelerator.client.cache.ClientConfigReloadObserver;
 import dev.hoyin1600p.vhaccelerator.client.cache.FerriteCoreQuadCacheCapacity;
+import dev.hoyin1600p.vhaccelerator.client.cache.StartupCacheRecoveryLatch;
 import dev.hoyin1600p.vhaccelerator.client.cache.fingerprint.ClientAssetFingerprint;
 import dev.hoyin1600p.vhaccelerator.client.cache.fingerprint.LoginStateFingerprint;
 import dev.hoyin1600p.vhaccelerator.client.cache.persist.PersistentBlockStateJsonCache;
+import dev.hoyin1600p.vhaccelerator.client.cache.persist.PersistentDeferredTopLevelManifest;
 import dev.hoyin1600p.vhaccelerator.client.cache.persist.PersistentModelJsonCache;
 import dev.hoyin1600p.vhaccelerator.client.cache.persist.PersistentModelMaterialCache;
 import dev.hoyin1600p.vhaccelerator.client.compat.farsight.FarsightChunkBound;
@@ -36,7 +39,9 @@ import dev.hoyin1600p.vhaccelerator.client.profiling.ServerTransferTimer;
 import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeFilter;
 import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeService;
 import dev.hoyin1600p.vhaccelerator.compat.farsight.FarsightBoundOwner;
+import dev.hoyin1600p.vhaccelerator.concurrent.SharedWorkers;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
+import dev.hoyin1600p.vhaccelerator.mixinmemory.MixinTreeReleaseHook;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiComponent;
@@ -145,6 +150,12 @@ public final class VHAcceleratorClient {
             MinecraftForge.EVENT_BUS.addListener(FarsightChunkBound::onClientTick);
         }
         if (VHAcceleratorClientConfig.optimizationsEnabled()) {
+            // Ahead of every prewarm, so cache readers see the recovery state.
+            if (StartupCacheRecoveryLatch.shared().beginLaunch()) {
+                VHAccelerator.LOGGER.warn(
+                        "The previous launch did not finish loading; this launch is in cache recovery mode");
+            }
+            SharedWorkers.markLoading();
             // Every persistent login cache is consumed during JEI start.
             JeiRuntimeEpoch.setAfterStart(VHAcceleratorClient::releaseLoginCacheMemory);
             AdaptiveJeiWorkScheduler.initialize();
@@ -153,6 +164,7 @@ public final class VHAcceleratorClient {
             PersistentBlockStateJsonCache.prewarm();
             prewarmLoginCaches();
             ClientAssetFingerprint.prewarm();
+            prewarmDeferredManifests();
             if (ferriteCoreLoaded) {
                 FerriteCoreQuadCacheCapacity.prewarm();
             }
@@ -164,6 +176,19 @@ public final class VHAcceleratorClient {
         }
     }
 
+
+    private static void prewarmDeferredManifests() {
+        if (VHAcceleratorClientConfig.launchValue(
+                VHAcceleratorClientConfig.VALUES.deferItemModelBaking)) {
+            PersistentDeferredTopLevelManifest.prewarm();
+        }
+        if (VHAcceleratorClientConfig.launchValue(
+                VHAcceleratorClientConfig.VALUES.skipBlockStateGraphLoading)
+                && VHAcceleratorClientConfig.launchValue(
+                        VHAcceleratorClientConfig.VALUES.deferBlockStateModelBaking)) {
+            BlockGraphManifest.prewarm();
+        }
+    }
 
     private static void onTagsUpdated(net.minecraftforge.event.TagsUpdatedEvent event) {
         if (event.getUpdateCause()
@@ -231,6 +256,7 @@ public final class VHAcceleratorClient {
         if (event.getScreen() instanceof ConnectScreen) {
             if (VHAcceleratorClientConfig.optimizationsEnabled()) {
                 AdaptiveJeiWorkScheduler.markLoading();
+                SharedWorkers.markLoading();
             }
             ServerTransferTimer.cancelActiveAttempt();
             ServerLoginTimer.markStart();
@@ -239,6 +265,7 @@ public final class VHAcceleratorClient {
                 && !ServerTransferTimer.isActive()) {
             if (VHAcceleratorClientConfig.optimizationsEnabled()) {
                 AdaptiveJeiWorkScheduler.markLoading();
+                SharedWorkers.markLoading();
             }
             ServerTransferTimer.markStart("receiving-level screen");
         }
@@ -347,6 +374,11 @@ public final class VHAcceleratorClient {
             return;
         }
 
+        StartupCacheRecoveryLatch.shared().markLaunchComplete();
+        // The launch reload is over, so an untaken manifest will never be used.
+        PersistentDeferredTopLevelManifest.releasePrewarm();
+        BlockGraphManifest.releasePrewarm();
+
         int[] brandingLines = {0};
         BrandingControl.forEachLine(
                 true,
@@ -441,6 +473,9 @@ public final class VHAcceleratorClient {
             return;
         }
 
+        // A launch that joins straight away may never draw the title screen.
+        StartupCacheRecoveryLatch.shared().markLaunchComplete();
+        MixinTreeReleaseHook.clientWorldJoined(VHAccelerator.LOGGER);
         if (ServerLoginTimer.markPlayerReady()) {
             return;
         }
@@ -472,6 +507,7 @@ public final class VHAcceleratorClient {
         XaeroOnlineCheckDeferrer.releaseAfterUsableFrame();
         if (VHAcceleratorClientConfig.optimizationsEnabled()) {
             AdaptiveJeiWorkScheduler.markGameplayActive();
+            SharedWorkers.markGameplayActive();
         }
         PostLoginWorkTimer.markFirstPlayableFrame();
         DeferredBlockStateBaking.observePlayableFrame(minecraft.level);

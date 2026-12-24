@@ -334,14 +334,14 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | `/vha server compactPaletteValidation [on\|off\|status]` | **OP 4** | Safe compact block storage | `ON` | Restart server | Guards a memory-saving block storage trick against bad data. |
 | `/vha server modernFixJeiSearchSnapshot [on\|off\|status]` | **OP 4** | Fix JEI search crash | `ON` | Restart server | Client only. Stops a JEI search glitch with ModernFix. |
 | `/vha server modernFixNightConfigWatcherCorrection [on\|off\|status]` | **OP 4** | Fix config file watcher | `ON` | Restart server | Keeps ModernFix's config-reload delay from misbehaving. |
-| `/vha server backgroundWorkerLimit [on\|off\|status]` | **OP 4** | Limit background workers | `ON` | Restart server | Client only. Caps how many background threads Minecraft makes. |
+| `/vha server backgroundWorkerLimit [on\|off\|status]` | **OP 4** | Limit background workers | `ON` | Restart server | Client only; active only with `-Dvhaccelerator.limitBackgroundWorkers=true`. Caps threads to `max(1, processors - 3)`. |
 | `/vha server compactEntityModels [on\|off\|status]` | **OP 4** | Compact mob models | `ON` | Restart server | Client only. Uses less memory for mob and entity models. |
 | `/vha server worldgenMaterialRuleIteration [on\|off\|status]` | **OP 4** | Faster terrain material rules | `ON` | Restart server | Speeds up terrain generation with fewer short-lived objects. |
 | `/vha server worldgenSurfaceRuleIteration [on\|off\|status]` | **OP 4** | Faster surface rules | `ON` | Restart server | Speeds up surface layer generation in new terrain. |
 | `/vha server worldgenNoiseFunctionCache [on\|off\|status]` | **OP 4** | Faster terrain noise lookup | `ON` | Restart server | Speeds up a lookup used when generating terrain. |
 | `/vha server worldgenBiomeSupplierReuse [on\|off\|status]` | **OP 4** | Reuse biome lookups | `ON` | Restart server | Avoids repeating biome lookups during terrain generation. |
 | `/vha server worldgenDirectYConditions [on\|off\|status]` | **OP 4** | Faster height checks | `ON` | Restart server | Speeds up height checks used in terrain generation. |
-| `/vha server worldgenDeferredClimateTree [on\|off\|status]` | **OP 4** | Delay climate data setup | `ON` | Restart server | Builds biome climate data only when first needed. |
+| `/vha server worldgenDeferredClimateTree [on\|off\|status]` | **OP 4** | Fast climate data setup | `ON` | Restart server | Builds biome climate lookup trees eagerly with lower allocation. |
 | `/vha server earlyStructureLocationRejection [on\|off\|status]` | **OP 4** | Faster structure finding | `ON` | Restart server | Rejects impossible structure spots earlier. |
 | `/vha server compactObjectHolderThrowables [on\|off\|status]` | **OP 4** | Free registry debug data | `ON` | Restart server | Releases leftover debugging data from mod loading. |
 | `/vha server removeRedundantObjectHolderCallbacks [on\|off\|status]` | **OP 4** | Redundant holder cleanup | `ON` | Restart server | Removes unneeded Forge callbacks after mods load. |

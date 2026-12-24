@@ -102,6 +102,8 @@ public final class GateFacts {
     final boolean vaultCascadeScan;
     final boolean vaultEventDispatchCopies;
     final boolean vaultEmptyItemStackFixed;
+    final boolean vaultOffThreadDisconnectFixed;
+    final boolean vaultChallengeControllerFixed;
     final boolean xaeroMinimapCompatible;
     final boolean xaeroWorldMapCompatible;
     final boolean xaeroMinimapLoaded;
@@ -237,6 +239,8 @@ public final class GateFacts {
         this.vaultCascadeScan = builder.vaultCascadeScan;
         this.vaultEventDispatchCopies = builder.vaultEventDispatchCopies;
         this.vaultEmptyItemStackFixed = builder.vaultEmptyItemStackFixed;
+        this.vaultOffThreadDisconnectFixed = builder.vaultOffThreadDisconnectFixed;
+        this.vaultChallengeControllerFixed = builder.vaultChallengeControllerFixed;
         this.xaeroMinimapCompatible = builder.xaeroMinimapCompatible;
         this.xaeroWorldMapCompatible = builder.xaeroWorldMapCompatible;
         this.xaeroMinimapLoaded = builder.xaeroMinimapLoaded;

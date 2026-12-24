@@ -2,6 +2,7 @@ package dev.hoyin1600p.vhaccelerator.client.cache.persist;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import dev.hoyin1600p.vhaccelerator.client.VHAcceleratorClientConfig;
+import dev.hoyin1600p.vhaccelerator.client.cache.StartupCacheRecoveryLatch;
 import dev.hoyin1600p.vhaccelerator.client.cache.fingerprint.ClientAssetFingerprint;
 import dev.hoyin1600p.vhaccelerator.client.profiling.LaunchTimer;
 import dev.hoyin1600p.vhaccelerator.concurrent.SharedWorkers;
@@ -136,15 +137,19 @@ public final class PersistentBlockStateJsonCache {
     }
 
     private static CachedFile read() {
-        if (!Files.isRegularFile(CACHE_FILE)) {
+        if (StartupCacheRecoveryLatch.inRecoveryMode() || !Files.isRegularFile(CACHE_FILE)) {
             return null;
         }
         long started = System.nanoTime();
         try (DataInputStream input = new DataInputStream(
-                new GZIPInputStream(
-                        new BufferedInputStream(
-                                Files.newInputStream(CACHE_FILE)
-                        )
+                new BufferedInputStream(
+                        new GZIPInputStream(
+                                new BufferedInputStream(
+                                        Files.newInputStream(CACHE_FILE)
+                                ),
+                                8_192
+                        ),
+                        65_536
                 )
         )) {
             if (input.readInt() != MAGIC

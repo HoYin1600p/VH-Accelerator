@@ -246,7 +246,7 @@ public enum BackportFeature {
     WORLDGEN_DEFERRED_CLIMATE_TREE(
             "worldgen_deferred_climate_tree",
             "worldgenDeferredClimateTree",
-            "Deferred world-generation climate tree",
+            "Fast eager world-generation climate tree",
             BackportSide.COMMON,
             true,
             true,

@@ -19,6 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * before {@link ChallengeData#onServerStart} attaches them, refuses to add new managers to
  * inactive/deleting worlds, and exposes the {@code managers} map through the non-mixin
  * {@link ChallengeDataManagersAccess} duck interface.
+ *
+ * <p>{@link ChallengeDataServerStartGuardMixin} owns the {@code onServerStart}
+ * {@code Map.forEach} redirect.</p>
  */
 @Mixin(value = ChallengeData.class, remap = false)
 public abstract class ChallengeDataUnloadGuardMixin implements ChallengeDataManagersAccess {

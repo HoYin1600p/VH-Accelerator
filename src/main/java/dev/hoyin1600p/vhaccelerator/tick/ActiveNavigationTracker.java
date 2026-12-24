@@ -8,5 +8,6 @@ public interface ActiveNavigationTracker {
 
     void vha$onMobTrackingEnd(Mob mob);
 
-    void vha$setMobNavigationActive(Mob mob, boolean active);
+    /** Returns whether the navigation is now held as active; false for untracked mobs. */
+    boolean vha$reportNavigation(Mob mob, TrackableNavigation navigation, boolean active);
 }

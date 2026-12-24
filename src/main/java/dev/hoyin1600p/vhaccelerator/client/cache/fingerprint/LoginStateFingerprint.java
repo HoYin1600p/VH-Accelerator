@@ -96,7 +96,8 @@ public final class LoginStateFingerprint {
                     .map(mod -> "mod=" + mod.getModId() + "@" + mod.getVersion())
                     .forEach(inputs::add);
             ForgeRegistries.ITEMS.getKeys().stream()
-                    .sorted(Comparator.comparing(Object::toString))
+                    .map(Object::toString)
+                    .sorted()
                     .map(key -> "item=" + key)
                     .forEach(inputs::add);
 
@@ -133,9 +134,9 @@ public final class LoginStateFingerprint {
         try {
             // Recipes are independent; entries keep packet order either way.
             List<CanonicalRecipeSemantics.Entry> semanticEntries =
-                    packet.getRecipes().parallelStream()
+                    SharedWorkers.invoke(() -> SharedWorkers.stream(packet.getRecipes())
                             .map(LoginStateFingerprint::semanticEntry)
-                            .toList();
+                            .toList());
             String[] digests = CanonicalRecipeSemantics.digestPair(semanticEntries);
             structuralRecipePayload = digests[1];
             if (dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig.debugDiagnosticsEnabled()) {

@@ -19,7 +19,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(value = ModelBakery.class, priority = 1_500)
+// Must stay below the priority of the mixins that await these futures, so its HEAD hook runs first.
+@Mixin(value = ModelBakery.class, priority = 400)
 public abstract class ModelBakeryPreparationStartMixin
         implements ModelPreparationWorkHolder {
     @Shadow

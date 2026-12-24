@@ -48,12 +48,16 @@ class VaultVersionTest {
         assertTrue(remasteredNoBuild.hasCachedEventListeners());
         assertTrue(remasteredNoBuild.hasModifierStackIndex(false));
         assertTrue(remasteredNoBuild.hasEmptyItemStackEntityFix());
+        assertFalse(remasteredNoBuild.hasOffThreadDisconnectFix());
+        assertFalse(remasteredNoBuild.hasChallengeControllerInitFix());
         assertFalse(remasteredNoBuild.mayShipDeadVaults());
 
         VaultVersion originalNoBuild = VaultVersion.parse("1.18.2-3.22.2").orElseThrow();
         assertTrue(originalNoBuild.hasCachedEventListeners());
         assertTrue(originalNoBuild.hasModifierStackIndex(false));
         assertTrue(originalNoBuild.hasEmptyItemStackEntityFix());
+        assertFalse(originalNoBuild.hasOffThreadDisconnectFix());
+        assertFalse(originalNoBuild.hasChallengeControllerInitFix());
         assertFalse(originalNoBuild.mayShipDeadVaults());
 
         // Same patch without build number does not claim a build-gated fix.
@@ -61,6 +65,18 @@ class VaultVersionTest {
         assertTrue(remastered2201NoBuild.hasCachedEventListeners());
         assertFalse(remastered2201NoBuild.hasModifierStackIndex(false));
         assertFalse(remastered2201NoBuild.hasEmptyItemStackEntityFix());
+
+        VaultVersion remastered2203NoBuild = VaultVersion.parse("1.18.2-22.0.3-remastered").orElseThrow();
+        assertFalse(remastered2203NoBuild.hasOffThreadDisconnectFix());
+        assertFalse(remastered2203NoBuild.hasChallengeControllerInitFix());
+
+        VaultVersion remastered2204NoBuild = VaultVersion.parse("1.18.2-22.0.4-remastered").orElseThrow();
+        assertTrue(remastered2204NoBuild.hasOffThreadDisconnectFix());
+        assertTrue(remastered2204NoBuild.hasChallengeControllerInitFix());
+
+        VaultVersion original3224NoBuild = VaultVersion.parse("1.18.2-3.22.4").orElseThrow();
+        assertTrue(original3224NoBuild.hasOffThreadDisconnectFix());
+        assertTrue(original3224NoBuild.hasChallengeControllerInitFix());
     }
 
     @Test
@@ -83,6 +99,8 @@ class VaultVersionTest {
         assertFalse(custom.hasCachedEventListeners());
         assertFalse(custom.hasModifierStackIndex(true));
         assertFalse(custom.hasEmptyItemStackEntityFix());
+        assertFalse(custom.hasOffThreadDisconnectFix());
+        assertFalse(custom.hasChallengeControllerInitFix());
         assertFalse(custom.mayShipDeadVaults());
     }
 }

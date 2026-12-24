@@ -6,10 +6,12 @@
  * Upstream source: src/main/java/org/embeddedt/modernfix/forge/load/ModFileScanDataCompactor.java
  * Upstream commit: a70f76a34dae74d033e486775bf4a2fec13219c3
  * Earlier upstream commits: a30dd08cd1e4e4b03f5001533b31c944875e82c7, 4dcdf09a0153968faa60a9e0c4bcda759ed3ba44
+ * Later upstream commit: 41cbbbed047d2007376d36249868afbf37c6d27a
  * Original copyright: Copyright (c) 2026 embeddedt and ModernFix contributors
  * VH Accelerator modifications: Copyright (C) 2026 HoYin1600p
  * Modified: 2026-08-29; added fail-closed field discovery, statistics, test seams,
  * and deferred execution after all Forge load-complete listeners.
+ * Modified: 2026-12-22; annotation value lists are copied instead of trimmed in place.
  */
 package dev.hoyin1600p.vhaccelerator.backport.modernfix.load;
 
@@ -236,8 +238,9 @@ public final class ModFileScanDataCompactor {
                 entry -> {
                     Object value = entry.getValue();
                     if (value instanceof ArrayList<?> list) {
-                        // Some mods depend on Forge retaining ArrayList here.
-                        list.trimToSize();
+                        // Some mods depend on Forge retaining ArrayList here. Copy rather than
+                        // trim: another thread may be iterating the original.
+                        return new ArrayList<>(list);
                     }
                     return value;
                 }

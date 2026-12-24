@@ -134,6 +134,41 @@ final class ModPresence {
     }
 
     /**
+     * Vault 22.0.3-remastered.7297+ and 3.22.3.7297+ ship their own {@code @Redirect} on
+     * {@code ServerGamePacketListenerImpl.disconnect} ({@code MixinServerPlayNetHandler}).
+     * Detected from Forge's mod metadata without reading class files.
+     */
+    static boolean vaultOffThreadDisconnectFixed(LoadingModList modList) {
+        return offThreadDisconnectFixed(VaultVersion.fromLoadingModList(modList));
+    }
+
+    static boolean offThreadDisconnectFixed(String version) {
+        return offThreadDisconnectFixed(VaultVersion.parse(version));
+    }
+
+    private static boolean offThreadDisconnectFixed(Optional<VaultVersion> version) {
+        return version.map(VaultVersion::hasOffThreadDisconnectFix).orElse(false);
+    }
+
+    /**
+     * Vault 22.0.3-remastered.7297+ and 3.22.3.7297+ initialize {@code uuid}/{@code curses} in
+     * {@code ChallengeControllerBlockEntity.<init>} and guard null {@code zone} via
+     * {@code EliteControllerBlockEntity#hasChallengeManager}. Detected from Forge's mod metadata
+     * without reading class files.
+     */
+    static boolean vaultChallengeControllerFixed(LoadingModList modList) {
+        return challengeControllerFixed(VaultVersion.fromLoadingModList(modList));
+    }
+
+    static boolean challengeControllerFixed(String version) {
+        return challengeControllerFixed(VaultVersion.parse(version));
+    }
+
+    private static boolean challengeControllerFixed(Optional<VaultVersion> version) {
+        return version.map(VaultVersion::hasChallengeControllerInitFix).orElse(false);
+    }
+
+    /**
      * Official VH3 (3.21.5/3.21.6, 3.22.x+) and Remastered (20.0.x+, 22.0.x+) builds never ship a
      * {@code DeadVaults} class; custom 3.21.62+ forks (or unparseable builds) retain the resource
      * presence check.

@@ -1,6 +1,7 @@
 package dev.hoyin1600p.vhaccelerator.client.cache.persist;
 
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
+import dev.hoyin1600p.vhaccelerator.client.cache.StartupCacheRecoveryLatch;
 import dev.hoyin1600p.vhaccelerator.concurrent.SharedWorkers;
 import dev.hoyin1600p.vhaccelerator.util.AtomicFiles;
 import dev.hoyin1600p.vhaccelerator.util.Digests;
@@ -55,6 +56,7 @@ public final class PersistentDeferredTopLevelManifest {
             "minecraft:textures/atlas/blocks.png";
     public static final String MISSING_TEXTURE = "minecraft:missingno";
     public static final String INVENTORY_SUFFIX = "#inventory";
+    private static CompletableFuture<Manifest> prewarmed;
 
     private PersistentDeferredTopLevelManifest() {
     }
@@ -362,8 +364,29 @@ public final class PersistentDeferredTopLevelManifest {
         );
     }
 
+    /** Starts the launch read early; the next {@link #readAsync} takes it. */
+    public static synchronized void prewarm() {
+        if (prewarmed == null) {
+            prewarmed = startRead();
+        }
+    }
+
+    /** Drops a prewarmed read that nothing took or that is now out of date. */
+    public static synchronized void releasePrewarm() {
+        prewarmed = null;
+    }
+
     /** Reads the persisted manifest off the loading thread. */
-    public static CompletableFuture<Manifest> readAsync() {
+    public static synchronized CompletableFuture<Manifest> readAsync() {
+        CompletableFuture<Manifest> ready = prewarmed;
+        prewarmed = null;
+        return ready != null ? ready : startRead();
+    }
+
+    private static CompletableFuture<Manifest> startRead() {
+        if (StartupCacheRecoveryLatch.inRecoveryMode()) {
+            return CompletableFuture.completedFuture(null);
+        }
         return CompletableFuture.supplyAsync(
                 PersistentDeferredTopLevelManifest::readFile,
                 SharedWorkers.io()
@@ -371,6 +394,7 @@ public final class PersistentDeferredTopLevelManifest {
     }
 
     public static void writeAsync(Manifest manifest) {
+        releasePrewarm();
         CompletableFuture.runAsync(
                 () -> writeFile(manifest),
                 SharedWorkers.io()
@@ -394,8 +418,12 @@ public final class PersistentDeferredTopLevelManifest {
             if (Files.size(file) > MAX_FILE_BYTES) {
                 throw new IOException("Manifest file is too large");
             }
-            try (InputStream input = new GZIPInputStream(
-                    new BufferedInputStream(Files.newInputStream(file))
+            try (InputStream input = new BufferedInputStream(
+                    new GZIPInputStream(
+                            new BufferedInputStream(Files.newInputStream(file)),
+                            8_192
+                    ),
+                    65_536
             )) {
                 return read(input);
             }

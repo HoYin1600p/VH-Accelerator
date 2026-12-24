@@ -64,9 +64,11 @@ class VaultLootCdfLazyGateTest {
         }
         assertEquals(2, accepted);
         assertEquals("1.18.2-3.21.6.6884", VaultLootCdfLayouts.SUPPORTED_VERSION_6884);
-        assertEquals(List.of(VaultLootCdfLayouts.SUPPORTED_VERSION, VaultLootCdfLayouts.SUPPORTED_VERSION_6884),
+        assertEquals(List.of(VaultLootCdfLayouts.SUPPORTED_VERSION, VaultLootCdfLayouts.SUPPORTED_VERSION_6884,
+                VaultLootCdfLayouts.SUPPORTED_VERSION_REMASTERED_6883),
                 VaultLootCdfLayouts.lazyContract().get("supportedVersions"));
-        assertEquals(List.of(VaultLootCdfLayouts.SUPPORTED_VERSION, VaultLootCdfLayouts.SUPPORTED_VERSION_6884),
+        assertEquals(List.of(VaultLootCdfLayouts.SUPPORTED_VERSION, VaultLootCdfLayouts.SUPPORTED_VERSION_6884,
+                VaultLootCdfLayouts.SUPPORTED_VERSION_REMASTERED_6883),
                 VaultLootCdfLayouts.contract().get("supportedVersions"));
     }
 

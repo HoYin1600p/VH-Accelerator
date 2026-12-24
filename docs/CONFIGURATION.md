@@ -5,6 +5,25 @@ VH Accelerator uses one common Forge config and one physical-client config:
 - `config/vhaccelerator-common.toml`
 - `config/vhaccelerator-client.toml`
 
+## Opt-in JVM flags (`1.5.0-perf`, all default `false`)
+
+Experimental and architectural optimizations ship disabled unless explicitly
+opted in with a `-D` JVM flag (and are bypassed in Compare Mode where noted):
+
+| Flag | Default | Effect |
+| --- | --- | --- |
+| `-Dvhaccelerator.dynamicDfuBlast=true` | `false` | Clears idle DataFixerUpper rewrite caches after 5 minutes on Java 17 (no `Unsafe`). |
+| `-Dvhaccelerator.nbtStringDedup=true` | `false` | Bounded (16,384 entries, ≤64 chars) clean-room `StringTag` dedup (no `String.intern()`). |
+| `-Dvhaccelerator.clientMixinTreeRelease=true` | `false` | Releases Mixin class trees on the client once after first world join. |
+| `-Dvhaccelerator.fastLanguageReload=true` | `false` | Reloads only `LanguageManager` when switching languages. |
+| `-Dvhaccelerator.lastRecipeCache=true` | `false` | Opt-in last-recipe cache for crafting grids and furnaces (yields to FastWorkbench, FastFurnace, FastSuite, Polymorph). |
+| `-Dvhaccelerator.indexInventoryTrigger=true` | `false` | Item-indexed `InventoryChangeTrigger` matching. |
+| `-Dvhaccelerator.deferWaterMediaStart=true` | `false` | Runs `WaterMedia.start()` on a background daemon thread. |
+| `-Dvhaccelerator.suppressDhExplicitGc=true` | `false` | Redirects Distant Horizons `SharedApi` `System.gc()` calls to a no-op. |
+| `-Dvhaccelerator.limitBackgroundWorkers=true` | `false` | Caps Minecraft background worker threads to `max(1, processors - 3)`. |
+| `-Dvhaccelerator.asyncLogWrapper=true` | `false` | Wraps stock Log4j2 file appenders in a bounded non-blocking `AsyncAppender` with crash flush (no Disruptor shading). |
+| `-Dvhaccelerator.nettyFlushConsolidation=true` | `false` | Adds Netty's `FlushConsolidationHandler(256, true)` (yields to Krypton, Krypton Reforged, Pluto, Connectivity, Ambassador). |
+
 Commands save their common diagnostic setting immediately. Other file edits
 should be made while the game is stopped, followed by a restart.
 
@@ -148,8 +167,8 @@ settings is shortened.
 | Common config setting | Default | Effect |
 | --- | --- | --- |
 | `compatibility.fixBuddingCrystalChunkLoad` | `true` | Schedules Vault Hunters' first budding crystal growth one game tick after loading and skips neighbours in unloaded chunks, preventing synchronous chunk loads during chunk loading. |
-| `compatibility.fixVaultChallengeUnloadHang` | `true` | Purges orphaned Vault Hunters challenge managers for missing or deleting Vaults on server start, detaches active challenge managers on `WorldEvent.Unload` before `VirtualWorld.close()`, and guards `ChallengeManager` ticks against unloaded/deleting/closed worlds so `ServerChunkCache.getChunk` cannot deadlock in `managedBlock`. |
-| `compatibility.fixVaultChallengeControllerNpe` | `true` | Initializes missing UUIDs and curse lists on Vault Hunters challenge controllers, guards `ChallengeData` lookups and mutations against `null` UUID keys, guards `EliteControllerBlockEntity` against `null` zones, and upgrades `ChallengeData`'s manager map to `ConcurrentHashMap` on older Vault builds where parallel `VirtualWorld` ticks otherwise race on an unsynchronized `HashMap`. |
+| `compatibility.fixVaultChallengeUnloadHang` | `true` | Purges orphaned Vault Hunters challenge managers for missing or deleting Vaults on server start, guards `onServerStart` attaches against missing/inactive/deleting worlds and halting servers, detaches active challenge managers on `WorldEvent.Unload` before `VirtualWorld.close()`, releases their listeners on `ServerStoppedEvent` without deleting live rooms, guards `ChallengeManager` ticks against unloaded/deleting/closed worlds so `ServerChunkCache.getChunk` cannot deadlock in `managedBlock`, and guards delayed challenge animation and raid hatch tasks. |
+| `compatibility.fixVaultChallengeControllerNpe` | `true` | Initializes missing UUIDs and curse lists on Vault Hunters challenge controllers, guards `ChallengeData` lookups and mutations against `null` UUID keys, guards `EliteControllerBlockEntity` against `null` zones, and upgrades `ChallengeData`'s manager map to `ConcurrentHashMap` on older Vault builds where parallel `VirtualWorld` ticks otherwise race on an unsynchronized `HashMap`. On Vault `22.0.3-remastered.7297+` / `3.22.3.7297+`, the controller initialization and Elite null-zone fixes yield automatically to Vault's native ones, while the `ChallengeData` null-key guards stay active. |
 
 Applies on dedicated servers and in singleplayer. The setting is read live;
 no restart is required. It remains active in Compare Mode and with common

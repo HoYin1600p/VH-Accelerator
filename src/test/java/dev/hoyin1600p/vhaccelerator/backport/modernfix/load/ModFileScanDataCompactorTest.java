@@ -2,6 +2,7 @@ package dev.hoyin1600p.vhaccelerator.backport.modernfix.load;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -62,9 +63,11 @@ final class ModFileScanDataCompactorTest {
                 data.getAnnotations().iterator().next();
         ModFileScanData.ClassData classData = data.getClasses().iterator().next();
         assertSame(annotation.clazz(), classData.clazz());
-        assertSame(mutableValues, annotation.annotationData().get("value"));
+        assertNotSame(mutableValues, annotation.annotationData().get("value"));
+        assertEquals(mutableValues, annotation.annotationData().get("value"));
         mutableValues.add("three");
         assertEquals(3, mutableValues.size());
+        assertEquals(2, ((List<?>) annotation.annotationData().get("value")).size());
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> annotation.annotationData().put("other", "value")

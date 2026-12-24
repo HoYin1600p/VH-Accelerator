@@ -1,6 +1,8 @@
 package dev.hoyin1600p.vhaccelerator.mixinmemory;
 
+import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.api.distmarker.Dist;
@@ -12,13 +14,31 @@ import org.spongepowered.asm.service.MixinService;
 /**
  * Runs {@link MixinTreeReleaser} on a dedicated server when the server has started, and once more five
  * minutes later for the targets that loaded in between. Off unless {@code releaseMixinClassTrees} is on.
+ * A client sweeps once, on its first world join, only with {@code -Dvhaccelerator.clientMixinTreeRelease=true}.
  */
 public final class MixinTreeReleaseHook {
     static final int LATE_SWEEP_TICKS = 6000;
+    static final String CLIENT_PROPERTY = "vhaccelerator.clientMixinTreeRelease";
 
     private static final LateSweepSchedule SCHEDULE = new LateSweepSchedule(LATE_SWEEP_TICKS);
+    private static final AtomicBoolean CLIENT_SWEPT = new AtomicBoolean();
 
     private MixinTreeReleaseHook() {
+    }
+
+    public static boolean clientMixinTreeReleaseEnabled() {
+        return Boolean.getBoolean(CLIENT_PROPERTY);
+    }
+
+    /** Safe to call on every world join; does nothing unless opted in, and sweeps at most once. */
+    public static void clientWorldJoined(Logger logger) {
+        if (!clientMixinTreeReleaseEnabled()
+                || BootstrapCompareMode.enabled()
+                || FMLEnvironment.dist != Dist.CLIENT
+                || !CLIENT_SWEPT.compareAndSet(false, true)) {
+            return;
+        }
+        sweep(logger, "after first world join");
     }
 
     public static void serverStarted(Logger logger) {

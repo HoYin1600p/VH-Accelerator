@@ -31,36 +31,10 @@ public abstract class PathNavigationActiveTrackingMixin implements TrackableNavi
     protected Path path;
 
     @Unique
-    @Nullable
-    private ActiveNavigationTracker vha$tracker;
-
-    @Unique
     private boolean vha$markedActive;
 
     @Unique
     private byte vha$alwaysActiveState; // 0 = unknown, 1 = false, 2 = true
-
-    @Override
-    public void vha$onMobRegistered(ActiveNavigationTracker tracker) {
-        this.vha$tracker = tracker;
-        boolean active = this.vha$shouldTrackAsActive();
-        this.vha$markedActive = active;
-        if (active) {
-            tracker.vha$setMobNavigationActive(this.mob, true);
-        }
-    }
-
-    @Override
-    public void vha$onMobUnregistered() {
-        ActiveNavigationTracker tracker = this.vha$tracker;
-        this.vha$tracker = null;
-        if (this.vha$markedActive && tracker != null) {
-            this.vha$markedActive = false;
-            tracker.vha$setMobNavigationActive(this.mob, false);
-        } else {
-            this.vha$markedActive = false;
-        }
-    }
 
     @Override
     public boolean vha$shouldTrackAsActive() {
@@ -76,16 +50,13 @@ public abstract class PathNavigationActiveTrackingMixin implements TrackableNavi
         return current != null && !current.isDone() && current.getNodeCount() != 0;
     }
 
-    @Unique
-    private void vha$syncActiveState() {
-        ActiveNavigationTracker tracker = this.vha$tracker;
-        if (tracker == null) {
-            return;
-        }
+    @Override
+    public void vha$syncActiveState() {
         boolean active = this.vha$shouldTrackAsActive();
-        if (active != this.vha$markedActive) {
-            this.vha$markedActive = active;
-            tracker.vha$setMobNavigationActive(this.mob, active);
+        // Active navigations report every time so a mob that was untracked and re-tracked recovers.
+        if ((active || this.vha$markedActive)
+                && this.mob.level instanceof ActiveNavigationTracker tracker) {
+            this.vha$markedActive = tracker.vha$reportNavigation(this.mob, this, active);
         }
     }
 

@@ -95,6 +95,7 @@ public final class PackIndexBench {
             sampler.start();
         }
         for (int round = 1; round <= rounds; round++) {
+            ImmutablePathPackIndex.resetSharedStateForTesting();
             List<Pack> packs = new ArrayList<>();
             for (Path root : roots) {
                 ImmutablePathPackIndex index = index(root);

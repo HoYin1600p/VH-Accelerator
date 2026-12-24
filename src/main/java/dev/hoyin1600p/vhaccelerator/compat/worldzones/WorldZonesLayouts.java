@@ -7,7 +7,9 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+import org.apache.logging.log4j.LogManager;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
@@ -26,13 +28,28 @@ public final class WorldZonesLayouts {
             "iskallia/vault/core/world/storage/WorldZone", "44668b1c53edcdf7e740849c1465ee638e0e4bf826c69ed33eaaffcb2eb57458",
             "iskallia/vault/core/world/storage/BlockCuboid", "86d7ffdb7214b6bf9047e142b9a16819624197c18084305bcf4e623e1f66f78c",
             "iskallia/vault/world/data/WorldZonesData", "76f4775ddbd077bf50bcc512161546b8d6167567c06a0a4e8a43ccf019ee2337");
+    private static final List<String> SUPPORTED_VERSIONS = List.of(
+            "1.18.2-3.21.62", "1.18.2-3.21.6.6884", "1.18.2-20.0.3-remastered.6883");
+    private static final AtomicBoolean REFUSAL_LOGGED = new AtomicBoolean();
     private static volatile Map<String, String> reviewedMethods = Map.of();
     private static volatile List<String> reviewedFields = List.of();
     private static volatile String reviewedHeader = "";
     private WorldZonesLayouts() { }
 
+    /** Callers ask only while the setting is enabled, so a version refusal is worth one line. */
+    public static void logRefusalOnce(String version) {
+        if (REFUSAL_LOGGED.compareAndSet(false, true)) {
+            LogManager.getLogger("VH Accelerator").info(
+                    "compactWorldZonesMemberships is not applied: the_vault {} is not a reviewed version", version);
+        }
+    }
+
     public static boolean supports(String version, Function<String, byte[]> bytes) {
-        if (!Set.of("1.18.2-3.21.62", "1.18.2-3.21.6.6884").contains(version == null ? "" : version)) return false;
+        if (version == null) return false;
+        if (!SUPPORTED_VERSIONS.contains(version)) {
+            logRefusalOnce(version);
+            return false;
+        }
         try {
             byte[] target = null;
             for (var entry : HASHES.entrySet()) {
@@ -181,7 +198,7 @@ public final class WorldZonesLayouts {
         return null;
     }
     public static Map<String, Object> contract() {
-        return Map.of("contractVersion", 1, "modId", "the_vault", "supportedVersions", List.of("1.18.2-3.21.62", "1.18.2-3.21.6.6884"),
+        return Map.of("contractVersion", 1, "modId", "the_vault", "supportedVersions", SUPPORTED_VERSIONS,
                 "setting", "compatibility.compactWorldZonesMemberships", "settingDefault", true,
                 "sides", List.of("DEDICATED_SERVER"), "selection", "exact archive class hashes, dedicated, common master, setting enabled, Compare Mode off",
                 "activation", "both load RETURN calls and unchanged original bodies/fields; private default singleton state only",

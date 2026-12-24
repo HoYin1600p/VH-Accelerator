@@ -1,5 +1,6 @@
 package dev.hoyin1600p.vhaccelerator.client.cache.fingerprint;
 
+import dev.hoyin1600p.vhaccelerator.concurrent.SharedWorkers;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -46,7 +47,7 @@ final class TagDependentFingerprint {
             return;
         }
         Supplier<String> source = recipes;
-        pending = CompletableFuture.supplyAsync(source::get);
+        pending = CompletableFuture.supplyAsync(source::get, SharedWorkers.compute());
     }
 
     /** Call from the recipe lifecycle after tag application, never packet HEAD. */
