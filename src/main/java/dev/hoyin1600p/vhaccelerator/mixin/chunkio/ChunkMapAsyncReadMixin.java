@@ -48,12 +48,16 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  *   and reads synchronously as before.</li>
  * </ul>
  *
- * <p>Ordering against writes is unchanged: {@code loadAsync} runs on the IO
- * worker's single mailbox behind any store already queued for the position
- * and answers from a pending write when one exists, which is the same path
- * the blocking {@code load} used. The prefetched result is stored just
- * before the lambda runs and consumed inside it on the server thread, so
- * concurrent loads of different chunks never share it.</p>
+ * <p>Mailbox ordering against writes is unchanged: {@code loadAsync} runs on
+ * the IO worker's single mailbox behind any store already queued for the
+ * position. Vanilla {@code IOWorker.loadAsync} returns the live queued
+ * {@code CompoundTag} without copying, and deferring deserialization widens
+ * the overlap with background serialization; the always-on
+ * {@code IOWorkerPendingWriteCopyMixin} isolates pending-write reads with an
+ * eager deep copy inside the mailbox before {@code tellStorePending()} runs.
+ * The prefetched result is stored just before the lambda runs and consumed
+ * inside it on the server thread, so concurrent loads of different chunks
+ * never share it.</p>
  */
 @Mixin(ChunkMap.class)
 public abstract class ChunkMapAsyncReadMixin {

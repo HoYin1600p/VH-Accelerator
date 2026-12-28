@@ -35,10 +35,11 @@ import org.objectweb.asm.tree.MethodNode;
  */
 class MixinHandlerModifierScanTest {
     private static final String PREFIX = "Lorg/spongepowered/asm/mixin/injection/";
+    private static final String MODIFY_ARGS = PREFIX + "ModifyArgs;";
     /** 2: static modifier must equal the target's (Redirect); 1: same, reported as a note only; 0: only instance-on-static fails. */
     private static final Map<String, Integer> HANDLERS = Map.of(
             PREFIX + "Inject;", 0, PREFIX + "Redirect;", 2, PREFIX + "ModifyVariable;", 1,
-            PREFIX + "ModifyArg;", 1, PREFIX + "ModifyArgs;", 1, PREFIX + "ModifyConstant;", 1,
+            PREFIX + "ModifyArg;", 1, MODIFY_ARGS, 1, PREFIX + "ModifyConstant;", 1,
             "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;", 0,
             "Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;", 0,
             "Lcom/llamalad7/mixinextras/injector/WrapWithCondition;", 0);
@@ -205,6 +206,26 @@ class MixinHandlerModifierScanTest {
         assertNotNull(CompatMixinGroups.class);
     }
 
+    @Test
+    void modifyArgsIsRejectedBecauseForge1182Mixin085CannotLoadSyntheticArgsClasses() {
+        ClassNode target = new ClassNode();
+        target.name = "example/Target";
+        target.methods.add(new MethodNode(Opcodes.ACC_PUBLIC, "run", "()V", null, null));
+        ClassNode mixin = new ClassNode();
+        mixin.name = "example/BadModifyArgsMixin";
+        AnnotationNode mixinAnnotation = new AnnotationNode("Lorg/spongepowered/asm/mixin/Mixin;");
+        mixinAnnotation.values = List.of("value", List.of(Type.getObjectType("example/Target")));
+        mixin.invisibleAnnotations = List.of(mixinAnnotation);
+        MethodNode handler = new MethodNode(Opcodes.ACC_PRIVATE, "h", "()V", null, null);
+        AnnotationNode modifyArgs = new AnnotationNode(MODIFY_ARGS);
+        modifyArgs.values = List.of("method", List.of("run"));
+        handler.visibleAnnotations = List.of(modifyArgs);
+        mixin.methods.add(handler);
+        Scan scan = scan(mixin, name -> target, null);
+        assertEquals(1, scan.violations().size(), scan.violations().toString());
+        assertTrue(scan.violations().get(0).reason().contains("Args$N"));
+    }
+
     static Scan scan(ClassNode mixin, Function<String, ClassNode> classes, JsonObject refmap) {
         return scan(mixin, classes, name -> List.of(), refmap);
     }
@@ -242,6 +263,19 @@ class MixinHandlerModifierScanTest {
             for (AnnotationNode annotation : all) {
                 Integer level = HANDLERS.get(annotation.desc);
                 if (level == null) continue;
+                String kind = annotation.desc.substring(annotation.desc.lastIndexOf('/') + 1, annotation.desc.length() - 1);
+                if (MODIFY_ARGS.equals(annotation.desc)) {
+                    violations.add(new Finding(
+                            mixin.name,
+                            handler.name,
+                            kind,
+                            String.join(",", targetNames),
+                            "@ModifyArgs generates org.spongepowered.asm.synthetic.args.Args$N which "
+                                    + "cannot load on Forge 1.18.2 (Mixin 0.8.5 / SecureJarHandler 1.0.8); "
+                                    + "use @Redirect instead"
+                    ));
+                    continue;
+                }
                 List<String> selectors = new ArrayList<>();
                 if (annotation.values != null) {
                     for (int i = 0; i + 1 < annotation.values.size(); i += 2) {
@@ -250,7 +284,6 @@ class MixinHandlerModifierScanTest {
                         }
                     }
                 }
-                String kind = annotation.desc.substring(annotation.desc.lastIndexOf('/') + 1, annotation.desc.length() - 1);
                 boolean handlerStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
                 for (String selector : selectors) {
                     String resolved = selector;

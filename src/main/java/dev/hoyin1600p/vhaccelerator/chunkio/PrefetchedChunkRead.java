@@ -1,6 +1,7 @@
 package dev.hoyin1600p.vhaccelerator.chunkio;
 
 import java.io.IOException;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
 import javax.annotation.Nullable;
 import net.minecraft.nbt.CompoundTag;
@@ -13,9 +14,10 @@ import net.minecraft.world.level.ChunkPos;
  * <p>{@link #tagOrThrow()} reproduces what vanilla's blocking
  * {@code IOWorker.load} would have returned or thrown for the same read:
  * the raw tag (or {@code null} for an absent chunk), an {@link IOException}
- * unwrapped from the completion, or a {@link CompletionException} for any
- * other failure. That keeps {@code ChunkMap.scheduleChunkLoad}'s own
- * error handling (log, mark replaceable, empty proto chunk) unchanged.</p>
+ * unwrapped from the completion, a direct {@link CancellationException}
+ * unchanged, or a {@link CompletionException} for any other failure. That
+ * keeps {@code ChunkMap.scheduleChunkLoad}'s own error handling (log, mark
+ * replaceable, empty proto chunk) unchanged.</p>
  */
 public final class PrefetchedChunkRead {
     private final ChunkPos pos;
@@ -38,6 +40,9 @@ public final class PrefetchedChunkRead {
     public CompoundTag tagOrThrow() throws IOException {
         if (failure == null) {
             return tag;
+        }
+        if (failure instanceof CancellationException cancelled) {
+            throw cancelled;
         }
         Throwable cause = failure instanceof CompletionException && failure.getCause() != null
                 ? failure.getCause()

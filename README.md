@@ -3,7 +3,7 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.18.2-62b47a)](https://www.minecraft.net/)
 [![Forge](https://img.shields.io/badge/Forge-40.3.11%2B-e04e39)](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.18.2.html)
 [![License](https://img.shields.io/badge/License-LGPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-1.3.5-7b68ee)](docs/releases/1.3.5.md)
+[![Release](https://img.shields.io/badge/Release-1.5.1-7b68ee)](docs/releases/1.5.1.md)
 
 VH Accelerator is a Forge 1.18.2 performance mod for large Vault Hunters
 packs, for clients and dedicated servers. Its tested client paths reduce launch
@@ -56,6 +56,11 @@ target mod and supported class layout are present.
 - A version-guarded Target Dummy startup correction that defers unsafe dispenser
   registration. This correctness fix uses its own restart-only toggle and remains
   active in optimization Compare Mode.
+- Storage data-integrity guards (on supported Forge 40.3.x layouts, independent of
+  `asyncChunkDiskReads` and Compare Mode) that deep-copy pending chunk reads, clone
+  primitive arrays during `IOWorker.scanChunk`, and cancel aborted chunk-buffer
+  commits so failed saves do not overwrite valid `.mca` chunks. Pre-existing
+  truncated chunks require backup recovery.
 - An in-world `/vha reload_jei` recovery command that rebuilds JEI from the
   live synchronized recipe and tag state without disconnecting.
 - Automatic detection of overlapping ModernFix features, so only one mod handles each.
@@ -115,7 +120,7 @@ to supply native models and blockstates through VHA.
 1. Install Minecraft 1.18.2 with Forge 40.3.11 or newer in the 40.x line.
 2. Remove or disable LaunchFaster, Lightspeed, and VHClientOptimize. They
    overlap paths now owned by VH Accelerator.
-3. Place `VH-Accelerator-1.3.5.jar` in the instance's `mods` directory.
+3. Place `VH-Accelerator-1.5.1.jar` in the instance's `mods` directory.
 4. Launch once to create the configuration and validated cache directory.
 5. Keep the default configuration for the first stability test.
 
@@ -270,6 +275,9 @@ Current compatibility details:
 
 | Document | Purpose |
 | --- | --- |
+| [Release notes 1.5.1](docs/releases/1.5.1.md) | Critical hotfix for `IOWorker` pending-write NBT race, `scanChunk` array aliasing, and aborted `.mca` chunk commits (Issue #5) |
+| [Release notes 1.5.0](docs/releases/1.5.0.md) | Startup, JEI, memory, fuel, worldgen & leak optimizations, surgical mod-overlap coordination, Vault 7297+ yield gates, and challenge-room unload hardening |
+| [Release notes 1.4.0](docs/releases/1.4.0.md) | Native Vault-styled settings UI (no Cloth Config), Vault Options badges, preflight cache, Forge-version Vault detection, and render-thread-safe JEI indexing |
 | [Release notes 1.3.5](docs/releases/1.3.5.md) | Critical hotfix for Vault Hunters 3.22.2 / Remastered 4.0.2 legacy spawners turning into `the_vault:error_block` |
 | [Release notes 1.3.4](docs/releases/1.3.4.md) | Vault generation optimization suite, Altar Conduit AE2 leak fix, dead-vault rescue, RS unloaded-chunk/crafting & Quark ordering fixes, off-thread disconnect deadlock fix |
 | [Release notes 1.3.2](docs/releases/1.3.2.md) | Vault Hunters challenge controller null-UUID / null-field crash fix, `ChallengeData` thread safety, and fail-soft Vault Mixin hardening |
