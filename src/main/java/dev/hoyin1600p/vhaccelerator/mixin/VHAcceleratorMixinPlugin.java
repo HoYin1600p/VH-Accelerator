@@ -5,6 +5,7 @@ import dev.hoyin1600p.vhaccelerator.backport.BackportOwnershipRegistry;
 import dev.hoyin1600p.vhaccelerator.backport.BootstrapBackportConfig;
 import dev.hoyin1600p.vhaccelerator.backport.fix.RegistryWriteLayout;
 import dev.hoyin1600p.vhaccelerator.backport.fix.ForgeIntrusiveHolderLayout;
+import dev.hoyin1600p.vhaccelerator.storagefix.StorageFixLayout;
 import dev.hoyin1600p.vhaccelerator.backport.modernfix.config.NightConfigWatcherCorrection;
 import dev.hoyin1600p.vhaccelerator.backport.modernfix.thread.BackgroundWorkerLimit;
 import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode;
@@ -53,6 +54,14 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
 
     private static final String REGISTRY_WRITE_LOCK_PACKAGE =
             "dev.hoyin1600p.vhaccelerator.mixin.fix.registry.";
+    private static final String STORAGE_FIX_PACKAGE =
+            "dev.hoyin1600p.vhaccelerator.mixin.fix.storage.";
+    private static final String IO_WORKER_COPY_MIXIN =
+            STORAGE_FIX_PACKAGE + "IOWorkerPendingWriteCopyMixin";
+    private static final String REGION_STORAGE_ABORT_MIXIN =
+            STORAGE_FIX_PACKAGE + "RegionFileStorageAbortMixin";
+    private static final String REGION_FILE_DISCARD_MIXIN =
+            STORAGE_FIX_PACKAGE + "RegionFileDiscardWriteMixin";
     private static final String OFF_THREAD_DISCONNECT_MIXIN =
             "dev.hoyin1600p.vhaccelerator.mixin.bugfix.OffThreadDisconnectDeadlockMixin";
     private static final String OFF_THREAD_DISCONNECT_HANDLER =
@@ -60,6 +69,8 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
 
     private Boolean registryWriteLayoutSupported;
     private Boolean forgeIntrusiveLayoutSupported;
+    private Boolean ioWorkerLayoutSupported;
+    private Boolean regionAbortLayoutSupported;
     private MixinGateRules rules;
     private CompatMixinGroups compatMixinGroups;
     private boolean discoveryKnown;
@@ -270,6 +281,13 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
             return registryWriteLayoutSupported() && (!mixinClassName.endsWith(".NamespacedHolderHelperWriteLockMixin")
                     || forgeIntrusiveLayoutSupported());
         }
+        if (IO_WORKER_COPY_MIXIN.equals(mixinClassName)) {
+            return ioWorkerLayoutSupported();
+        }
+        if (REGION_STORAGE_ABORT_MIXIN.equals(mixinClassName)
+                || REGION_FILE_DISCARD_MIXIN.equals(mixinClassName)) {
+            return regionAbortLayoutSupported();
+        }
         if (compatMixinGroups == null) {
             compatMixinGroups = new CompatMixinGroups(
                     CompatMixinGroups.readConfiguredMixins(
@@ -311,6 +329,30 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
             if (!problems.isEmpty()) LOGGER.warn("Skipping Forge intrusive-holder write locking: {}", problems);
         }
         return forgeIntrusiveLayoutSupported;
+    }
+
+    private synchronized boolean ioWorkerLayoutSupported() {
+        if (ioWorkerLayoutSupported == null) {
+            List<String> problems = StorageFixLayout.ioWorkerProblems(VHAcceleratorMixinPlugin::findClassNode);
+            ioWorkerLayoutSupported = problems.isEmpty();
+            if (!problems.isEmpty()) {
+                LOGGER.warn("Skipping IOWorker pending-write isolation fix; target shape differs from "
+                        + "reviewed Forge 40.3.x: {}", problems);
+            }
+        }
+        return ioWorkerLayoutSupported;
+    }
+
+    private synchronized boolean regionAbortLayoutSupported() {
+        if (regionAbortLayoutSupported == null) {
+            List<String> problems = StorageFixLayout.regionAbortProblems(VHAcceleratorMixinPlugin::findClassNode);
+            regionAbortLayoutSupported = problems.isEmpty();
+            if (!problems.isEmpty()) {
+                LOGGER.warn("Skipping RegionFile aborted-write commit guard; target shape differs from "
+                        + "reviewed Forge 40.3.x: {}", problems);
+            }
+        }
+        return regionAbortLayoutSupported;
     }
 
     private static ClassNode findClassNodeForPreflight(String internalName) throws Exception {

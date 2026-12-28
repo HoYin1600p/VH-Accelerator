@@ -5,6 +5,21 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-27
+
+Critical storage data-integrity hotfix fixing the `IOWorker` pending-write `CompoundTag` concurrency race (which caused `ConcurrentModificationException`s during chunk saves and truncated `.mca` chunks) and preventing failed chunk serializations from committing partial buffers to disk.
+See [1.5.1 release notes](docs/releases/1.5.1.md).
+
+### Fixed
+
+- **Pending-write chunk NBT isolation (`IOWorkerPendingWriteCopyMixin`, `PendingWriteIsolation`):** Always-on fix on both clients and dedicated servers (independent of `asyncChunkDiskReads`, `enableCommonOptimizations`, and Compare Mode). When `IOWorker.loadAsync(ChunkPos)` hits `pendingWrites`, the returned `CompoundTag` is eagerly deep-copied inside the IO-worker mailbox thread strictly before `tellStorePending()` can begin serializing the queued entry, eliminating the shared-reference race between background `NbtIo.write` and `ChunkStorage.upgradeChunkTag` / later entity or block-entity mutations (including silent root-key loss under Canary's fastutil-backed tags). Disk misses incur zero NBT copy overhead, `null` pending-deletion markers are preserved safely via `Either.mapLeft`, and copy failures log a warning and return the original tag so futures never hang or turn chunks empty.
+- **Aborted chunk write commit guard (`RegionFileStorageAbortMixin`, `RegionFileDiscardWriteMixin`, `RegionFileWriteAbort`):** Always-on companion fix paired through `StorageFixLayout` bytecode preflight. When `NbtIo.write` throws inside `RegionFileStorage.write`, the enclosing stream close still executes so zlib `DeflaterOutputStream` / `GZIPOutputStream` release native compressor memory, while `RegionFile.write(ChunkPos, ByteBuffer)` cancels the commit for that aborted position so the previous valid chunk stays intact in the `.mca` file. The original exception propagates unchanged with exact suppression semantics.
+- **Prefetched read cancellation parity (`PrefetchedChunkRead`):** Direct `CancellationException` instances are now rethrown unchanged to match `CompletableFuture.join()`.
+
+### Changed
+
+- **Documentation clarity:** Clarified in `docs/CONFIGURATION.md`, `docs/COMMANDS.md`, `docs/ARCHITECTURE.md`, and chunk-IO Javadocs that `asyncChunkDiskReads` controls only off-thread scheduling while pending-write isolation and aborted-write commit protection are always enabled.
+
 ## [1.5.0] - 2026-12-24
 
 Major performance, memory, and stability release adding Waves 0–5 startup, JEI, fuel, worldgen, and leak-cleanup optimizations, surgical per-mixin mod-overlap coordination, Vault Hunters `22.0.3-remastered.7297+` / `3.22.3.7297+` native yield gates, and challenge-room unload hardening.

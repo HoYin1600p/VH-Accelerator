@@ -20,6 +20,9 @@ public final class MixinGateRules {
                             && f.vaultHuntersLoaded && f.commonMasterEnabled && f.worldZonesCompaction),
             rule(n -> n.startsWith(dev.hoyin1600p.vhaccelerator.compat.worldzones.WorldZonesLayouts.GROUP + "."),
                     (f, in, n) -> false),
+            // Storage data-integrity fixes: always on for both physical sides, independent of
+            // asyncChunkDiskReads, enableCommonOptimizations, Compare Mode, and mod discovery.
+            rule(contains(".mixin.fix.storage."), (f, in, n) -> Boolean.TRUE),
             // A correctness fix, intentionally independent of optimization Compare Mode.
             rule(endsWith(".compat.targetdummy.TargetDummySetupMixin"),
                     (f, in, n) -> f.targetDummySetupFix),

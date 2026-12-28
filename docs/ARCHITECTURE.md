@@ -19,7 +19,7 @@ explains where things are and which rules keep them stable.
 | `concurrent` | Shared worker pools, worker budgets, network workers, and staged preloading. |
 | `diagnostics` | Pre-game sampling and stack attribution used by debug mode. |
 | `util` | Small helpers for atomic file writes, cache files, digests, path names, and time formatting. |
-| `chunkio`, `shape`, `spawn` | Common-side optimizations for chunk IO, voxel shapes, and spawn lists. |
+| `chunkio`, `storagefix`, `shape`, `spawn` | Common-side chunk IO scheduling, always-on storage safety helpers (`IOWorker` pending-write isolation and aborted-write commit guard), voxel shapes, and spawn lists. |
 | `mixin` | All mixin classes. See below. |
 | `mixin/plugin` | The mixin plugin's gating logic. See below. |
 | `client` | Everything that runs only on the client. See below. |
