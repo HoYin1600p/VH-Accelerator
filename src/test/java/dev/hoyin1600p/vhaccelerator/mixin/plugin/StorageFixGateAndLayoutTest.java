@@ -3,16 +3,23 @@ package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.hoyin1600p.vhaccelerator.backport.BackportFeature;
+import dev.hoyin1600p.vhaccelerator.mixin.VHAcceleratorMixinPlugin;
 import dev.hoyin1600p.vhaccelerator.storagefix.StorageFixLayout;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TryCatchBlockNode;
 
 class StorageFixGateAndLayoutTest {
     private static final String IO_WORKER_COPY =
@@ -57,37 +64,131 @@ class StorageFixGateAndLayoutTest {
     }
 
     @Test
-    void layoutPreflightAcceptsRealForgeClassesAndRejectsAlteredShapes() {
-        Function<String, ClassNode> realLoader = StorageFixGateAndLayoutTest::loadClassNode;
-        assertEquals(List.of(), StorageFixLayout.ioWorkerProblems(realLoader));
-        assertEquals(List.of(), StorageFixLayout.regionAbortProblems(realLoader));
+    void layoutPreflightAcceptsOfficialAndSrgForgeClasses() {
+        Function<String, ClassNode> officialLoader = StorageFixGateAndLayoutTest::loadClassNode;
+        assertEquals(List.of(), StorageFixLayout.ioWorkerProblems(officialLoader));
+        assertEquals(List.of(), StorageFixLayout.regionAbortProblems(officialLoader));
 
-        // Missing submitTask inside IOWorker.loadAsync must fail closed.
-        assertFalse(StorageFixLayout.ioWorkerProblems(name -> {
-            if (!StorageFixLayout.IO_WORKER.equals(name)) {
+        Function<String, ClassNode> srgLoader = name -> {
+            ClassNode node = loadClassNode(name);
+            if (node == null) {
                 return null;
             }
-            ClassNode node = new ClassNode();
-            node.name = name;
-            node.fields.add(new org.objectweb.asm.tree.FieldNode(
-                    Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL,
-                    "pendingWrites",
-                    "Ljava/util/Map;",
-                    null,
-                    null
-            ));
-            MethodNode loadAsync = new MethodNode(
-                    Opcodes.ACC_PROTECTED,
-                    "loadAsync",
-                    "(Lnet/minecraft/world/level/ChunkPos;)Ljava/util/concurrent/CompletableFuture;",
-                    null,
-                    null
-            );
-            node.methods.add(loadAsync);
+            if (StorageFixLayout.IO_WORKER.equals(name)) {
+                renameField(node, "pendingWrites", "f_63519_");
+                renameMethod(node, "loadAsync", "m_156587_");
+                renameMethod(node, "submitTask", "m_63545_");
+                renameMethod(node, "scanChunk", "m_196358_");
+                rewriteCalls(node, StorageFixLayout.IO_WORKER, "submitTask", "m_63545_");
+            } else if (StorageFixLayout.REGION_FILE_STORAGE.equals(name)) {
+                renameMethod(node, "write", "m_63708_");
+                rewriteCalls(node, StorageFixLayout.REGION_FILE, "getChunkDataOutputStream", "m_63678_");
+                rewriteCalls(node, StorageFixLayout.NBT_IO, "write", "m_128941_");
+            } else if (StorageFixLayout.REGION_FILE.equals(name)) {
+                renameMethod(node, "write", "m_63654_");
+                renameMethod(node, "getChunkDataOutputStream", "m_63678_");
+            } else if (StorageFixLayout.REGION_FILE_CHUNK_BUFFER.equals(name)) {
+                rewriteCalls(node, StorageFixLayout.REGION_FILE, "write", "m_63654_");
+            }
+            return node;
+        };
+        assertEquals(List.of(), StorageFixLayout.ioWorkerProblems(srgLoader));
+        assertEquals(List.of(), StorageFixLayout.regionAbortProblems(srgLoader));
+    }
+
+    @Test
+    void layoutPreflightRejectsIncompatibleShapesAndNullClasses() {
+        Function<String, ClassNode> realLoader = StorageFixGateAndLayoutTest::loadClassNode;
+
+        // Null class nodes.
+        assertFalse(StorageFixLayout.ioWorkerProblems(name -> null).isEmpty());
+        assertFalse(StorageFixLayout.regionAbortProblems(name -> null).isEmpty());
+
+        // Missing pendingWrites field.
+        assertFalse(StorageFixLayout.ioWorkerProblems(name -> {
+            ClassNode node = realLoader.apply(name);
+            if (StorageFixLayout.IO_WORKER.equals(name)) {
+                node.fields.removeIf(f -> "pendingWrites".equals(f.name));
+            }
             return node;
         }).isEmpty());
 
-        // Missing RegionFile.write must fail closed for the paired abort guard.
+        // Wrong static modifier on pendingWrites.
+        assertFalse(StorageFixLayout.ioWorkerProblems(name -> {
+            ClassNode node = realLoader.apply(name);
+            if (StorageFixLayout.IO_WORKER.equals(name)) {
+                for (FieldNode f : node.fields) {
+                    if ("pendingWrites".equals(f.name)) {
+                        f.access |= Opcodes.ACC_STATIC;
+                    }
+                }
+            }
+            return node;
+        }).isEmpty());
+
+        // Missing scanChunk method.
+        assertFalse(StorageFixLayout.ioWorkerProblems(name -> {
+            ClassNode node = realLoader.apply(name);
+            if (StorageFixLayout.IO_WORKER.equals(name)) {
+                node.methods.removeIf(m -> "scanChunk".equals(m.name));
+            }
+            return node;
+        }).isEmpty());
+
+        // Missing submitTask call inside loadAsync.
+        assertFalse(StorageFixLayout.ioWorkerProblems(name -> {
+            ClassNode node = realLoader.apply(name);
+            if (StorageFixLayout.IO_WORKER.equals(name)) {
+                MethodNode loadAsync = node.methods.stream()
+                        .filter(m -> "loadAsync".equals(m.name)).findFirst().orElseThrow();
+                loadAsync.instructions.clear();
+            }
+            return node;
+        }).isEmpty());
+
+        // Only 1 DataOutputStream.close() call in RegionFileStorage.write.
+        assertFalse(StorageFixLayout.regionAbortProblems(name -> {
+            ClassNode node = realLoader.apply(name);
+            if (StorageFixLayout.REGION_FILE_STORAGE.equals(name)) {
+                MethodNode write = node.methods.stream()
+                        .filter(m -> "write".equals(m.name)).findFirst().orElseThrow();
+                for (AbstractInsnNode insn = write.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn instanceof MethodInsnNode call
+                            && "java/io/DataOutputStream".equals(call.owner)
+                            && "close".equals(call.name)) {
+                        write.instructions.remove(call);
+                        break;
+                    }
+                }
+            }
+            return node;
+        }).isEmpty());
+
+        // Try-catch covering NbtIo.write catches only IOException instead of catch-all (null type).
+        assertFalse(StorageFixLayout.regionAbortProblems(name -> {
+            ClassNode node = realLoader.apply(name);
+            if (StorageFixLayout.REGION_FILE_STORAGE.equals(name)) {
+                MethodNode write = node.methods.stream()
+                        .filter(m -> "write".equals(m.name)).findFirst().orElseThrow();
+                for (TryCatchBlockNode block : write.tryCatchBlocks) {
+                    block.type = "java/io/IOException";
+                }
+            }
+            return node;
+        }).isEmpty());
+
+        // Missing RegionFile$ChunkBuffer.close -> RegionFile.write call.
+        assertFalse(StorageFixLayout.regionAbortProblems(name -> {
+            ClassNode node = realLoader.apply(name);
+            if (StorageFixLayout.REGION_FILE_CHUNK_BUFFER.equals(name)) {
+                MethodNode close = node.methods.stream()
+                        .filter(m -> "close".equals(m.name)).findFirst().orElseThrow();
+                close.instructions.clear();
+            }
+            return node;
+        }).isEmpty());
+
+        // Missing RegionFile.write(ChunkPos, ByteBuffer).
         assertFalse(StorageFixLayout.regionAbortProblems(name -> {
             if (StorageFixLayout.REGION_FILE.equals(name)) {
                 ClassNode empty = new ClassNode();
@@ -96,6 +197,67 @@ class StorageFixGateAndLayoutTest {
             }
             return realLoader.apply(name);
         }).isEmpty());
+    }
+
+    @Test
+    void pluginSkipsAsyncPrefetchWhenIoWorkerPreflightFails() throws Exception {
+        VHAcceleratorMixinPlugin plugin = new VHAcceleratorMixinPlugin();
+        Method helper = VHAcceleratorMixinPlugin.class.getDeclaredMethod(
+                "shouldApplyStorageFixForTest",
+                String.class,
+                Function.class
+        );
+        helper.setAccessible(true);
+        Function<String, ClassNode> missingWorker = name -> null;
+        assertFalse((Boolean) helper.invoke(plugin, IO_WORKER_COPY, missingWorker));
+        assertFalse((Boolean) helper.invoke(plugin, CHUNK_MAP_ASYNC, missingWorker));
+        assertFalse((Boolean) helper.invoke(plugin, REGION_ABORT, missingWorker));
+        assertFalse((Boolean) helper.invoke(plugin, REGION_DISCARD, missingWorker));
+
+        Function<String, ClassNode> realLoader = StorageFixGateAndLayoutTest::loadClassNode;
+        assertTrue((Boolean) helper.invoke(plugin, IO_WORKER_COPY, realLoader));
+        assertTrue((Boolean) helper.invoke(plugin, CHUNK_MAP_ASYNC, realLoader));
+        assertTrue((Boolean) helper.invoke(plugin, REGION_ABORT, realLoader));
+        assertTrue((Boolean) helper.invoke(plugin, REGION_DISCARD, realLoader));
+    }
+
+    private static void renameField(ClassNode node, String from, String to) {
+        for (FieldNode f : node.fields) {
+            if (from.equals(f.name)) {
+                f.name = to;
+            }
+        }
+        for (MethodNode m : node.methods) {
+            if (m.instructions == null) {
+                continue;
+            }
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                if (insn instanceof FieldInsnNode fi && node.name.equals(fi.owner) && from.equals(fi.name)) {
+                    fi.name = to;
+                }
+            }
+        }
+    }
+
+    private static void renameMethod(ClassNode node, String from, String to) {
+        for (MethodNode m : node.methods) {
+            if (from.equals(m.name)) {
+                m.name = to;
+            }
+        }
+    }
+
+    private static void rewriteCalls(ClassNode node, String owner, String from, String to) {
+        for (MethodNode m : node.methods) {
+            if (m.instructions == null) {
+                continue;
+            }
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                if (insn instanceof MethodInsnNode mi && owner.equals(mi.owner) && from.equals(mi.name)) {
+                    mi.name = to;
+                }
+            }
+        }
     }
 
     private static ClassNode loadClassNode(String internalName) {

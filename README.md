@@ -3,7 +3,7 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.18.2-62b47a)](https://www.minecraft.net/)
 [![Forge](https://img.shields.io/badge/Forge-40.3.11%2B-e04e39)](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.18.2.html)
 [![License](https://img.shields.io/badge/License-LGPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-1.3.5-7b68ee)](docs/releases/1.3.5.md)
+[![Release](https://img.shields.io/badge/Release-1.5.1-7b68ee)](docs/releases/1.5.1.md)
 
 VH Accelerator is a Forge 1.18.2 performance mod for large Vault Hunters
 packs, for clients and dedicated servers. Its tested client paths reduce launch
@@ -115,7 +115,7 @@ to supply native models and blockstates through VHA.
 1. Install Minecraft 1.18.2 with Forge 40.3.11 or newer in the 40.x line.
 2. Remove or disable LaunchFaster, Lightspeed, and VHClientOptimize. They
    overlap paths now owned by VH Accelerator.
-3. Place `VH-Accelerator-1.3.5.jar` in the instance's `mods` directory.
+3. Place `VH-Accelerator-1.5.1.jar` in the instance's `mods` directory.
 4. Launch once to create the configuration and validated cache directory.
 5. Keep the default configuration for the first stability test.
 

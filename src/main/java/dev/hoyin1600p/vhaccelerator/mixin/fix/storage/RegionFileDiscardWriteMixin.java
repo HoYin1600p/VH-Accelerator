@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Skips committing a {@code RegionFile.ChunkBuffer} when its enclosing
- * {@code RegionFileStorage.write} aborted during serialization.
+ * {@code RegionFileStorage.write} aborted during serialization for this exact
+ * {@code (RegionFile, ChunkPos)} pair.
  */
 @Mixin(RegionFile.class)
 public abstract class RegionFileDiscardWriteMixin {
@@ -22,7 +23,7 @@ public abstract class RegionFileDiscardWriteMixin {
             require = 1
     )
     private void vhaccelerator$discardAbortedCommit(ChunkPos pos, ByteBuffer data, CallbackInfo ci) {
-        if (RegionFileWriteAbort.isDiscardingWrite(pos)) {
+        if (RegionFileWriteAbort.isDiscardingWrite((RegionFile) (Object) this, pos)) {
             ci.cancel();
         }
     }

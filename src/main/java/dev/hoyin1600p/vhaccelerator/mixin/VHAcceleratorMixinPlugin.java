@@ -54,6 +54,8 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
 
     private static final String REGISTRY_WRITE_LOCK_PACKAGE =
             "dev.hoyin1600p.vhaccelerator.mixin.fix.registry.";
+    private static final String CHUNK_IO_PACKAGE =
+            "dev.hoyin1600p.vhaccelerator.mixin.chunkio.";
     private static final String STORAGE_FIX_PACKAGE =
             "dev.hoyin1600p.vhaccelerator.mixin.fix.storage.";
     private static final String IO_WORKER_COPY_MIXIN =
@@ -281,7 +283,8 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
             return registryWriteLayoutSupported() && (!mixinClassName.endsWith(".NamespacedHolderHelperWriteLockMixin")
                     || forgeIntrusiveLayoutSupported());
         }
-        if (IO_WORKER_COPY_MIXIN.equals(mixinClassName)) {
+        if (IO_WORKER_COPY_MIXIN.equals(mixinClassName)
+                || mixinClassName.startsWith(CHUNK_IO_PACKAGE)) {
             return ioWorkerLayoutSupported();
         }
         if (REGION_STORAGE_ABORT_MIXIN.equals(mixinClassName)
@@ -333,11 +336,12 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
 
     private synchronized boolean ioWorkerLayoutSupported() {
         if (ioWorkerLayoutSupported == null) {
-            List<String> problems = StorageFixLayout.ioWorkerProblems(VHAcceleratorMixinPlugin::findClassNode);
+            List<String> problems = StorageFixLayout.ioWorkerProblems(
+                    VHAcceleratorMixinPlugin::findClassNodeForStorageFix);
             ioWorkerLayoutSupported = problems.isEmpty();
             if (!problems.isEmpty()) {
-                LOGGER.warn("Skipping IOWorker pending-write isolation fix; target shape differs from "
-                        + "reviewed Forge 40.3.x: {}", problems);
+                LOGGER.warn("Skipping IOWorker pending-write isolation fix (and disabling asyncChunkDiskReads "
+                        + "prefetch); storage corruption protection is inactive for this run: {}", problems);
             }
         }
         return ioWorkerLayoutSupported;
@@ -345,14 +349,40 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
 
     private synchronized boolean regionAbortLayoutSupported() {
         if (regionAbortLayoutSupported == null) {
-            List<String> problems = StorageFixLayout.regionAbortProblems(VHAcceleratorMixinPlugin::findClassNode);
+            List<String> problems = StorageFixLayout.regionAbortProblems(
+                    VHAcceleratorMixinPlugin::findClassNodeForStorageFix);
             regionAbortLayoutSupported = problems.isEmpty();
             if (!problems.isEmpty()) {
-                LOGGER.warn("Skipping RegionFile aborted-write commit guard; target shape differs from "
-                        + "reviewed Forge 40.3.x: {}", problems);
+                LOGGER.warn("Skipping RegionFile aborted-write commit guard; aborted-write corruption "
+                        + "protection is inactive for this run: {}", problems);
             }
         }
         return regionAbortLayoutSupported;
+    }
+
+    private static ClassNode findClassNodeForStorageFix(String internalName) {
+        try {
+            return findClassNodeForPreflight(internalName);
+        } catch (Exception | LinkageError failure) {
+            LOGGER.warn("Unable to read {} for storage-fix preflight; storage corruption protection "
+                    + "will be skipped", internalName, failure);
+            return null;
+        }
+    }
+
+    synchronized boolean shouldApplyStorageFixForTest(
+            String mixinClassName,
+            java.util.function.Function<String, ClassNode> loader
+    ) {
+        if (IO_WORKER_COPY_MIXIN.equals(mixinClassName)
+                || mixinClassName.startsWith(CHUNK_IO_PACKAGE)) {
+            return StorageFixLayout.ioWorkerProblems(loader).isEmpty();
+        }
+        if (REGION_STORAGE_ABORT_MIXIN.equals(mixinClassName)
+                || REGION_FILE_DISCARD_MIXIN.equals(mixinClassName)) {
+            return StorageFixLayout.regionAbortProblems(loader).isEmpty();
+        }
+        return true;
     }
 
     private static ClassNode findClassNodeForPreflight(String internalName) throws Exception {

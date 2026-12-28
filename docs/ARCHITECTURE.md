@@ -56,7 +56,7 @@ change, then update the gating snapshot if the change is intended.
 | Package | Contents |
 | --- | --- |
 | `config/catalog` | The list of player-facing settings, their tabs, and the store that reads and writes them. |
-| `config/cloth` | The optional Cloth Config settings screen and its widgets. |
+| `config/ui` | The built-in Vault Hunters-styled settings screen and its widgets. |
 | `gui` | Layout helpers for the fixed virtual screen size. |
 | `profiling` | Launch, reload, login, transfer, and disconnect timers and samplers. |
 | `diagnostics` | Debug-only audits and censuses of models and textures. |

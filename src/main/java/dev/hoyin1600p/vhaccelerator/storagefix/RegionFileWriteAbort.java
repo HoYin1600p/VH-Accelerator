@@ -6,22 +6,37 @@ import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.IdentityHashMap;
+import javax.annotation.Nullable;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.storage.RegionFile;
 
 /**
  * Prevents failed {@code NbtIo.write} calls inside {@code RegionFileStorage.write}
  * from committing truncated chunk buffers to {@code .mca} region files when the
  * enclosing try-with-resources closes the stream, while still running wrapper
  * stream cleanup so native zlib {@code Deflater} resources are released.
+ *
+ * <p>Discard state is scoped to the exact {@code (RegionFile, ChunkPos)} pair,
+ * and nested normal closes push a pass-through barrier so they can never
+ * inherit an outer aborted write's discard state.</p>
  */
 public final class RegionFileWriteAbort {
-    private static final ThreadLocal<IdentityHashMap<DataOutputStream, Boolean>> ABORTED_STREAMS =
+    private static final DiscardFrame PASS_THROUGH = new DiscardFrame(null, null);
+    private static final ThreadLocal<IdentityHashMap<DataOutputStream, StreamRecord>> STREAM_STATE =
             new ThreadLocal<>();
-    private static final ThreadLocal<Deque<ChunkPos>> DISCARD_POSITIONS = new ThreadLocal<>();
+    private static final ThreadLocal<Deque<DiscardFrame>> DISCARD_STACK = new ThreadLocal<>();
 
     private RegionFileWriteAbort() {
+    }
+
+    public static DataOutputStream openTrackedStream(RegionFile region, ChunkPos pos) throws IOException {
+        DataOutputStream stream = region.getChunkDataOutputStream(pos);
+        if (stream != null) {
+            recordStream(stream, region);
+        }
+        return stream;
     }
 
     public static void writeTrackingAbort(CompoundTag tag, DataOutput out) throws IOException {
@@ -39,67 +54,100 @@ public final class RegionFileWriteAbort {
         if (out == null) {
             return;
         }
-        if (!consumeAborted(out)) {
-            out.close();
+        StreamRecord record = consumeStream(out);
+        if (record == null || !record.aborted) {
+            if (DISCARD_STACK.get() == null) {
+                out.close();
+                return;
+            }
+            pushDiscardFrame(PASS_THROUGH);
+            try {
+                out.close();
+            } finally {
+                popDiscardFrame();
+            }
             return;
         }
-        pushDiscardPosition(pos);
+        pushDiscardFrame(new DiscardFrame(record.region, pos));
         try {
             out.close();
         } finally {
-            popDiscardPosition();
+            popDiscardFrame();
         }
     }
 
-    public static boolean isDiscardingWrite(ChunkPos pos) {
-        if (pos == null) {
+    public static boolean isDiscardingWrite(@Nullable RegionFile region, @Nullable ChunkPos pos) {
+        if (region == null || pos == null) {
             return false;
         }
-        Deque<ChunkPos> stack = DISCARD_POSITIONS.get();
-        return stack != null && pos.equals(stack.peek());
+        Deque<DiscardFrame> stack = DISCARD_STACK.get();
+        if (stack == null) {
+            return false;
+        }
+        DiscardFrame top = stack.peek();
+        return top != null && top.region == region && pos.equals(top.pos);
     }
 
     static boolean hasActiveThreadState() {
-        return ABORTED_STREAMS.get() != null || DISCARD_POSITIONS.get() != null;
+        return STREAM_STATE.get() != null || DISCARD_STACK.get() != null;
     }
 
     static void clearThreadStateForTest() {
-        ABORTED_STREAMS.remove();
-        DISCARD_POSITIONS.remove();
+        STREAM_STATE.remove();
+        DISCARD_STACK.remove();
+    }
+
+    static void bindRegionForTest(DataOutputStream stream, RegionFile region) {
+        recordStream(stream, region);
+    }
+
+    private static void recordStream(DataOutputStream stream, RegionFile region) {
+        IdentityHashMap<DataOutputStream, StreamRecord> map = STREAM_STATE.get();
+        if (map == null) {
+            map = new IdentityHashMap<>(2);
+            STREAM_STATE.set(map);
+        }
+        map.put(stream, new StreamRecord(region, false));
     }
 
     private static void markAborted(DataOutputStream stream) {
-        IdentityHashMap<DataOutputStream, Boolean> map = ABORTED_STREAMS.get();
+        IdentityHashMap<DataOutputStream, StreamRecord> map = STREAM_STATE.get();
         if (map == null) {
             map = new IdentityHashMap<>(2);
-            ABORTED_STREAMS.set(map);
+            STREAM_STATE.set(map);
         }
-        map.put(stream, Boolean.TRUE);
+        StreamRecord existing = map.get(stream);
+        if (existing != null) {
+            existing.aborted = true;
+        } else {
+            map.put(stream, new StreamRecord(null, true));
+        }
     }
 
-    private static boolean consumeAborted(DataOutputStream stream) {
-        IdentityHashMap<DataOutputStream, Boolean> map = ABORTED_STREAMS.get();
+    @Nullable
+    private static StreamRecord consumeStream(DataOutputStream stream) {
+        IdentityHashMap<DataOutputStream, StreamRecord> map = STREAM_STATE.get();
         if (map == null) {
-            return false;
+            return null;
         }
-        boolean aborted = map.remove(stream) != null;
+        StreamRecord record = map.remove(stream);
         if (map.isEmpty()) {
-            ABORTED_STREAMS.remove();
+            STREAM_STATE.remove();
         }
-        return aborted;
+        return record;
     }
 
-    private static void pushDiscardPosition(ChunkPos pos) {
-        Deque<ChunkPos> stack = DISCARD_POSITIONS.get();
+    private static void pushDiscardFrame(DiscardFrame frame) {
+        Deque<DiscardFrame> stack = DISCARD_STACK.get();
         if (stack == null) {
             stack = new ArrayDeque<>(2);
-            DISCARD_POSITIONS.set(stack);
+            DISCARD_STACK.set(stack);
         }
-        stack.push(pos);
+        stack.push(frame);
     }
 
-    private static void popDiscardPosition() {
-        Deque<ChunkPos> stack = DISCARD_POSITIONS.get();
+    private static void popDiscardFrame() {
+        Deque<DiscardFrame> stack = DISCARD_STACK.get();
         if (stack == null) {
             return;
         }
@@ -107,7 +155,30 @@ public final class RegionFileWriteAbort {
             stack.pop();
         }
         if (stack.isEmpty()) {
-            DISCARD_POSITIONS.remove();
+            DISCARD_STACK.remove();
+        }
+    }
+
+    private static final class StreamRecord {
+        @Nullable
+        final RegionFile region;
+        boolean aborted;
+
+        StreamRecord(@Nullable RegionFile region, boolean aborted) {
+            this.region = region;
+            this.aborted = aborted;
+        }
+    }
+
+    private static final class DiscardFrame {
+        @Nullable
+        final RegionFile region;
+        @Nullable
+        final ChunkPos pos;
+
+        DiscardFrame(@Nullable RegionFile region, @Nullable ChunkPos pos) {
+            this.region = region;
+            this.pos = pos;
         }
     }
 }

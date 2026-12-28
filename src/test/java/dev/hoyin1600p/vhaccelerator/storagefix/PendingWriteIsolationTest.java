@@ -10,6 +10,7 @@ import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ConcurrentModificationException;
@@ -26,15 +27,18 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import net.minecraft.ReportedException;
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.visitors.CollectToTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.datafix.DataFixers;
@@ -59,42 +63,34 @@ class PendingWriteIsolationTest {
         ChunkPos pos = new ChunkPos(26, 3);
         int currentVersion = SharedConstants.getCurrentVersion().getWorldVersion();
         ChunkStorage storage = new ChunkStorage(tempDir, DataFixers.getDataFixer(), false);
+        ResourceKey<Level> overworld = fakeDimensionKey("minecraft:dimension", "minecraft:overworld");
 
         try {
-            // Baseline (no copy): reproduces shared identity, CME during NbtIo.write,
-            // and truncated .mca payload causing EOFException on reload.
+            // Baseline (unmodified shared tag): reproduces CME during NbtIo.write and
+            // truncated .mca payload causing ReportedException(EOFException) on reload.
             CountDownLatch writerEntered = new CountDownLatch(1);
             CountDownLatch mutatorDone = new CountDownLatch(1);
             CompoundTag baselineTag = createChunkTagWithLatch(currentVersion, writerEntered, mutatorDone);
 
-            Map<ChunkPos, Object> pending = new LinkedHashMap<>();
-            pending.put(pos, new Object());
-            Supplier<Either<CompoundTag, Exception>> rawSupplier = () -> Either.left(baselineTag);
-
-            Either<CompoundTag, Exception> rawResult = rawSupplier.get();
-            CompoundTag readerTag = rawResult.map(t -> t, e -> null);
-            assertSame(baselineTag, readerTag, "vanilla loadAsync returns the exact pending CompoundTag");
-
-            Path mcaPath = tempDir.resolve("r.0.0.mca");
-            RegionFile baselineRegion = new RegionFile(mcaPath, tempDir, false);
+            Path baselineMca = tempDir.resolve("r.0.0.mca");
             AtomicReference<Throwable> writerFailure = new AtomicReference<>();
-            ExecutorService io = Executors.newSingleThreadExecutor();
-            try {
-                Future<?> writeFuture = io.submit(() -> {
-                    try (DataOutputStream out = baselineRegion.getChunkDataOutputStream(pos)) {
-                        NbtIo.write(baselineTag, out);
-                    } catch (Throwable failure) {
-                        writerFailure.set(failure);
-                    }
-                });
-                assertTrue(writerEntered.await(5, TimeUnit.SECONDS), "writer did not start");
-                ResourceKey<Level> overworld = fakeDimensionKey("minecraft:dimension", "minecraft:overworld");
-                storage.upgradeChunkTag(overworld, () -> null, readerTag, Optional.empty());
-                mutatorDone.countDown();
-                writeFuture.get(5, TimeUnit.SECONDS);
-            } finally {
-                io.shutdownNow();
-                baselineRegion.close();
+            try (RegionFile baselineRegion = new RegionFile(baselineMca, tempDir, false)) {
+                ExecutorService io = Executors.newSingleThreadExecutor();
+                try {
+                    Future<?> writeFuture = io.submit(() -> {
+                        try (DataOutputStream out = baselineRegion.getChunkDataOutputStream(pos)) {
+                            NbtIo.write(baselineTag, out);
+                        } catch (Throwable failure) {
+                            writerFailure.set(failure);
+                        }
+                    });
+                    assertTrue(writerEntered.await(5, TimeUnit.SECONDS), "writer did not start");
+                    storage.upgradeChunkTag(overworld, () -> null, baselineTag, Optional.empty());
+                    mutatorDone.countDown();
+                    writeFuture.get(5, TimeUnit.SECONDS);
+                } finally {
+                    io.shutdownNow();
+                }
             }
 
             assertInstanceOf(
@@ -102,56 +98,55 @@ class PendingWriteIsolationTest {
                     writerFailure.get(),
                     "baseline must reproduce CME when upgradeChunkTag mutates during NbtIo.write"
             );
-
-            try (RegionFile reopened = new RegionFile(mcaPath, tempDir, false);
+            try (RegionFile reopened = new RegionFile(baselineMca, tempDir, false);
                  DataInputStream in = reopened.getChunkDataInputStream(pos)) {
                 assertNotNull(in, "vanilla ChunkBuffer.close() committed the truncated payload");
-                net.minecraft.ReportedException reported =
-                        assertThrows(net.minecraft.ReportedException.class, () -> NbtIo.read(in));
+                ReportedException reported = assertThrows(ReportedException.class, () -> NbtIo.read(in));
                 assertInstanceOf(EOFException.class, reported.getCause());
             }
 
-            // Fixed (with PendingWriteIsolation): separate deep copy, zero CME, valid .mca reload.
+            // Fixed (with PendingWriteIsolation): consistent ChunkPos (26, 3), separate deep copy,
+            // zero CME, and valid .mca reload.
             CountDownLatch fixedWriterEntered = new CountDownLatch(1);
             CountDownLatch fixedMutatorDone = new CountDownLatch(1);
             CompoundTag fixedSourceTag = createChunkTagWithLatch(currentVersion, fixedWriterEntered, fixedMutatorDone);
 
             Map<ChunkPos, Object> fixedPending = new LinkedHashMap<>();
-            fixedPending.put(pos, new Object());
-            Supplier<Either<CompoundTag, Exception>> isolatedSupplier =
-                    PendingWriteIsolation.wrap(fixedPending, pos, () -> Either.left(fixedSourceTag));
+            fixedPending.put(pos, new FakePendingEntry());
+            CompoundTag isolatedTag = PendingWriteIsolation.submitIsolatedLoad(
+                    fixedPending,
+                    pos,
+                    () -> Either.left(fixedSourceTag),
+                    supplier -> CompletableFuture.completedFuture(supplier.get().map(t -> t, e -> null))
+            ).get(5, TimeUnit.SECONDS);
 
-            Either<CompoundTag, Exception> isolatedResult = isolatedSupplier.get();
-            CompoundTag isolatedTag = isolatedResult.map(t -> t, e -> null);
             assertNotNull(isolatedTag);
             assertNotSame(fixedSourceTag, isolatedTag, "isolated read must return a distinct CompoundTag");
 
-            Path fixedMcaPath = tempDir.resolve("r.0.1.mca");
-            ChunkPos fixedPos = new ChunkPos(26, 33);
-            RegionFile fixedRegion = new RegionFile(fixedMcaPath, tempDir, false);
+            Path fixedMca = tempDir.resolve("r.0.0.fixed.mca");
             AtomicReference<Throwable> fixedFailure = new AtomicReference<>();
-            ExecutorService fixedIo = Executors.newSingleThreadExecutor();
-            try {
-                Future<?> writeFuture = fixedIo.submit(() -> {
-                    try (DataOutputStream out = fixedRegion.getChunkDataOutputStream(fixedPos)) {
-                        NbtIo.write(fixedSourceTag, out);
-                    } catch (Throwable failure) {
-                        fixedFailure.set(failure);
-                    }
-                });
-                assertTrue(fixedWriterEntered.await(5, TimeUnit.SECONDS), "fixed writer did not start");
-                ResourceKey<Level> overworld = fakeDimensionKey("minecraft:dimension", "minecraft:overworld");
-                storage.upgradeChunkTag(overworld, () -> null, isolatedTag, Optional.empty());
-                fixedMutatorDone.countDown();
-                writeFuture.get(5, TimeUnit.SECONDS);
-            } finally {
-                fixedIo.shutdownNow();
-                fixedRegion.close();
+            try (RegionFile fixedRegion = new RegionFile(fixedMca, tempDir, false)) {
+                ExecutorService fixedIo = Executors.newSingleThreadExecutor();
+                try {
+                    Future<?> writeFuture = fixedIo.submit(() -> {
+                        try (DataOutputStream out = fixedRegion.getChunkDataOutputStream(pos)) {
+                            NbtIo.write(fixedSourceTag, out);
+                        } catch (Throwable failure) {
+                            fixedFailure.set(failure);
+                        }
+                    });
+                    assertTrue(fixedWriterEntered.await(5, TimeUnit.SECONDS), "fixed writer did not start");
+                    storage.upgradeChunkTag(overworld, () -> null, isolatedTag, Optional.empty());
+                    fixedMutatorDone.countDown();
+                    writeFuture.get(5, TimeUnit.SECONDS);
+                } finally {
+                    fixedIo.shutdownNow();
+                }
             }
 
             assertNull(fixedFailure.get(), "isolated pending read must not cause CME");
-            try (RegionFile reopened = new RegionFile(fixedMcaPath, tempDir, false);
-                 DataInputStream in = reopened.getChunkDataInputStream(fixedPos)) {
+            try (RegionFile reopened = new RegionFile(fixedMca, tempDir, false);
+                 DataInputStream in = reopened.getChunkDataInputStream(pos)) {
                 assertNotNull(in);
                 CompoundTag reloaded = NbtIo.read(in);
                 assertEquals("full", reloaded.getString("Status"));
@@ -163,7 +158,125 @@ class PendingWriteIsolationTest {
     }
 
     @Test
-    void deepCopyIsolatesNestedCompoundsListsAndArraysInBothDirections() {
+    void realIOWorkerMailboxProvesPendingHitIsolationAndDeferredLookup(@TempDir Path tempDir) throws Exception {
+        Constructor<IOWorker> ctor = IOWorker.class.getDeclaredConstructor(Path.class, boolean.class, String.class);
+        ctor.setAccessible(true);
+        IOWorker worker = ctor.newInstance(tempDir, false, "test");
+        try {
+            Method submitTask = IOWorker.class.getDeclaredMethod("submitTask", Supplier.class);
+            submitTask.setAccessible(true);
+            Method loadAsync = IOWorker.class.getDeclaredMethod("loadAsync", ChunkPos.class);
+            loadAsync.setAccessible(true);
+            Field pendingWritesField = IOWorker.class.getDeclaredField("pendingWrites");
+            pendingWritesField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<ChunkPos, ?> realPendingWrites = (Map<ChunkPos, ?>) pendingWritesField.get(worker);
+
+            ChunkPos pos = new ChunkPos(26, 3);
+            CompoundTag queuedFirst = new CompoundTag();
+            queuedFirst.putString("Status", "empty");
+            CompoundTag queuedLatest = new CompoundTag();
+            queuedLatest.putString("Status", "full");
+
+            // Hold the mailbox thread so store + coalesce + loadAsync all hit pendingWrites.
+            CountDownLatch mailboxHeld = new CountDownLatch(1);
+            CountDownLatch releaseMailbox = new CountDownLatch(1);
+            CompletableFuture<Void> barrier = invokeSubmitTask(submitTask, worker, () -> {
+                mailboxHeld.countDown();
+                awaitQuietly(releaseMailbox);
+                return Either.left(null);
+            });
+            assertTrue(mailboxHeld.await(5, TimeUnit.SECONDS));
+
+            CompletableFuture<Void> store1 = worker.store(pos, queuedFirst);
+            CompletableFuture<Void> store2 = worker.store(pos, queuedLatest);
+            @SuppressWarnings("unchecked")
+            CompletableFuture<CompoundTag> vanillaRead =
+                    (CompletableFuture<CompoundTag>) loadAsync.invoke(worker, pos);
+            CompletableFuture<CompoundTag> isolatedRead = PendingWriteIsolation.submitIsolatedLoad(
+                    realPendingWrites,
+                    pos,
+                    () -> {
+                        // Look up real pending entry inside supplier execution, mirroring IOWorker.loadAsync.
+                        Object entry = realPendingWrites.get(pos);
+                        if (entry == null) {
+                            return Either.left(null);
+                        }
+                        return Either.left(readPendingEntryData(entry));
+                    },
+                    task -> invokeSubmitTask(submitTask, worker, task)
+            );
+
+            // Release mailbox: vanilla returns the exact shared instance, isolated returns a deep copy.
+            releaseMailbox.countDown();
+            barrier.get(5, TimeUnit.SECONDS);
+            assertSame(queuedLatest, vanillaRead.get(5, TimeUnit.SECONDS), "unwoven IOWorker shares live tag");
+            CompoundTag isolatedTag = isolatedRead.get(5, TimeUnit.SECONDS);
+            assertNotNull(isolatedTag);
+            assertNotSame(queuedLatest, isolatedTag);
+            assertEquals("full", isolatedTag.getString("Status"));
+            store1.get(5, TimeUnit.SECONDS);
+            store2.get(5, TimeUnit.SECONDS);
+
+            // Verify pending lookup runs at supplier execution time, not wrapper creation time:
+            // queue a barrier, submit isolated load BEFORE queueing store? Actually reverse:
+            // wrap before entry exists in map, then insert into map before supplier executes.
+            Map<ChunkPos, Object> deferredMap = new HashMap<>();
+            ChunkPos deferredPos = new ChunkPos(8, 9);
+            CompoundTag deferredSource = new CompoundTag();
+            deferredSource.putString("Status", "late-hit");
+            AtomicReference<Supplier<Either<CompoundTag, Exception>>> captured = new AtomicReference<>();
+            CompletableFuture<CompoundTag> deferredFuture = PendingWriteIsolation.submitIsolatedLoad(
+                    deferredMap,
+                    deferredPos,
+                    () -> Either.left(deferredSource),
+                    task -> {
+                        captured.set(task);
+                        return new CompletableFuture<>();
+                    }
+            );
+            assertNotNull(captured.get());
+            deferredMap.put(deferredPos, new FakePendingEntry());
+            CompoundTag deferredResult = captured.get().get().map(t -> t, e -> null);
+            assertNotSame(deferredSource, deferredResult, "pending lookup must run inside supplier");
+            assertEquals("late-hit", deferredResult.getString("Status"));
+            assertFalse(deferredFuture.isDone());
+
+            // Verify drained store reads from disk and pending deletion returns null without hanging.
+            worker.synchronize(true).get(5, TimeUnit.SECONDS);
+            assertEquals("full", worker.load(pos).getString("Status"));
+
+            CountDownLatch delHeld = new CountDownLatch(1);
+            CountDownLatch delRelease = new CountDownLatch(1);
+            CompletableFuture<Void> delBarrier = invokeSubmitTask(submitTask, worker, () -> {
+                delHeld.countDown();
+                awaitQuietly(delRelease);
+                return Either.left(null);
+            });
+            assertTrue(delHeld.await(5, TimeUnit.SECONDS));
+            CompletableFuture<Void> deleteStore = worker.store(pos, null);
+            CompletableFuture<CompoundTag> deleteRead = PendingWriteIsolation.submitIsolatedLoad(
+                    realPendingWrites,
+                    pos,
+                    () -> {
+                        Object entry = realPendingWrites.get(pos);
+                        return Either.left(entry == null ? null : readPendingEntryData(entry));
+                    },
+                    task -> invokeSubmitTask(submitTask, worker, task)
+            );
+            delRelease.countDown();
+            delBarrier.get(5, TimeUnit.SECONDS);
+            assertNull(deleteRead.get(5, TimeUnit.SECONDS));
+            deleteStore.get(5, TimeUnit.SECONDS);
+            worker.synchronize(true).get(5, TimeUnit.SECONDS);
+            assertNull(worker.load(pos));
+        } finally {
+            worker.close();
+        }
+    }
+
+    @Test
+    void deepCopyIsolatesSourceAndBothCopiesBidirectionally() {
         ChunkPos pos = new ChunkPos(1, 2);
         CompoundTag source = new CompoundTag();
         source.putString("Status", "full");
@@ -178,25 +291,20 @@ class PendingWriteIsolationTest {
         items.add(item);
         source.put("Items", items);
 
-        byte[] bytes = new byte[] {1, 2, 3};
-        int[] ints = new int[] {10, 20, 30};
-        long[] longs = new long[] {100L, 200L, 300L};
-        source.put("Bytes", new ByteArrayTag(bytes));
-        source.put("Ints", new IntArrayTag(ints));
-        source.put("Longs", new LongArrayTag(longs));
+        source.put("Bytes", new ByteArrayTag(new byte[] {1, 2, 3}));
+        source.put("Ints", new IntArrayTag(new int[] {10, 20, 30}));
+        source.put("Longs", new LongArrayTag(new long[] {100L, 200L, 300L}));
 
         Map<ChunkPos, Object> pending = new HashMap<>();
-        pending.put(pos, new Object());
-        CompoundTag copy1 = PendingWriteIsolation.wrap(pending, pos, () -> Either.left(source))
-                .get().map(t -> t, e -> null);
-        CompoundTag copy2 = PendingWriteIsolation.wrap(pending, pos, () -> Either.left(source))
-                .get().map(t -> t, e -> null);
+        pending.put(pos, new FakePendingEntry());
+        CompoundTag copy1 = readViaIsolation(pending, pos, source);
+        CompoundTag copy2 = readViaIsolation(pending, pos, source);
 
         assertNotSame(source, copy1);
         assertNotSame(source, copy2);
         assertNotSame(copy1, copy2);
 
-        // Mutate reader copy in every nested structure.
+        // Mutate copy1 in every nested structure.
         copy1.getCompound("ForgeData").putInt("value", 999);
         copy1.getList("Items", Tag.TAG_COMPOUND).getCompound(0).putString("id", "minecraft:dirt");
         copy1.getByteArray("Bytes")[0] = 99;
@@ -205,10 +313,28 @@ class PendingWriteIsolationTest {
 
         // Mutate source in opposite direction.
         source.getCompound("ForgeData").putInt("extra", 7);
+        source.getList("Items", Tag.TAG_COMPOUND).getCompound(0).putString("id", "minecraft:stone");
         source.getByteArray("Bytes")[1] = 88;
         source.getIntArray("Ints")[1] = 888;
         source.getLongArray("Longs")[1] = 888L;
 
+        // Assert source independently.
+        assertEquals(42, source.getCompound("ForgeData").getInt("value"));
+        assertEquals(7, source.getCompound("ForgeData").getInt("extra"));
+        assertEquals("minecraft:stone", source.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"));
+        assertArrayEquals(new byte[] {1, 88, 3}, source.getByteArray("Bytes"));
+        assertArrayEquals(new int[] {10, 888, 30}, source.getIntArray("Ints"));
+        assertArrayEquals(new long[] {100L, 888L, 300L}, source.getLongArray("Longs"));
+
+        // Assert copy1 independently.
+        assertEquals(999, copy1.getCompound("ForgeData").getInt("value"));
+        assertFalse(copy1.getCompound("ForgeData").contains("extra"));
+        assertEquals("minecraft:dirt", copy1.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"));
+        assertArrayEquals(new byte[] {99, 2, 3}, copy1.getByteArray("Bytes"));
+        assertArrayEquals(new int[] {999, 20, 30}, copy1.getIntArray("Ints"));
+        assertArrayEquals(new long[] {999L, 200L, 300L}, copy1.getLongArray("Longs"));
+
+        // Assert copy2 stayed completely untouched.
         assertEquals(42, copy2.getCompound("ForgeData").getInt("value"));
         assertFalse(copy2.getCompound("ForgeData").contains("extra"));
         assertEquals("minecraft:diamond", copy2.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"));
@@ -218,39 +344,168 @@ class PendingWriteIsolationTest {
     }
 
     @Test
-    void canaryStyleFastutilMapBackedTagIsIsolatedWithoutSilentKeyLoss() {
+    void canaryStyleFastutilMapSurvivesConcurrentSerializationAndMutation(@TempDir Path tempDir) throws Exception {
+        int currentVersion = SharedConstants.getCurrentVersion().getWorldVersion();
+        CountDownLatch writerEntered = new CountDownLatch(1);
+        CountDownLatch mutatorDone = new CountDownLatch(1);
         Object2ObjectOpenHashMap<String, Tag> backing = new Object2ObjectOpenHashMap<>();
-        backing.put("DataVersion", StringTag.valueOf("v"));
+        backing.put("DataVersion", IntTag.valueOf(currentVersion));
         backing.put("Status", StringTag.valueOf("full"));
         backing.put("sections", new ListTag());
-        CompoundTag tag = newCompoundTagWithMap(backing);
+        for (int i = 0; i < 8; i++) {
+            backing.put("k" + i, IntTag.valueOf(i));
+        }
+        backing.put("latch", latchTag(writerEntered, mutatorDone));
+        CompoundTag source = newCompoundTagWithMap(backing);
 
         ChunkPos pos = new ChunkPos(4, 5);
         Map<ChunkPos, Object> pending = new HashMap<>();
-        pending.put(pos, new Object());
+        pending.put(pos, new FakePendingEntry());
+        CompoundTag isolated = readViaIsolation(pending, pos, source);
+        assertNotSame(source, isolated);
 
-        CompoundTag isolated = PendingWriteIsolation.wrap(pending, pos, () -> Either.left(tag))
-                .get().map(t -> t, e -> null);
-        assertNotSame(tag, isolated);
-        isolated.put("__context", new CompoundTag());
-        isolated.remove("__context");
-
-        assertTrue(tag.contains("sections"));
-        assertFalse(tag.contains("__context"));
-        assertTrue(isolated.contains("sections"));
+        Path mca = tempDir.resolve("r.0.0.mca");
+        ChunkStorage storage = new ChunkStorage(tempDir, DataFixers.getDataFixer(), false);
+        ResourceKey<Level> overworld = fakeDimensionKey("minecraft:dimension", "minecraft:overworld");
+        AtomicReference<Throwable> writeError = new AtomicReference<>();
+        try (RegionFile region = new RegionFile(mca, tempDir, false)) {
+            ExecutorService io = Executors.newSingleThreadExecutor();
+            try {
+                Future<?> f = io.submit(() -> {
+                    try (DataOutputStream out = region.getChunkDataOutputStream(pos)) {
+                        NbtIo.write(source, out);
+                    } catch (Throwable t) {
+                        writeError.set(t);
+                    }
+                });
+                assertTrue(writerEntered.await(5, TimeUnit.SECONDS));
+                storage.upgradeChunkTag(overworld, () -> null, isolated, Optional.empty());
+                mutatorDone.countDown();
+                f.get(5, TimeUnit.SECONDS);
+            } finally {
+                io.shutdownNow();
+            }
+        } finally {
+            storage.close();
+        }
+        assertNull(writeError.get());
+        try (RegionFile reopened = new RegionFile(mca, tempDir, false);
+             DataInputStream in = reopened.getChunkDataInputStream(pos)) {
+            assertNotNull(in);
+            CompoundTag reloaded = NbtIo.read(in);
+            assertEquals("full", reloaded.getString("Status"));
+            assertTrue(reloaded.contains("sections"));
+            assertFalse(reloaded.contains("__context"));
+            for (int i = 0; i < 8; i++) {
+                assertEquals(i, reloaded.getInt("k" + i));
+            }
+        }
     }
 
     @Test
-    void handlesPendingDeletionDiskMissDiskErrorAndCopyFailureSafely() throws Exception {
+    void tier2RoundTripFallbackAndTier3DeferredPublicationPreventUnsafeSharing(@TempDir Path tempDir)
+            throws Exception {
+        int currentVersion = SharedConstants.getCurrentVersion().getWorldVersion();
+        ChunkPos pos = new ChunkPos(11, 12);
+        Map<ChunkPos, Object> pending = new HashMap<>();
+        FakePendingEntry pendingEntry = new FakePendingEntry();
+        pending.put(pos, pendingEntry);
+
+        // Tier 2: copy() throws, write() works -> NBT round-trip returns an independent copy with zero CME.
+        CountDownLatch writerEntered = new CountDownLatch(1);
+        CountDownLatch mutatorDone = new CountDownLatch(1);
+        CompoundTag brokenCopyTag = new CompoundTag() {
+            @Override
+            public CompoundTag copy() {
+                throw new IllegalStateException("copy exploded");
+            }
+        };
+        brokenCopyTag.putInt("DataVersion", currentVersion);
+        brokenCopyTag.putString("Status", "full");
+        brokenCopyTag.put("nested", StringTag.valueOf("safe"));
+        // Add latch only after round-trip so roundTripNbt doesn't wait on the latch itself.
+        CompoundTag tier2Copy = PendingWriteIsolation.submitIsolatedLoad(
+                pending,
+                pos,
+                () -> Either.left(brokenCopyTag),
+                task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> null))
+        ).get(5, TimeUnit.SECONDS);
+        assertNotNull(tier2Copy);
+        assertNotSame(brokenCopyTag, tier2Copy);
+        assertEquals("full", tier2Copy.getString("Status"));
+        assertEquals("safe", tier2Copy.getString("nested"));
+
+        // Verify tier 2 copy can be concurrently mutated by upgradeChunkTag while source writes.
+        brokenCopyTag.put("latch", latchTag(writerEntered, mutatorDone));
+        Path mca = tempDir.resolve("r.0.0.tier2.mca");
+        ChunkStorage storage = new ChunkStorage(tempDir, DataFixers.getDataFixer(), false);
+        ResourceKey<Level> overworld = fakeDimensionKey("minecraft:dimension", "minecraft:overworld");
+        AtomicReference<Throwable> writeError = new AtomicReference<>();
+        try (RegionFile region = new RegionFile(mca, tempDir, false)) {
+            ExecutorService io = Executors.newSingleThreadExecutor();
+            try {
+                Future<?> f = io.submit(() -> {
+                    try (DataOutputStream out = region.getChunkDataOutputStream(pos)) {
+                        NbtIo.write(brokenCopyTag, out);
+                    } catch (Throwable t) {
+                        writeError.set(t);
+                    }
+                });
+                assertTrue(writerEntered.await(5, TimeUnit.SECONDS));
+                storage.upgradeChunkTag(overworld, () -> null, tier2Copy, Optional.empty());
+                mutatorDone.countDown();
+                f.get(5, TimeUnit.SECONDS);
+            } finally {
+                io.shutdownNow();
+            }
+        } finally {
+            storage.close();
+        }
+        assertNull(writeError.get());
+
+        // Tier 3: both copy() and write() fail -> read future waits non-blockingly for PendingStore.result.
+        CompoundTag uncopyableTag = new CompoundTag() {
+            @Override
+            public CompoundTag copy() {
+                throw new IllegalStateException("copy exploded");
+            }
+
+            @Override
+            public void write(DataOutput out) throws IOException {
+                throw new IOException("write exploded");
+            }
+        };
+        uncopyableTag.putString("Status", "deferred");
+        CompletableFuture<CompoundTag> deferredRead = PendingWriteIsolation.submitIsolatedLoad(
+                pending,
+                pos,
+                () -> Either.left(uncopyableTag),
+                task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> {
+                    throw new AssertionError("must not turn into Either.right", e);
+                }))
+        );
+        assertFalse(deferredRead.isDone(), "tier-3 read must wait until PendingStore.result completes");
+        pendingEntry.result.complete(null);
+        assertSame(uncopyableTag, deferredRead.get(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void handlesDeletionMarkerDiskMissDiskErrorAndNullResultSafely() {
         ChunkPos pos = new ChunkPos(9, 10);
         Map<ChunkPos, Object> pending = new HashMap<>();
 
-        // 1. Pending deletion marker (null tag inside Either.left): must not throw or hang.
-        pending.put(pos, new Object());
-        Either<CompoundTag, Exception> deletion = PendingWriteIsolation
-                .wrap(pending, pos, () -> Either.left(null))
-                .get();
-        assertNull(deletion.map(t -> t, e -> null));
+        // 1. Pending deletion marker: right branch must be empty, left value must be null.
+        pending.put(pos, new FakePendingEntry());
+        Either<CompoundTag, Exception> deletion = PendingWriteIsolation.isolatePendingResult(
+                Either.left(null),
+                pending.get(pos),
+                pos,
+                new AtomicReference<>()
+        );
+        assertTrue(deletion.right().isEmpty(), "deletion marker must never produce Either.right");
+        assertNull(deletion.map(t -> t, e -> {
+            throw new AssertionError("unexpected error branch", e);
+        }));
 
         // 2. Disk miss: zero copy calls, exact original instance returned.
         pending.clear();
@@ -262,75 +517,94 @@ class PendingWriteIsolationTest {
                 return super.copy();
             }
         };
-        Either<CompoundTag, Exception> miss = PendingWriteIsolation
-                .wrap(pending, pos, () -> Either.left(diskTag))
-                .get();
-        assertSame(diskTag, miss.map(t -> t, e -> null));
+        CompoundTag miss = PendingWriteIsolation.submitIsolatedLoad(
+                pending,
+                pos,
+                () -> Either.left(diskTag),
+                task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> null))
+        ).join();
+        assertSame(diskTag, miss);
         assertEquals(0, copies.get());
 
-        // 3. Disk read failure: preserved untouched.
-        pending.put(pos, new Object());
+        // 3. Disk read failure preserved untouched.
+        pending.put(pos, new FakePendingEntry());
         IOException readFailure = new IOException("boom");
-        Either<CompoundTag, Exception> failed = PendingWriteIsolation
-                .wrap(pending, pos, () -> Either.right(readFailure))
-                .get();
+        Either<CompoundTag, Exception> failed = PendingWriteIsolation.isolatePendingResult(
+                Either.right(readFailure),
+                pending.get(pos),
+                pos,
+                new AtomicReference<>()
+        );
         assertSame(readFailure, failed.right().orElseThrow());
-
-        // 4. Copy failure: logs warning and returns original tag rather than hanging or Either.right.
-        CompoundTag brokenCopy = new CompoundTag() {
-            @Override
-            public CompoundTag copy() {
-                throw new IllegalStateException("copy exploded");
-            }
-        };
-        Either<CompoundTag, Exception> fallback = PendingWriteIsolation
-                .wrap(pending, pos, () -> Either.left(brokenCopy))
-                .get();
-        assertSame(brokenCopy, fallback.map(t -> t, e -> null));
-        assertTrue(fallback.right().isEmpty());
-
-        // 5. Null Either result: returned untouched.
-        assertNull(PendingWriteIsolation.wrap(pending, pos, () -> null).get());
     }
 
     @Test
-    void mailboxOrderingsArePreservedWithRealIOWorker(@TempDir Path tempDir) throws Exception {
-        Constructor<IOWorker> ctor = IOWorker.class.getDeclaredConstructor(Path.class, boolean.class, String.class);
-        ctor.setAccessible(true);
-        IOWorker worker = ctor.newInstance(tempDir, false, "test");
+    void scanVisitorClonesMutablePrimitiveArrays() {
+        CompoundTag pending = new CompoundTag();
+        pending.put("bytes", new ByteArrayTag(new byte[] {1, 2, 3}));
+        pending.put("ints", new IntArrayTag(new int[] {4, 5, 6}));
+        pending.put("longs", new LongArrayTag(new long[] {7L, 8L, 9L}));
+
+        CollectToTag collector = new CollectToTag();
+        pending.acceptAsRoot(PendingWriteIsolation.isolateScanVisitor(collector));
+        CompoundTag collected = (CompoundTag) collector.getResult();
+        assertNotNull(collected);
+
+        collected.getByteArray("bytes")[0] = 99;
+        collected.getIntArray("ints")[0] = 999;
+        collected.getLongArray("longs")[0] = 999L;
+
+        assertArrayEquals(new byte[] {1, 2, 3}, pending.getByteArray("bytes"));
+        assertArrayEquals(new int[] {4, 5, 6}, pending.getIntArray("ints"));
+        assertArrayEquals(new long[] {7L, 8L, 9L}, pending.getLongArray("longs"));
+    }
+
+    private static CompoundTag readViaIsolation(
+            Map<ChunkPos, Object> pending,
+            ChunkPos pos,
+            CompoundTag source
+    ) {
+        return PendingWriteIsolation.submitIsolatedLoad(
+                pending,
+                pos,
+                () -> Either.left(source),
+                task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> null))
+        ).join();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> CompletableFuture<T> invokeSubmitTask(
+            Method submitTask,
+            IOWorker worker,
+            Supplier<Either<T, Exception>> task
+    ) {
         try {
-            ChunkPos pos = new ChunkPos(2, 3);
-            Method loadAsync = IOWorker.class.getDeclaredMethod("loadAsync", ChunkPos.class);
-            loadAsync.setAccessible(true);
+            return (CompletableFuture<T>) submitTask.invoke(worker, task);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Failed invoking IOWorker.submitTask", e);
+        }
+    }
 
-            // Missing chunk returns null.
-            assertNull(worker.load(pos));
+    private static CompoundTag readPendingEntryData(Object pendingEntry) {
+        try {
+            for (Field field : pendingEntry.getClass().getDeclaredFields()) {
+                if (CompoundTag.class.isAssignableFrom(field.getType())) {
+                    field.setAccessible(true);
+                    return (CompoundTag) field.get(pendingEntry);
+                }
+            }
+            throw new AssertionError("No CompoundTag field on PendingStore");
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Failed reading PendingStore.data", e);
+        }
+    }
 
-            // Store, coalesce, then load.
-            CompoundTag first = new CompoundTag();
-            first.putString("Status", "empty");
-            CompoundTag second = new CompoundTag();
-            second.putString("Status", "full");
-            CompletableFuture<Void> store1 = worker.store(pos, first);
-            CompletableFuture<Void> store2 = worker.store(pos, second);
-            @SuppressWarnings("unchecked")
-            CompletableFuture<CompoundTag> read = (CompletableFuture<CompoundTag>) loadAsync.invoke(worker, pos);
-            assertEquals("full", read.get(5, TimeUnit.SECONDS).getString("Status"));
-            store1.get(5, TimeUnit.SECONDS);
-            store2.get(5, TimeUnit.SECONDS);
-
-            // Drained store then load reads from disk.
-            worker.synchronize(true).get(5, TimeUnit.SECONDS);
-            assertEquals("full", worker.load(pos).getString("Status"));
-
-            // Pending deletion overrides valid chunk on disk.
-            CompletableFuture<Void> delete = worker.store(pos, null);
-            assertNull(worker.load(pos));
-            delete.get(5, TimeUnit.SECONDS);
-            worker.synchronize(true).get(5, TimeUnit.SECONDS);
-            assertNull(worker.load(pos));
-        } finally {
-            worker.close();
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(5, TimeUnit.SECONDS), "timed out waiting on latch");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("interrupted waiting on latch", e);
         }
     }
 
@@ -345,8 +619,12 @@ class PendingWriteIsolationTest {
         for (int i = 0; i < 8; i++) {
             tag.putInt("k" + i, i);
         }
-        // Latch triggers inside the nested tag write while the root HashMap iterator is active.
-        CompoundTag latchTag = new CompoundTag() {
+        tag.put("latch", latchTag(writerEntered, mutatorDone));
+        return tag;
+    }
+
+    private static CompoundTag latchTag(CountDownLatch writerEntered, CountDownLatch mutatorDone) {
+        return new CompoundTag() {
             @Override
             public void write(DataOutput out) throws IOException {
                 writerEntered.countDown();
@@ -361,8 +639,6 @@ class PendingWriteIsolationTest {
                 super.write(out);
             }
         };
-        tag.put("latch", latchTag);
-        return tag;
     }
 
     @SuppressWarnings("unchecked")
@@ -390,5 +666,9 @@ class PendingWriteIsolationTest {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Failed to construct CompoundTag with custom map", e);
         }
+    }
+
+    private static final class FakePendingEntry {
+        final CompletableFuture<Void> result = new CompletableFuture<>();
     }
 }

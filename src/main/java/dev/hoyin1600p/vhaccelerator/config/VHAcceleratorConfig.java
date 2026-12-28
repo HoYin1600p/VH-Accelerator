@@ -526,6 +526,9 @@ public final class VHAcceleratorConfig {
                             "inflate for every loaded chunk (vanilla 1.19 made the same change).",
                             "Deserialization, POI updates, Forge's ChunkDataEvent.Load and every error",
                             "path still run on the server thread in the vanilla order.",
+                            "Controls only off-thread scheduling; VHA's pending-write isolation and",
+                            "aborted-write commit guard stay enabled on supported Forge 40.3.x layouts",
+                            "regardless of this setting or Compare Mode.",
                             "Integrated and dedicated server. Restart required.")
                     .define("asyncChunkDiskReads", true);
             indexObjectHolderDispatch = builder

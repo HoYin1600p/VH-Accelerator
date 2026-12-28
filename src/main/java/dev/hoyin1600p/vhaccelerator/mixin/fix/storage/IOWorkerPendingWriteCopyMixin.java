@@ -3,22 +3,25 @@ package dev.hoyin1600p.vhaccelerator.mixin.fix.storage;
 import com.mojang.datafixers.util.Either;
 import dev.hoyin1600p.vhaccelerator.storagefix.PendingWriteIsolation;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StreamTagVisitor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.storage.IOWorker;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArgs;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Deep-copies chunk tags returned from {@code IOWorker.pendingWrites} inside
- * the mailbox thread before {@code tellStorePending()} can begin serializing
- * them. Always on regardless of {@code asyncChunkDiskReads} or Compare Mode,
- * because vanilla's blocking {@code IOWorker.load} shares the same race.
+ * Isolates chunk tags read from {@code IOWorker.pendingWrites} inside the
+ * mailbox thread before {@code tellStorePending()} can begin serializing them,
+ * and clones mutable primitive arrays exposed through {@code IOWorker.scanChunk}.
+ * Uses {@code @Redirect} (never {@code @ModifyArgs}) so Mixin 0.8.5 on Forge
+ * 1.18.2 emits no synthetic {@code Args$N} class references.
  */
 @Mixin(IOWorker.class)
 public abstract class IOWorkerPendingWriteCopyMixin {
@@ -26,7 +29,12 @@ public abstract class IOWorkerPendingWriteCopyMixin {
     @Final
     private Map<ChunkPos, ?> pendingWrites;
 
-    @ModifyArgs(
+    @Shadow
+    private <T> CompletableFuture<T> submitTask(Supplier<Either<T, Exception>> task) {
+        throw new AssertionError();
+    }
+
+    @Redirect(
             method = "loadAsync(Lnet/minecraft/world/level/ChunkPos;)Ljava/util/concurrent/CompletableFuture;",
             at = @At(
                     value = "INVOKE",
@@ -36,9 +44,26 @@ public abstract class IOWorkerPendingWriteCopyMixin {
             ),
             require = 1
     )
-    @SuppressWarnings("unchecked")
-    private void vhaccelerator$isolatePendingWrite(Args args, ChunkPos pos) {
-        Supplier<Either<CompoundTag, Exception>> original = args.get(0);
-        args.set(0, PendingWriteIsolation.wrap(this.pendingWrites, pos, original));
+    private CompletableFuture<CompoundTag> vhaccelerator$isolatePendingWrite(
+            IOWorker self,
+            Supplier<Either<CompoundTag, Exception>> task,
+            ChunkPos pos
+    ) {
+        return PendingWriteIsolation.submitIsolatedLoad(
+                this.pendingWrites,
+                pos,
+                task,
+                this::submitTask
+        );
+    }
+
+    @ModifyVariable(
+            method = "scanChunk(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/StreamTagVisitor;)Ljava/util/concurrent/CompletableFuture;",
+            at = @At("HEAD"),
+            argsOnly = true,
+            require = 1
+    )
+    private StreamTagVisitor vhaccelerator$isolateScanVisitor(StreamTagVisitor visitor) {
+        return PendingWriteIsolation.isolateScanVisitor(visitor);
     }
 }
