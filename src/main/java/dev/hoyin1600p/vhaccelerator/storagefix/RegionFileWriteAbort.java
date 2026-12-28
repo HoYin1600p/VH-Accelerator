@@ -80,7 +80,7 @@ public final class RegionFileWriteAbort {
         }
     }
 
-    public static void closeCheckingAbort(DataOutputStream out, ChunkPos pos) throws IOException {
+    public static void closeCheckingAbort(DataOutputStream out) throws IOException {
         OpenWriteFrame frame = popOpenFrame();
         if (out == null) {
             return;
@@ -113,25 +113,6 @@ public final class RegionFileWriteAbort {
     static void clearThreadStateForTest() {
         OPEN_STACK.remove();
         ABORTED_BUFFERS.remove();
-    }
-
-    static DataOutputStream openTrackedStreamWithBuffer(
-            OutputStream rawBuffer,
-            java.util.function.Supplier<DataOutputStream> streamFactory
-    ) {
-        OpenWriteFrame frame = new OpenWriteFrame();
-        pushOpenFrame(frame);
-        recordChunkBuffer(rawBuffer);
-        try {
-            DataOutputStream stream = streamFactory.get();
-            if (stream == null) {
-                popOpenFrame();
-            }
-            return stream;
-        } catch (Throwable failure) {
-            popOpenFrame();
-            throw failure;
-        }
     }
 
     private static void pushOpenFrame(OpenWriteFrame frame) {

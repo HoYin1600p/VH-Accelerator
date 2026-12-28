@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 /**
  * Tracks opened chunk output streams and failed {@code NbtIo.write} calls in
  * {@code RegionFileStorage.write}, marking the matching stream close as
- * discarded for its exact {@code (RegionFile, ChunkPos)} so the region file
- * retains its previous valid chunk while still ending native zlib deflaters.
+ * discarded for its exact {@code RegionFile$ChunkBuffer} instance so the region
+ * file retains its previous valid chunk while still ending native zlib deflaters.
  */
 @Mixin(RegionFileStorage.class)
 public abstract class RegionFileStorageAbortMixin {
@@ -32,9 +32,7 @@ public abstract class RegionFileStorageAbortMixin {
     )
     private DataOutputStream vhaccelerator$openTrackedStream(
             RegionFile region,
-            ChunkPos pos,
-            ChunkPos outerPos,
-            CompoundTag tag
+            ChunkPos pos
     ) throws IOException {
         return RegionFileWriteAbort.openTrackedStream(region, pos);
     }
@@ -60,10 +58,10 @@ public abstract class RegionFileStorageAbortMixin {
                     value = "INVOKE",
                     target = "Ljava/io/DataOutputStream;close()V"
             ),
-            require = 2
+            require = 2,
+            allow = 2
     )
-    private void vhaccelerator$closeCheckingAbort(DataOutputStream out, ChunkPos pos, CompoundTag tag)
-            throws IOException {
-        RegionFileWriteAbort.closeCheckingAbort(out, pos);
+    private void vhaccelerator$closeCheckingAbort(DataOutputStream out) throws IOException {
+        RegionFileWriteAbort.closeCheckingAbort(out);
     }
 }

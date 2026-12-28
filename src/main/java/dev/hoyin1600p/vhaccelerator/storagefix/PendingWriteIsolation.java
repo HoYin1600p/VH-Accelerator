@@ -46,13 +46,17 @@ public final class PendingWriteIsolation {
      * <p>Isolation tiers on a pending hit:</p>
      * <ol>
      *   <li>Eager {@link CompoundTag#copy()} on the mailbox thread.</li>
-     *   <li>If {@code copy()} throws, an in-memory {@link NbtIo} write/read
-     *       round-trip produces an independent copy.</li>
-     *   <li>If both fail, the returned future waits non-blockingly for the
-     *       explicit {@code finally} writer-release signal emitted around
+     *   <li>For non-fatal {@code copy()} failures, an in-memory {@link NbtIo}
+     *       write/read round-trip produces an independent copy. Fatal JVM
+     *       errors ({@link VirtualMachineError}, {@link ThreadDeath}) skip this
+     *       allocating fallback and go directly to tier 3.</li>
+     *   <li>If both fail (or on fatal JVM errors during {@code copy()}), the
+     *       returned future waits non-blockingly for the explicit
+     *       {@code finally} writer-release signal emitted around
      *       {@code IOWorker.runStore}'s call to {@code RegionFileStorage.write}
-     *       (or {@code IOWorker.close()}), so publication never races a write
-     *       and never hangs even if serialization throws an {@link Error}.</li>
+     *       (or {@code IOWorker.close()} after mailbox closure), so publication
+     *       never races a write and never hangs even if serialization throws an
+     *       {@link Error}.</li>
      * </ol>
      *
      * <p>Upstream exceptions and direct cancellations are propagated without
@@ -77,11 +81,7 @@ public final class PendingWriteIsolation {
         CompletableFuture<CompoundTag> out = new CompletableFuture<>();
         loaded.whenComplete((tag, failure) -> {
             if (failure != null) {
-                if (loaded.isCancelled()) {
-                    out.cancel(false);
-                } else {
-                    out.completeExceptionally(failure);
-                }
+                out.completeExceptionally(failure);
                 return;
             }
             CompletableFuture<Void> wait = deferredWrite.get();
@@ -95,11 +95,44 @@ public final class PendingWriteIsolation {
     }
 
     /**
-     * Completes every deferred reader waiting on {@code (workerKey, pos)}.
-     * Called from a {@code finally} block around {@code RegionFileStorage.write}
-     * inside {@code IOWorker.runStore} so waiters release even on {@link Error}.
+     * Action executed under {@link #runStoreWithRelease}.
      */
-    public static void signalWriteFinished(Object workerKey, ChunkPos pos) {
+    @FunctionalInterface
+    public interface StoreWriteAction {
+        void write() throws IOException;
+    }
+
+    /**
+     * Executes {@code IOWorker.runStore}'s storage write, completes
+     * {@code PendingStore.result} exceptionally if serialization throws an
+     * {@link Error} (so {@code synchronize()} / {@code flushWorker()} cannot
+     * hang indefinitely), and always releases any deferred readers waiting on
+     * {@code (workerKey, pos)} in a {@code finally} block.
+     */
+    public static void runStoreWithRelease(
+            Object workerKey,
+            ChunkPos pos,
+            @Nullable CompletableFuture<Void> storeResult,
+            StoreWriteAction action
+    ) throws IOException {
+        try {
+            action.write();
+        } catch (Error error) {
+            if (storeResult != null) {
+                storeResult.completeExceptionally(error);
+            }
+            throw error;
+        } finally {
+            signalWriteFinished(workerKey, pos);
+        }
+    }
+
+    /**
+     * Completes every deferred reader waiting on {@code (workerKey, pos)}.
+     * Called from the {@code finally} block of {@link #runStoreWithRelease}
+     * so waiters release even on {@link Error}.
+     */
+    private static void signalWriteFinished(Object workerKey, ChunkPos pos) {
         List<CompletableFuture<Void>> waiters;
         synchronized (WRITE_RELEASE_WAITERS) {
             Map<ChunkPos, List<CompletableFuture<Void>>> byPos = WRITE_RELEASE_WAITERS.get(workerKey);
@@ -119,8 +152,9 @@ public final class PendingWriteIsolation {
     }
 
     /**
-     * Releases any remaining deferred readers for {@code workerKey} when its
-     * {@code IOWorker.close()} completes.
+     * Releases any remaining deferred readers for {@code workerKey} once
+     * {@code IOWorker.close()} finishes draining and closing its mailbox, just
+     * before storage closes.
      */
     public static void releaseAllForWorker(Object workerKey) {
         Map<ChunkPos, List<CompletableFuture<Void>>> byPos;
@@ -179,6 +213,18 @@ public final class PendingWriteIsolation {
         try {
             return tag.copy();
         } catch (RuntimeException | Error copyFailure) {
+            if (isFatalJvmError(copyFailure)) {
+                CompletableFuture<Void> release = registerWriteRelease(workerKey, pos);
+                deferredWrite.set(release);
+                LOGGER.error(
+                        "Pending chunk copy() hit fatal JVM error for {}; skipping allocating NBT round-trip "
+                                + "and deferring read publication until runStore finishes writing {}",
+                        pos,
+                        pos,
+                        copyFailure
+                );
+                return tag;
+            }
             LOGGER.warn(
                     "Pending chunk copy() failed for {}; attempting in-memory NBT round-trip",
                     pos,
@@ -199,6 +245,10 @@ public final class PendingWriteIsolation {
                 return tag;
             }
         }
+    }
+
+    private static boolean isFatalJvmError(Throwable failure) {
+        return failure instanceof VirtualMachineError || failure instanceof ThreadDeath;
     }
 
     private static CompletableFuture<Void> registerWriteRelease(Object workerKey, ChunkPos pos) {

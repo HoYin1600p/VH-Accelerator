@@ -472,11 +472,90 @@ class PendingWriteIsolationTest {
         assertNull(writeError.get());
 
         // Tier 3 with IOException AND with AssertionError (which Forge's runStore does not catch):
-        // finally release signal must complete the deferred future and clear waiter state in both cases.
-        for (boolean throwError : new boolean[] {false, true}) {
-            ChunkPos t3Pos = new ChunkPos(throwError ? 13 : 12, 12);
-            pending.put(t3Pos, new Object());
-            CompoundTag uncopyableTag = new CompoundTag() {
+        // exercise the shared production runStoreWithRelease wrapper on a held background writer thread.
+        ExecutorService writerPool = Executors.newSingleThreadExecutor();
+        try {
+            for (boolean throwError : new boolean[] {false, true}) {
+                ChunkPos t3Pos = new ChunkPos(throwError ? 13 : 12, 12);
+                pending.put(t3Pos, new Object());
+                CompoundTag uncopyableTag = new CompoundTag() {
+                    @Override
+                    public CompoundTag copy() {
+                        throw new IllegalStateException("copy exploded");
+                    }
+
+                    @Override
+                    public void write(DataOutput out) throws IOException {
+                        if (throwError) {
+                            throw new AssertionError("fatal write error");
+                        }
+                        throw new IOException("io write failure");
+                    }
+                };
+                uncopyableTag.putString("Status", "deferred");
+                CompletableFuture<CompoundTag> deferredRead = PendingWriteIsolation.submitIsolatedLoad(
+                        workerKey,
+                        pending,
+                        t3Pos,
+                        () -> Either.left(uncopyableTag),
+                        task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> {
+                            throw new AssertionError("must not turn into Either.right", e);
+                        }))
+                );
+                assertFalse(deferredRead.isDone(), "tier-3 read must wait for runStoreWithRelease");
+                assertTrue(PendingWriteIsolation.hasPendingWaiters(workerKey));
+
+                CountDownLatch t3WriterEntered = new CountDownLatch(1);
+                CountDownLatch allowWriterExit = new CountDownLatch(1);
+                CompletableFuture<Void> storeResult = new CompletableFuture<>();
+                // Snapshot synchronize() before the failing write runs so an incomplete Error hangs syncFuture.
+                CompletableFuture<Void> syncFuture = CompletableFuture.allOf(storeResult);
+                Future<?> storeTask = writerPool.submit(() -> {
+                    PendingWriteIsolation.runStoreWithRelease(workerKey, t3Pos, storeResult, () -> {
+                        t3WriterEntered.countDown();
+                        try {
+                            assertTrue(allowWriterExit.await(5, TimeUnit.SECONDS));
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("interrupted", e);
+                        }
+                        uncopyableTag.write(null);
+                    });
+                    return null;
+                });
+
+                assertTrue(t3WriterEntered.await(5, TimeUnit.SECONDS));
+                assertFalse(deferredRead.isDone(), "read must remain deferred while writer is still active");
+                allowWriterExit.countDown();
+
+                Class<? extends Throwable> expectedType = throwError ? AssertionError.class : IOException.class;
+                java.util.concurrent.ExecutionException ex = assertThrows(
+                        java.util.concurrent.ExecutionException.class,
+                        () -> storeTask.get(5, TimeUnit.SECONDS)
+                );
+                assertInstanceOf(expectedType, ex.getCause());
+                if (throwError) {
+                    assertTrue(storeResult.isCompletedExceptionally(),
+                            "Error must complete PendingStore.result exceptionally so synchronize() cannot hang");
+                    assertSame(ex.getCause(), storeResult.handle((v, f) -> f).get(5, TimeUnit.SECONDS));
+                    Throwable syncFailure = syncFuture.handle((v, f) -> f).get(5, TimeUnit.SECONDS);
+                    assertNotNull(syncFailure);
+                    Throwable syncCause = syncFailure instanceof java.util.concurrent.CompletionException
+                            ? syncFailure.getCause()
+                            : syncFailure;
+                    assertSame(ex.getCause(), syncCause);
+                } else {
+                    assertFalse(storeResult.isDone(),
+                            "IOException remains owned by IOWorker.runStore's catch (Exception) block");
+                }
+                assertSame(uncopyableTag, deferredRead.get(5, TimeUnit.SECONDS));
+                assertFalse(PendingWriteIsolation.hasPendingWaiters(workerKey));
+            }
+
+            // Direct releaseAllForWorker check (IOWorker.close() injection site is verified by ASM test).
+            ChunkPos closePos = new ChunkPos(14, 12);
+            pending.put(closePos, new Object());
+            CompoundTag closeTag = new CompoundTag() {
                 @Override
                 public CompoundTag copy() {
                     throw new IllegalStateException("copy exploded");
@@ -484,67 +563,58 @@ class PendingWriteIsolationTest {
 
                 @Override
                 public void write(DataOutput out) throws IOException {
-                    if (throwError) {
-                        throw new AssertionError("fatal write error");
-                    }
-                    throw new IOException("io write failure");
+                    throw new IOException("write exploded");
                 }
             };
-            uncopyableTag.putString("Status", "deferred");
-            CompletableFuture<CompoundTag> deferredRead = PendingWriteIsolation.submitIsolatedLoad(
+            closeTag.putString("Status", "close-release");
+            CompletableFuture<CompoundTag> closeWait = PendingWriteIsolation.submitIsolatedLoad(
                     workerKey,
                     pending,
-                    t3Pos,
-                    () -> Either.left(uncopyableTag),
-                    task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> {
-                        throw new AssertionError("must not turn into Either.right", e);
-                    }))
+                    closePos,
+                    () -> Either.left(closeTag),
+                    task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> null))
             );
-            assertFalse(deferredRead.isDone(), "tier-3 read must wait for runStore finally release signal");
+            assertFalse(closeWait.isDone());
             assertTrue(PendingWriteIsolation.hasPendingWaiters(workerKey));
 
-            // Simulate runStore's try { storage.write(...); } finally { signalWriteFinished(...); }.
-            Class<? extends Throwable> expectedType = throwError ? AssertionError.class : IOException.class;
-            assertThrows(
-                    expectedType,
-                    () -> {
-                        try {
-                            uncopyableTag.write(null);
-                        } finally {
-                            PendingWriteIsolation.signalWriteFinished(workerKey, t3Pos);
-                        }
-                    }
-            );
-            assertSame(uncopyableTag, deferredRead.get(5, TimeUnit.SECONDS));
+            PendingWriteIsolation.releaseAllForWorker(workerKey);
+            assertSame(closeTag, closeWait.get(5, TimeUnit.SECONDS));
             assertFalse(PendingWriteIsolation.hasPendingWaiters(workerKey));
+
+            // Fatal JVM error (OutOfMemoryError) during copy() must skip the allocating NBT round-trip
+            // and defer publication until runStoreWithRelease finishes.
+            ChunkPos oomPos = new ChunkPos(15, 12);
+            pending.put(oomPos, new Object());
+            AtomicInteger oomWriteCalls = new AtomicInteger();
+            CompoundTag oomTag = new CompoundTag() {
+                @Override
+                public CompoundTag copy() {
+                    throw new OutOfMemoryError("simulated oom");
+                }
+
+                @Override
+                public void write(DataOutput out) {
+                    oomWriteCalls.incrementAndGet();
+                }
+            };
+            oomTag.putString("Status", "oom-deferred");
+            CompletableFuture<CompoundTag> oomRead = PendingWriteIsolation.submitIsolatedLoad(
+                    workerKey,
+                    pending,
+                    oomPos,
+                    () -> Either.left(oomTag),
+                    task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> null))
+            );
+            assertEquals(0, oomWriteCalls.get(), "OutOfMemoryError must skip allocating NBT round-trip");
+            assertFalse(oomRead.isDone(), "fatal copy error must still defer publication until writer finishes");
+            assertTrue(PendingWriteIsolation.hasPendingWaiters(workerKey));
+
+            PendingWriteIsolation.runStoreWithRelease(workerKey, oomPos, new CompletableFuture<>(), () -> { });
+            assertSame(oomTag, oomRead.get(5, TimeUnit.SECONDS));
+            assertFalse(PendingWriteIsolation.hasPendingWaiters(workerKey));
+        } finally {
+            writerPool.shutdownNow();
         }
-
-        // Verify releaseAllForWorker (IOWorker.close() safety net) clears remaining waiters.
-        ChunkPos closePos = new ChunkPos(14, 12);
-        pending.put(closePos, new Object());
-        CompoundTag closeTag = new CompoundTag() {
-            @Override
-            public CompoundTag copy() {
-                throw new IllegalStateException("copy exploded");
-            }
-
-            @Override
-            public void write(DataOutput out) throws IOException {
-                throw new IOException("write exploded");
-            }
-        };
-        closeTag.putString("Status", "close-release");
-        CompletableFuture<CompoundTag> closeWait = PendingWriteIsolation.submitIsolatedLoad(
-                workerKey,
-                pending,
-                closePos,
-                () -> Either.left(closeTag),
-                task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> null))
-        );
-        assertFalse(closeWait.isDone());
-        PendingWriteIsolation.releaseAllForWorker(workerKey);
-        assertSame(closeTag, closeWait.get(5, TimeUnit.SECONDS));
-        assertFalse(PendingWriteIsolation.hasPendingWaiters(workerKey));
     }
 
     @Test
@@ -553,8 +623,9 @@ class PendingWriteIsolationTest {
         ChunkPos pos = new ChunkPos(15, 16);
         Map<ChunkPos, Object> pending = new HashMap<>();
 
+        CancellationException diagCancel = new CancellationException("diag-cancel");
         CompletableFuture<CompoundTag> cancelledSource = new CompletableFuture<>();
-        cancelledSource.cancel(false);
+        cancelledSource.completeExceptionally(diagCancel);
         CompletableFuture<CompoundTag> cancelledOut = PendingWriteIsolation.submitIsolatedLoad(
                 workerKey,
                 pending,
@@ -563,7 +634,8 @@ class PendingWriteIsolationTest {
                 task -> cancelledSource
         );
         assertTrue(cancelledOut.isCancelled(), "direct cancellation must stay cancelled");
-        assertThrows(CancellationException.class, cancelledOut::join);
+        assertSame(diagCancel, cancelledOut.handle((tag, failure) -> failure).join());
+        assertSame(diagCancel, assertThrows(CancellationException.class, cancelledOut::join));
 
         IOException rawIo = new IOException("disk-boom");
         CompletableFuture<CompoundTag> failedSource = new CompletableFuture<>();
@@ -575,8 +647,7 @@ class PendingWriteIsolationTest {
                 () -> Either.left(null),
                 task -> failedSource
         );
-        Throwable unwrapped = assertThrows(java.util.concurrent.CompletionException.class, failedOut::join);
-        assertSame(rawIo, unwrapped.getCause());
+        assertSame(rawIo, failedOut.handle((tag, failure) -> failure).join());
     }
 
     @Test

@@ -24,10 +24,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Isolates chunk tags read from {@code IOWorker.pendingWrites} inside the
  * mailbox thread before {@code tellStorePending()} can begin serializing them,
- * signals writer release in {@code runStore}'s {@code finally} boundary (even
- * on {@link Error}), and clones mutable primitive arrays exposed through
- * {@code IOWorker.scanChunk}. Uses {@code @Redirect} (never {@code @ModifyArgs})
- * so Mixin 0.8.5 on Forge 1.18.2 emits no synthetic {@code Args$N} references.
+ * signals writer release in {@code runStore}'s {@code finally} boundary while
+ * completing {@code PendingStore.result} exceptionally on {@link Error}, and
+ * clones mutable primitive arrays exposed through {@code IOWorker.scanChunk}.
+ * Uses {@code @Redirect} (never {@code @ModifyArgs}) so Mixin 0.8.5 on Forge
+ * 1.18.2 emits no synthetic {@code Args$N} references.
  */
 @Mixin(IOWorker.class)
 public abstract class IOWorkerPendingWriteCopyMixin {
@@ -78,16 +79,27 @@ public abstract class IOWorkerPendingWriteCopyMixin {
     private void vhaccelerator$writeWithReleaseSignal(
             RegionFileStorage storage,
             ChunkPos pos,
-            @Nullable CompoundTag tag
+            @Nullable CompoundTag tag,
+            ChunkPos outerPos,
+            IOWorker.PendingStore pendingStore
     ) throws IOException {
-        try {
-            ((RegionFileStorageWriteInvoker) (Object) storage).vhaccelerator$write(pos, tag);
-        } finally {
-            PendingWriteIsolation.signalWriteFinished((IOWorker) (Object) this, pos);
-        }
+        PendingWriteIsolation.runStoreWithRelease(
+                (IOWorker) (Object) this,
+                outerPos,
+                pendingStore.result,
+                () -> ((RegionFileStorageWriteInvoker) (Object) storage).vhaccelerator$write(pos, tag)
+        );
     }
 
-    @Inject(method = "close()V", at = @At("RETURN"), require = 1)
+    @Inject(
+            method = "close()V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/util/thread/ProcessorMailbox;close()V",
+                    shift = At.Shift.AFTER
+            ),
+            require = 1
+    )
     private void vhaccelerator$releaseDeferredWaitersOnClose(CallbackInfo ci) {
         PendingWriteIsolation.releaseAllForWorker((IOWorker) (Object) this);
     }
