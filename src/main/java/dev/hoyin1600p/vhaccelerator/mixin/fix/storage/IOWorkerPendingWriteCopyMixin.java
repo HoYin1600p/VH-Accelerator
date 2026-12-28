@@ -2,26 +2,32 @@ package dev.hoyin1600p.vhaccelerator.mixin.fix.storage;
 
 import com.mojang.datafixers.util.Either;
 import dev.hoyin1600p.vhaccelerator.storagefix.PendingWriteIsolation;
+import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import javax.annotation.Nullable;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StreamTagVisitor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.storage.IOWorker;
+import net.minecraft.world.level.chunk.storage.RegionFileStorage;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Isolates chunk tags read from {@code IOWorker.pendingWrites} inside the
  * mailbox thread before {@code tellStorePending()} can begin serializing them,
- * and clones mutable primitive arrays exposed through {@code IOWorker.scanChunk}.
- * Uses {@code @Redirect} (never {@code @ModifyArgs}) so Mixin 0.8.5 on Forge
- * 1.18.2 emits no synthetic {@code Args$N} class references.
+ * signals writer release in {@code runStore}'s {@code finally} boundary (even
+ * on {@link Error}), and clones mutable primitive arrays exposed through
+ * {@code IOWorker.scanChunk}. Uses {@code @Redirect} (never {@code @ModifyArgs})
+ * so Mixin 0.8.5 on Forge 1.18.2 emits no synthetic {@code Args$N} references.
  */
 @Mixin(IOWorker.class)
 public abstract class IOWorkerPendingWriteCopyMixin {
@@ -50,11 +56,40 @@ public abstract class IOWorkerPendingWriteCopyMixin {
             ChunkPos pos
     ) {
         return PendingWriteIsolation.submitIsolatedLoad(
+                self,
                 this.pendingWrites,
                 pos,
                 task,
                 this::submitTask
         );
+    }
+
+    @Redirect(
+            method = "runStore(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/storage/IOWorker$PendingStore;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/chunk/storage/RegionFileStorage;write("
+                            + "Lnet/minecraft/world/level/ChunkPos;"
+                            + "Lnet/minecraft/nbt/CompoundTag;"
+                            + ")V"
+            ),
+            require = 1
+    )
+    private void vhaccelerator$writeWithReleaseSignal(
+            RegionFileStorage storage,
+            ChunkPos pos,
+            @Nullable CompoundTag tag
+    ) throws IOException {
+        try {
+            ((RegionFileStorageWriteInvoker) (Object) storage).vhaccelerator$write(pos, tag);
+        } finally {
+            PendingWriteIsolation.signalWriteFinished((IOWorker) (Object) this, pos);
+        }
+    }
+
+    @Inject(method = "close()V", at = @At("RETURN"), require = 1)
+    private void vhaccelerator$releaseDeferredWaitersOnClose(CallbackInfo ci) {
+        PendingWriteIsolation.releaseAllForWorker((IOWorker) (Object) this);
     }
 
     @ModifyVariable(

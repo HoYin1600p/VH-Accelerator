@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -112,8 +113,9 @@ class PendingWriteIsolationTest {
             CompoundTag fixedSourceTag = createChunkTagWithLatch(currentVersion, fixedWriterEntered, fixedMutatorDone);
 
             Map<ChunkPos, Object> fixedPending = new LinkedHashMap<>();
-            fixedPending.put(pos, new FakePendingEntry());
+            fixedPending.put(pos, new Object());
             CompoundTag isolatedTag = PendingWriteIsolation.submitIsolatedLoad(
+                    new Object(),
                     fixedPending,
                     pos,
                     () -> Either.left(fixedSourceTag),
@@ -194,6 +196,7 @@ class PendingWriteIsolationTest {
             CompletableFuture<CompoundTag> vanillaRead =
                     (CompletableFuture<CompoundTag>) loadAsync.invoke(worker, pos);
             CompletableFuture<CompoundTag> isolatedRead = PendingWriteIsolation.submitIsolatedLoad(
+                    worker,
                     realPendingWrites,
                     pos,
                     () -> {
@@ -218,15 +221,14 @@ class PendingWriteIsolationTest {
             store1.get(5, TimeUnit.SECONDS);
             store2.get(5, TimeUnit.SECONDS);
 
-            // Verify pending lookup runs at supplier execution time, not wrapper creation time:
-            // queue a barrier, submit isolated load BEFORE queueing store? Actually reverse:
-            // wrap before entry exists in map, then insert into map before supplier executes.
+            // The pending lookup must run when the supplier executes, not when it is wrapped.
             Map<ChunkPos, Object> deferredMap = new HashMap<>();
             ChunkPos deferredPos = new ChunkPos(8, 9);
             CompoundTag deferredSource = new CompoundTag();
             deferredSource.putString("Status", "late-hit");
             AtomicReference<Supplier<Either<CompoundTag, Exception>>> captured = new AtomicReference<>();
             CompletableFuture<CompoundTag> deferredFuture = PendingWriteIsolation.submitIsolatedLoad(
+                    worker,
                     deferredMap,
                     deferredPos,
                     () -> Either.left(deferredSource),
@@ -236,7 +238,7 @@ class PendingWriteIsolationTest {
                     }
             );
             assertNotNull(captured.get());
-            deferredMap.put(deferredPos, new FakePendingEntry());
+            deferredMap.put(deferredPos, new Object());
             CompoundTag deferredResult = captured.get().get().map(t -> t, e -> null);
             assertNotSame(deferredSource, deferredResult, "pending lookup must run inside supplier");
             assertEquals("late-hit", deferredResult.getString("Status"));
@@ -256,6 +258,7 @@ class PendingWriteIsolationTest {
             assertTrue(delHeld.await(5, TimeUnit.SECONDS));
             CompletableFuture<Void> deleteStore = worker.store(pos, null);
             CompletableFuture<CompoundTag> deleteRead = PendingWriteIsolation.submitIsolatedLoad(
+                    worker,
                     realPendingWrites,
                     pos,
                     () -> {
@@ -296,9 +299,9 @@ class PendingWriteIsolationTest {
         source.put("Longs", new LongArrayTag(new long[] {100L, 200L, 300L}));
 
         Map<ChunkPos, Object> pending = new HashMap<>();
-        pending.put(pos, new FakePendingEntry());
-        CompoundTag copy1 = readViaIsolation(pending, pos, source);
-        CompoundTag copy2 = readViaIsolation(pending, pos, source);
+        pending.put(pos, new Object());
+        CompoundTag copy1 = readViaIsolation(new Object(), pending, pos, source);
+        CompoundTag copy2 = readViaIsolation(new Object(), pending, pos, source);
 
         assertNotSame(source, copy1);
         assertNotSame(source, copy2);
@@ -357,11 +360,20 @@ class PendingWriteIsolationTest {
         }
         backing.put("latch", latchTag(writerEntered, mutatorDone));
         CompoundTag source = newCompoundTagWithMap(backing);
+        // Build independent full expected tag before concurrent serialization.
+        CompoundTag expected = new CompoundTag();
+        expected.putInt("DataVersion", currentVersion);
+        expected.putString("Status", "full");
+        expected.put("sections", new ListTag());
+        for (int i = 0; i < 8; i++) {
+            expected.putInt("k" + i, i);
+        }
+        expected.put("latch", new CompoundTag());
 
         ChunkPos pos = new ChunkPos(4, 5);
         Map<ChunkPos, Object> pending = new HashMap<>();
-        pending.put(pos, new FakePendingEntry());
-        CompoundTag isolated = readViaIsolation(pending, pos, source);
+        pending.put(pos, new Object());
+        CompoundTag isolated = readViaIsolation(new Object(), pending, pos, source);
         assertNotSame(source, isolated);
 
         Path mca = tempDir.resolve("r.0.0.mca");
@@ -393,23 +405,19 @@ class PendingWriteIsolationTest {
              DataInputStream in = reopened.getChunkDataInputStream(pos)) {
             assertNotNull(in);
             CompoundTag reloaded = NbtIo.read(in);
-            assertEquals("full", reloaded.getString("Status"));
-            assertTrue(reloaded.contains("sections"));
-            assertFalse(reloaded.contains("__context"));
-            for (int i = 0; i < 8; i++) {
-                assertEquals(i, reloaded.getInt("k" + i));
-            }
+            assertEquals(expected.getAllKeys(), reloaded.getAllKeys(), "all root keys must survive");
+            assertEquals(expected, reloaded, "reloaded payload must match expected tag exactly");
         }
     }
 
     @Test
-    void tier2RoundTripFallbackAndTier3DeferredPublicationPreventUnsafeSharing(@TempDir Path tempDir)
+    void tier2RoundTripFallbackAndTier3ReleaseSignalWorkForIoExceptionAndError(@TempDir Path tempDir)
             throws Exception {
         int currentVersion = SharedConstants.getCurrentVersion().getWorldVersion();
         ChunkPos pos = new ChunkPos(11, 12);
+        Object workerKey = new Object();
         Map<ChunkPos, Object> pending = new HashMap<>();
-        FakePendingEntry pendingEntry = new FakePendingEntry();
-        pending.put(pos, pendingEntry);
+        pending.put(pos, new Object());
 
         // Tier 2: copy() throws, write() works -> NBT round-trip returns an independent copy with zero CME.
         CountDownLatch writerEntered = new CountDownLatch(1);
@@ -423,8 +431,8 @@ class PendingWriteIsolationTest {
         brokenCopyTag.putInt("DataVersion", currentVersion);
         brokenCopyTag.putString("Status", "full");
         brokenCopyTag.put("nested", StringTag.valueOf("safe"));
-        // Add latch only after round-trip so roundTripNbt doesn't wait on the latch itself.
         CompoundTag tier2Copy = PendingWriteIsolation.submitIsolatedLoad(
+                workerKey,
                 pending,
                 pos,
                 () -> Either.left(brokenCopyTag),
@@ -463,8 +471,58 @@ class PendingWriteIsolationTest {
         }
         assertNull(writeError.get());
 
-        // Tier 3: both copy() and write() fail -> read future waits non-blockingly for PendingStore.result.
-        CompoundTag uncopyableTag = new CompoundTag() {
+        // Tier 3 with IOException AND with AssertionError (which Forge's runStore does not catch):
+        // finally release signal must complete the deferred future and clear waiter state in both cases.
+        for (boolean throwError : new boolean[] {false, true}) {
+            ChunkPos t3Pos = new ChunkPos(throwError ? 13 : 12, 12);
+            pending.put(t3Pos, new Object());
+            CompoundTag uncopyableTag = new CompoundTag() {
+                @Override
+                public CompoundTag copy() {
+                    throw new IllegalStateException("copy exploded");
+                }
+
+                @Override
+                public void write(DataOutput out) throws IOException {
+                    if (throwError) {
+                        throw new AssertionError("fatal write error");
+                    }
+                    throw new IOException("io write failure");
+                }
+            };
+            uncopyableTag.putString("Status", "deferred");
+            CompletableFuture<CompoundTag> deferredRead = PendingWriteIsolation.submitIsolatedLoad(
+                    workerKey,
+                    pending,
+                    t3Pos,
+                    () -> Either.left(uncopyableTag),
+                    task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> {
+                        throw new AssertionError("must not turn into Either.right", e);
+                    }))
+            );
+            assertFalse(deferredRead.isDone(), "tier-3 read must wait for runStore finally release signal");
+            assertTrue(PendingWriteIsolation.hasPendingWaiters(workerKey));
+
+            // Simulate runStore's try { storage.write(...); } finally { signalWriteFinished(...); }.
+            Class<? extends Throwable> expectedType = throwError ? AssertionError.class : IOException.class;
+            assertThrows(
+                    expectedType,
+                    () -> {
+                        try {
+                            uncopyableTag.write(null);
+                        } finally {
+                            PendingWriteIsolation.signalWriteFinished(workerKey, t3Pos);
+                        }
+                    }
+            );
+            assertSame(uncopyableTag, deferredRead.get(5, TimeUnit.SECONDS));
+            assertFalse(PendingWriteIsolation.hasPendingWaiters(workerKey));
+        }
+
+        // Verify releaseAllForWorker (IOWorker.close() safety net) clears remaining waiters.
+        ChunkPos closePos = new ChunkPos(14, 12);
+        pending.put(closePos, new Object());
+        CompoundTag closeTag = new CompoundTag() {
             @Override
             public CompoundTag copy() {
                 throw new IllegalStateException("copy exploded");
@@ -475,30 +533,63 @@ class PendingWriteIsolationTest {
                 throw new IOException("write exploded");
             }
         };
-        uncopyableTag.putString("Status", "deferred");
-        CompletableFuture<CompoundTag> deferredRead = PendingWriteIsolation.submitIsolatedLoad(
+        closeTag.putString("Status", "close-release");
+        CompletableFuture<CompoundTag> closeWait = PendingWriteIsolation.submitIsolatedLoad(
+                workerKey,
+                pending,
+                closePos,
+                () -> Either.left(closeTag),
+                task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> null))
+        );
+        assertFalse(closeWait.isDone());
+        PendingWriteIsolation.releaseAllForWorker(workerKey);
+        assertSame(closeTag, closeWait.get(5, TimeUnit.SECONDS));
+        assertFalse(PendingWriteIsolation.hasPendingWaiters(workerKey));
+    }
+
+    @Test
+    void submitIsolatedLoadPreservesDirectCancellationAndRawFailure() {
+        Object workerKey = new Object();
+        ChunkPos pos = new ChunkPos(15, 16);
+        Map<ChunkPos, Object> pending = new HashMap<>();
+
+        CompletableFuture<CompoundTag> cancelledSource = new CompletableFuture<>();
+        cancelledSource.cancel(false);
+        CompletableFuture<CompoundTag> cancelledOut = PendingWriteIsolation.submitIsolatedLoad(
+                workerKey,
                 pending,
                 pos,
-                () -> Either.left(uncopyableTag),
-                task -> CompletableFuture.completedFuture(task.get().map(t -> t, e -> {
-                    throw new AssertionError("must not turn into Either.right", e);
-                }))
+                () -> Either.left(null),
+                task -> cancelledSource
         );
-        assertFalse(deferredRead.isDone(), "tier-3 read must wait until PendingStore.result completes");
-        pendingEntry.result.complete(null);
-        assertSame(uncopyableTag, deferredRead.get(5, TimeUnit.SECONDS));
+        assertTrue(cancelledOut.isCancelled(), "direct cancellation must stay cancelled");
+        assertThrows(CancellationException.class, cancelledOut::join);
+
+        IOException rawIo = new IOException("disk-boom");
+        CompletableFuture<CompoundTag> failedSource = new CompletableFuture<>();
+        failedSource.completeExceptionally(rawIo);
+        CompletableFuture<CompoundTag> failedOut = PendingWriteIsolation.submitIsolatedLoad(
+                workerKey,
+                pending,
+                pos,
+                () -> Either.left(null),
+                task -> failedSource
+        );
+        Throwable unwrapped = assertThrows(java.util.concurrent.CompletionException.class, failedOut::join);
+        assertSame(rawIo, unwrapped.getCause());
     }
 
     @Test
     void handlesDeletionMarkerDiskMissDiskErrorAndNullResultSafely() {
         ChunkPos pos = new ChunkPos(9, 10);
+        Object workerKey = new Object();
         Map<ChunkPos, Object> pending = new HashMap<>();
 
         // 1. Pending deletion marker: right branch must be empty, left value must be null.
-        pending.put(pos, new FakePendingEntry());
+        pending.put(pos, new Object());
         Either<CompoundTag, Exception> deletion = PendingWriteIsolation.isolatePendingResult(
                 Either.left(null),
-                pending.get(pos),
+                workerKey,
                 pos,
                 new AtomicReference<>()
         );
@@ -518,6 +609,7 @@ class PendingWriteIsolationTest {
             }
         };
         CompoundTag miss = PendingWriteIsolation.submitIsolatedLoad(
+                workerKey,
                 pending,
                 pos,
                 () -> Either.left(diskTag),
@@ -527,11 +619,11 @@ class PendingWriteIsolationTest {
         assertEquals(0, copies.get());
 
         // 3. Disk read failure preserved untouched.
-        pending.put(pos, new FakePendingEntry());
+        pending.put(pos, new Object());
         IOException readFailure = new IOException("boom");
         Either<CompoundTag, Exception> failed = PendingWriteIsolation.isolatePendingResult(
                 Either.right(readFailure),
-                pending.get(pos),
+                workerKey,
                 pos,
                 new AtomicReference<>()
         );
@@ -560,11 +652,13 @@ class PendingWriteIsolationTest {
     }
 
     private static CompoundTag readViaIsolation(
+            Object workerKey,
             Map<ChunkPos, Object> pending,
             ChunkPos pos,
             CompoundTag source
     ) {
         return PendingWriteIsolation.submitIsolatedLoad(
+                workerKey,
                 pending,
                 pos,
                 () -> Either.left(source),
@@ -666,9 +760,5 @@ class PendingWriteIsolationTest {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Failed to construct CompoundTag with custom map", e);
         }
-    }
-
-    private static final class FakePendingEntry {
-        final CompletableFuture<Void> result = new CompletableFuture<>();
     }
 }

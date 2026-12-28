@@ -3,6 +3,7 @@ package dev.hoyin1600p.vhaccelerator.storagefix;
 import java.io.DataOutput;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.IdentityHashMap;
@@ -18,167 +19,166 @@ import net.minecraft.world.level.chunk.storage.RegionFile;
  * enclosing try-with-resources closes the stream, while still running wrapper
  * stream cleanup so native zlib {@code Deflater} resources are released.
  *
- * <p>Discard state is scoped to the exact {@code (RegionFile, ChunkPos)} pair,
- * and nested normal closes push a pass-through barrier so they can never
- * inherit an outer aborted write's discard state.</p>
+ * <p>Uses a per-thread open-write stack so stream wrapping between open and
+ * write cannot break abort tracking or leak state, paired with exact
+ * {@code RegionFile$ChunkBuffer} object identity so neither another region nor
+ * a direct nested write at the same coordinates can inherit an outer abort.</p>
  */
 public final class RegionFileWriteAbort {
-    private static final DiscardFrame PASS_THROUGH = new DiscardFrame(null, null);
-    private static final ThreadLocal<IdentityHashMap<DataOutputStream, StreamRecord>> STREAM_STATE =
+    private static final ThreadLocal<Deque<OpenWriteFrame>> OPEN_STACK = new ThreadLocal<>();
+    private static final ThreadLocal<IdentityHashMap<Object, Boolean>> ABORTED_BUFFERS =
             new ThreadLocal<>();
-    private static final ThreadLocal<Deque<DiscardFrame>> DISCARD_STACK = new ThreadLocal<>();
 
     private RegionFileWriteAbort() {
     }
 
     public static DataOutputStream openTrackedStream(RegionFile region, ChunkPos pos) throws IOException {
-        DataOutputStream stream = region.getChunkDataOutputStream(pos);
-        if (stream != null) {
-            recordStream(stream, region);
+        OpenWriteFrame frame = new OpenWriteFrame();
+        pushOpenFrame(frame);
+        DataOutputStream stream;
+        try {
+            stream = region.getChunkDataOutputStream(pos);
+        } catch (Throwable failure) {
+            popOpenFrame();
+            throw failure;
+        }
+        if (stream == null) {
+            popOpenFrame();
         }
         return stream;
+    }
+
+    /**
+     * Associates the raw {@code RegionFile.ChunkBuffer} with the current tracked
+     * write frame if one is open and has not yet captured its buffer. Direct
+     * nested {@code RegionFile.getChunkDataOutputStream} calls leave the outer
+     * frame untouched.
+     */
+    public static void recordChunkBuffer(@Nullable OutputStream rawBuffer) {
+        if (rawBuffer == null) {
+            return;
+        }
+        Deque<OpenWriteFrame> stack = OPEN_STACK.get();
+        if (stack == null) {
+            return;
+        }
+        OpenWriteFrame top = stack.peek();
+        if (top != null && top.chunkBuffer == null) {
+            top.chunkBuffer = rawBuffer;
+        }
     }
 
     public static void writeTrackingAbort(CompoundTag tag, DataOutput out) throws IOException {
         try {
             NbtIo.write(tag, out);
         } catch (Throwable failure) {
-            if (out instanceof DataOutputStream stream) {
-                markAborted(stream);
+            Deque<OpenWriteFrame> stack = OPEN_STACK.get();
+            if (stack != null && !stack.isEmpty()) {
+                stack.peek().aborted = true;
             }
             throw failure;
         }
     }
 
     public static void closeCheckingAbort(DataOutputStream out, ChunkPos pos) throws IOException {
+        OpenWriteFrame frame = popOpenFrame();
         if (out == null) {
             return;
         }
-        StreamRecord record = consumeStream(out);
-        if (record == null || !record.aborted) {
-            if (DISCARD_STACK.get() == null) {
-                out.close();
-                return;
-            }
-            pushDiscardFrame(PASS_THROUGH);
-            try {
-                out.close();
-            } finally {
-                popDiscardFrame();
-            }
+        if (frame == null || !frame.aborted || frame.chunkBuffer == null) {
+            out.close();
             return;
         }
-        pushDiscardFrame(new DiscardFrame(record.region, pos));
+        Object buffer = frame.chunkBuffer;
+        addAbortedBuffer(buffer);
         try {
             out.close();
         } finally {
-            popDiscardFrame();
+            removeAbortedBuffer(buffer);
         }
     }
 
-    public static boolean isDiscardingWrite(@Nullable RegionFile region, @Nullable ChunkPos pos) {
-        if (region == null || pos == null) {
+    public static boolean shouldDiscardBuffer(@Nullable Object chunkBuffer) {
+        if (chunkBuffer == null) {
             return false;
         }
-        Deque<DiscardFrame> stack = DISCARD_STACK.get();
-        if (stack == null) {
-            return false;
-        }
-        DiscardFrame top = stack.peek();
-        return top != null && top.region == region && pos.equals(top.pos);
+        IdentityHashMap<Object, Boolean> set = ABORTED_BUFFERS.get();
+        return set != null && set.containsKey(chunkBuffer);
     }
 
     static boolean hasActiveThreadState() {
-        return STREAM_STATE.get() != null || DISCARD_STACK.get() != null;
+        return OPEN_STACK.get() != null || ABORTED_BUFFERS.get() != null;
     }
 
     static void clearThreadStateForTest() {
-        STREAM_STATE.remove();
-        DISCARD_STACK.remove();
+        OPEN_STACK.remove();
+        ABORTED_BUFFERS.remove();
     }
 
-    static void bindRegionForTest(DataOutputStream stream, RegionFile region) {
-        recordStream(stream, region);
-    }
-
-    private static void recordStream(DataOutputStream stream, RegionFile region) {
-        IdentityHashMap<DataOutputStream, StreamRecord> map = STREAM_STATE.get();
-        if (map == null) {
-            map = new IdentityHashMap<>(2);
-            STREAM_STATE.set(map);
-        }
-        map.put(stream, new StreamRecord(region, false));
-    }
-
-    private static void markAborted(DataOutputStream stream) {
-        IdentityHashMap<DataOutputStream, StreamRecord> map = STREAM_STATE.get();
-        if (map == null) {
-            map = new IdentityHashMap<>(2);
-            STREAM_STATE.set(map);
-        }
-        StreamRecord existing = map.get(stream);
-        if (existing != null) {
-            existing.aborted = true;
-        } else {
-            map.put(stream, new StreamRecord(null, true));
+    static DataOutputStream openTrackedStreamWithBuffer(
+            OutputStream rawBuffer,
+            java.util.function.Supplier<DataOutputStream> streamFactory
+    ) {
+        OpenWriteFrame frame = new OpenWriteFrame();
+        pushOpenFrame(frame);
+        recordChunkBuffer(rawBuffer);
+        try {
+            DataOutputStream stream = streamFactory.get();
+            if (stream == null) {
+                popOpenFrame();
+            }
+            return stream;
+        } catch (Throwable failure) {
+            popOpenFrame();
+            throw failure;
         }
     }
 
-    @Nullable
-    private static StreamRecord consumeStream(DataOutputStream stream) {
-        IdentityHashMap<DataOutputStream, StreamRecord> map = STREAM_STATE.get();
-        if (map == null) {
-            return null;
-        }
-        StreamRecord record = map.remove(stream);
-        if (map.isEmpty()) {
-            STREAM_STATE.remove();
-        }
-        return record;
-    }
-
-    private static void pushDiscardFrame(DiscardFrame frame) {
-        Deque<DiscardFrame> stack = DISCARD_STACK.get();
+    private static void pushOpenFrame(OpenWriteFrame frame) {
+        Deque<OpenWriteFrame> stack = OPEN_STACK.get();
         if (stack == null) {
             stack = new ArrayDeque<>(2);
-            DISCARD_STACK.set(stack);
+            OPEN_STACK.set(stack);
         }
         stack.push(frame);
     }
 
-    private static void popDiscardFrame() {
-        Deque<DiscardFrame> stack = DISCARD_STACK.get();
+    @Nullable
+    private static OpenWriteFrame popOpenFrame() {
+        Deque<OpenWriteFrame> stack = OPEN_STACK.get();
         if (stack == null) {
+            return null;
+        }
+        OpenWriteFrame frame = stack.isEmpty() ? null : stack.pop();
+        if (stack.isEmpty()) {
+            OPEN_STACK.remove();
+        }
+        return frame;
+    }
+
+    private static void addAbortedBuffer(Object buffer) {
+        IdentityHashMap<Object, Boolean> set = ABORTED_BUFFERS.get();
+        if (set == null) {
+            set = new IdentityHashMap<>(2);
+            ABORTED_BUFFERS.set(set);
+        }
+        set.put(buffer, Boolean.TRUE);
+    }
+
+    private static void removeAbortedBuffer(Object buffer) {
+        IdentityHashMap<Object, Boolean> set = ABORTED_BUFFERS.get();
+        if (set == null) {
             return;
         }
-        if (!stack.isEmpty()) {
-            stack.pop();
-        }
-        if (stack.isEmpty()) {
-            DISCARD_STACK.remove();
+        set.remove(buffer);
+        if (set.isEmpty()) {
+            ABORTED_BUFFERS.remove();
         }
     }
 
-    private static final class StreamRecord {
+    private static final class OpenWriteFrame {
         @Nullable
-        final RegionFile region;
+        Object chunkBuffer;
         boolean aborted;
-
-        StreamRecord(@Nullable RegionFile region, boolean aborted) {
-            this.region = region;
-            this.aborted = aborted;
-        }
-    }
-
-    private static final class DiscardFrame {
-        @Nullable
-        final RegionFile region;
-        @Nullable
-        final ChunkPos pos;
-
-        DiscardFrame(@Nullable RegionFile region, @Nullable ChunkPos pos) {
-            this.region = region;
-            this.pos = pos;
-        }
     }
 }

@@ -301,7 +301,7 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | `/vha server lazyBlockStateCache [on\|off\|status]` | **OP 4** | Lazy block data | `OFF` | Restart server | Experimental. Delays block data setup and may break modded blocks. |
 | `/vha server indexImmutableModResources [on\|off\|status]` | **OP 4** | Index mod resource files | `ON` | Restart server | Keeps a quick index of the files inside mod jars. |
 | `/vha server indexCraftTweakerRecipeRemovals [on\|off\|status]` | **OP 4** | Indexed recipe removals | `ON` | Restart server | Indexes supported CraftTweaker output removals. |
-| `/vha server asyncChunkDiskReads [on\|off\|status]` | **OP 4** | Read chunks off the main thread | `ON` | Restart server | Schedules chunk disk reads off-thread (storage guards stay on). |
+| `/vha server asyncChunkDiskReads [on\|off\|status]` | **OP 4** | Read chunks off the main thread | `ON` | Restart server | Schedules chunk disk reads off-thread (guards on supported layouts). |
 | `/vha server indexObjectHolderDispatch [on\|off\|status]` | **OP 4** | Faster registry hand-off to mods | `ON` | Restart server | Speeds up the step that tells mods their registries are ready. |
 | `/vha server lazyBlockStatePropertyCodecs [on\|off\|status]` | **OP 4** | Lazy block save codecs | `ON` | Restart server | Dedicated servers: builds each block's save format when first needed. |
 | `/vha server presizeBlockStateIdMap [on\|off\|status]` | **OP 4** | Pre-size the block id table | `ON` | Restart server | Shortens startup by sizing the block-state id table once. |

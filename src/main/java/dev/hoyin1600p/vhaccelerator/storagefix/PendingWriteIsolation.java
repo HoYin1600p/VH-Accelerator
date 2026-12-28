@@ -7,10 +7,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -25,11 +27,12 @@ import org.slf4j.Logger;
  * Isolates chunk tags returned from {@code IOWorker}'s pending-write queue so
  * readers can mutate or retain them without racing against the background write
  * thread serializing the same {@link CompoundTag}, and clones mutable arrays
- * exposed via {@code IOWorker.scanChunk}.
+ * exposed via {@code IOWorker.scanChunk} (on both pending and disk scans).
  */
 public final class PendingWriteIsolation {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Map<Class<?>, Field> PENDING_FUTURE_FIELDS = new ConcurrentHashMap<>();
+    private static final Map<Object, Map<ChunkPos, List<CompletableFuture<Void>>>> WRITE_RELEASE_WAITERS =
+            new WeakHashMap<>();
 
     private PendingWriteIsolation() {
     }
@@ -46,38 +49,97 @@ public final class PendingWriteIsolation {
      *   <li>If {@code copy()} throws, an in-memory {@link NbtIo} write/read
      *       round-trip produces an independent copy.</li>
      *   <li>If both fail, the returned future waits non-blockingly for the
-     *       queued {@code PendingStore.result} future to complete so the tag
-     *       is never published while {@code NbtIo.write} is still reading it.</li>
+     *       explicit {@code finally} writer-release signal emitted around
+     *       {@code IOWorker.runStore}'s call to {@code RegionFileStorage.write}
+     *       (or {@code IOWorker.close()}), so publication never races a write
+     *       and never hangs even if serialization throws an {@link Error}.</li>
      * </ol>
+     *
+     * <p>Upstream exceptions and direct cancellations are propagated without
+     * wrapping them in an extra {@code CompletionException}.</p>
      */
     public static CompletableFuture<CompoundTag> submitIsolatedLoad(
+            Object workerKey,
             Map<ChunkPos, ?> pendingWrites,
             ChunkPos pos,
             Supplier<Either<CompoundTag, Exception>> original,
             Function<Supplier<Either<CompoundTag, Exception>>, CompletableFuture<CompoundTag>> submitter
     ) {
-        AtomicReference<CompletableFuture<?>> deferredWrite = new AtomicReference<>();
+        AtomicReference<CompletableFuture<Void>> deferredWrite = new AtomicReference<>();
         CompletableFuture<CompoundTag> loaded = submitter.apply(() -> {
-            Object pendingEntry = pendingWrites.get(pos);
+            boolean hit = pendingWrites.get(pos) != null;
             Either<CompoundTag, Exception> result = original.get();
-            if (pendingEntry == null || result == null) {
+            if (!hit || result == null) {
                 return result;
             }
-            return isolatePendingResult(result, pendingEntry, pos, deferredWrite);
+            return isolatePendingResult(result, workerKey, pos, deferredWrite);
         });
-        return loaded.thenCompose(tag -> {
-            CompletableFuture<?> wait = deferredWrite.get();
-            if (wait == null) {
-                return CompletableFuture.completedFuture(tag);
+        CompletableFuture<CompoundTag> out = new CompletableFuture<>();
+        loaded.whenComplete((tag, failure) -> {
+            if (failure != null) {
+                if (loaded.isCancelled()) {
+                    out.cancel(false);
+                } else {
+                    out.completeExceptionally(failure);
+                }
+                return;
             }
-            return wait.handle((ignored, writeFailure) -> tag);
+            CompletableFuture<Void> wait = deferredWrite.get();
+            if (wait == null) {
+                out.complete(tag);
+            } else {
+                wait.whenComplete((ignored, writeFailure) -> out.complete(tag));
+            }
         });
+        return out;
+    }
+
+    /**
+     * Completes every deferred reader waiting on {@code (workerKey, pos)}.
+     * Called from a {@code finally} block around {@code RegionFileStorage.write}
+     * inside {@code IOWorker.runStore} so waiters release even on {@link Error}.
+     */
+    public static void signalWriteFinished(Object workerKey, ChunkPos pos) {
+        List<CompletableFuture<Void>> waiters;
+        synchronized (WRITE_RELEASE_WAITERS) {
+            Map<ChunkPos, List<CompletableFuture<Void>>> byPos = WRITE_RELEASE_WAITERS.get(workerKey);
+            if (byPos == null) {
+                return;
+            }
+            waiters = byPos.remove(pos);
+            if (byPos.isEmpty()) {
+                WRITE_RELEASE_WAITERS.remove(workerKey);
+            }
+        }
+        if (waiters != null) {
+            for (CompletableFuture<Void> waiter : waiters) {
+                waiter.complete(null);
+            }
+        }
+    }
+
+    /**
+     * Releases any remaining deferred readers for {@code workerKey} when its
+     * {@code IOWorker.close()} completes.
+     */
+    public static void releaseAllForWorker(Object workerKey) {
+        Map<ChunkPos, List<CompletableFuture<Void>>> byPos;
+        synchronized (WRITE_RELEASE_WAITERS) {
+            byPos = WRITE_RELEASE_WAITERS.remove(workerKey);
+        }
+        if (byPos != null) {
+            for (List<CompletableFuture<Void>> waiters : byPos.values()) {
+                for (CompletableFuture<Void> waiter : waiters) {
+                    waiter.complete(null);
+                }
+            }
+        }
     }
 
     /**
      * Wraps a {@link StreamTagVisitor} passed to {@code IOWorker.scanChunk} so
      * mutable {@code byte[]}, {@code int[]}, and {@code long[]} payloads are
-     * cloned before reaching the visitor.
+     * cloned before reaching the visitor (applies to both pending and disk scans).
      */
     @Nullable
     public static StreamTagVisitor isolateScanVisitor(@Nullable StreamTagVisitor visitor) {
@@ -87,23 +149,29 @@ public final class PendingWriteIsolation {
         return new ArrayCopyingStreamTagVisitor(visitor);
     }
 
+    static boolean hasPendingWaiters(Object workerKey) {
+        synchronized (WRITE_RELEASE_WAITERS) {
+            return WRITE_RELEASE_WAITERS.containsKey(workerKey);
+        }
+    }
+
     static Either<CompoundTag, Exception> isolatePendingResult(
             Either<CompoundTag, Exception> result,
-            Object pendingEntry,
+            Object workerKey,
             ChunkPos pos,
-            AtomicReference<CompletableFuture<?>> deferredWrite
+            AtomicReference<CompletableFuture<Void>> deferredWrite
     ) {
         // Use mapLeft instead of left(): DFU's Either.left() calls Optional.of(value)
         // and throws on null pending-deletion markers.
-        return result.mapLeft(tag -> isolateTag(tag, pendingEntry, pos, deferredWrite));
+        return result.mapLeft(tag -> isolateTag(tag, workerKey, pos, deferredWrite));
     }
 
     @Nullable
     private static CompoundTag isolateTag(
             @Nullable CompoundTag tag,
-            Object pendingEntry,
+            Object workerKey,
             ChunkPos pos,
-            AtomicReference<CompletableFuture<?>> deferredWrite
+            AtomicReference<CompletableFuture<Void>> deferredWrite
     ) {
         if (tag == null) {
             return null;
@@ -119,26 +187,28 @@ public final class PendingWriteIsolation {
             try {
                 return roundTripNbt(tag);
             } catch (IOException | RuntimeException | Error nbtFailure) {
-                CompletableFuture<?> pendingFuture = extractPendingWriteFuture(pendingEntry);
-                if (pendingFuture != null) {
-                    deferredWrite.set(pendingFuture);
-                    LOGGER.error(
-                            "Pending chunk NBT round-trip also failed for {}; deferring read publication "
-                                    + "until queued write completes",
-                            pos,
-                            nbtFailure
-                    );
-                } else {
-                    LOGGER.error(
-                            "Pending chunk isolation failed for {} and PendingStore future could not be "
-                                    + "located; returning original tag",
-                            pos,
-                            nbtFailure
-                    );
-                }
+                CompletableFuture<Void> release = registerWriteRelease(workerKey, pos);
+                deferredWrite.set(release);
+                LOGGER.error(
+                        "Pending chunk NBT round-trip also failed for {}; deferring read publication "
+                                + "until runStore finishes writing {}",
+                        pos,
+                        pos,
+                        nbtFailure
+                );
                 return tag;
             }
         }
+    }
+
+    private static CompletableFuture<Void> registerWriteRelease(Object workerKey, ChunkPos pos) {
+        CompletableFuture<Void> release = new CompletableFuture<>();
+        synchronized (WRITE_RELEASE_WAITERS) {
+            Map<ChunkPos, List<CompletableFuture<Void>>> byPos =
+                    WRITE_RELEASE_WAITERS.computeIfAbsent(workerKey, ignored -> new HashMap<>());
+            byPos.computeIfAbsent(pos, ignored -> new ArrayList<>(1)).add(release);
+        }
+        return release;
     }
 
     private static CompoundTag roundTripNbt(CompoundTag source) throws IOException {
@@ -149,40 +219,5 @@ public final class PendingWriteIsolation {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(buffer.toByteArray()))) {
             return NbtIo.read(in);
         }
-    }
-
-    @Nullable
-    private static CompletableFuture<?> extractPendingWriteFuture(Object pendingEntry) {
-        if (pendingEntry == null) {
-            return null;
-        }
-        Class<?> type = pendingEntry.getClass();
-        Field field = PENDING_FUTURE_FIELDS.computeIfAbsent(type, PendingWriteIsolation::findFutureField);
-        if (field == null) {
-            return null;
-        }
-        try {
-            Object value = field.get(pendingEntry);
-            return value instanceof CompletableFuture<?> future ? future : null;
-        } catch (IllegalAccessException | RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    @Nullable
-    private static Field findFutureField(Class<?> type) {
-        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
-            for (Field field : current.getDeclaredFields()) {
-                if (CompletableFuture.class.isAssignableFrom(field.getType())) {
-                    try {
-                        field.setAccessible(true);
-                        return field;
-                    } catch (RuntimeException ignored) {
-                        return null;
-                    }
-                }
-            }
-        }
-        return null;
     }
 }

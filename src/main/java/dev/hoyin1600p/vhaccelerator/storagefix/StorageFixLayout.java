@@ -8,6 +8,8 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TryCatchBlockNode;
@@ -15,8 +17,8 @@ import org.objectweb.asm.tree.VarInsnNode;
 
 /**
  * Verifies the untransformed Minecraft 1.18.2 / Forge 40.3.x storage class
- * shapes and cleanup contracts required by the always-on {@code fix.storage.*}
- * mixins (supporting both official and SRG names).
+ * shapes and cleanup control-flow contracts required by the always-on
+ * {@code fix.storage.*} mixins (supporting both official and SRG names).
  */
 public final class StorageFixLayout {
     public static final String IO_WORKER = "net/minecraft/world/level/chunk/storage/IOWorker";
@@ -24,6 +26,7 @@ public final class StorageFixLayout {
     public static final String REGION_FILE = "net/minecraft/world/level/chunk/storage/RegionFile";
     public static final String REGION_FILE_CHUNK_BUFFER =
             "net/minecraft/world/level/chunk/storage/RegionFile$ChunkBuffer";
+    public static final String REGION_FILE_VERSION = "net/minecraft/world/level/chunk/storage/RegionFileVersion";
     public static final String NBT_IO = "net/minecraft/nbt/NbtIo";
 
     private static final String LOAD_ASYNC_DESC =
@@ -32,10 +35,14 @@ public final class StorageFixLayout {
             "(Ljava/util/function/Supplier;)Ljava/util/concurrent/CompletableFuture;";
     private static final String SCAN_CHUNK_DESC =
             "(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/StreamTagVisitor;)Ljava/util/concurrent/CompletableFuture;";
+    private static final String RUN_STORE_DESC =
+            "(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/storage/IOWorker$PendingStore;)V";
     private static final String REGION_STORAGE_WRITE_DESC =
             "(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/CompoundTag;)V";
     private static final String GET_CHUNK_OUT_DESC =
             "(Lnet/minecraft/world/level/ChunkPos;)Ljava/io/DataOutputStream;";
+    private static final String VERSION_WRAP_OUT_DESC =
+            "(Ljava/io/OutputStream;)Ljava/io/OutputStream;";
     private static final String NBT_IO_WRITE_DESC =
             "(Lnet/minecraft/nbt/CompoundTag;Ljava/io/DataOutput;)V";
     private static final String REGION_FILE_WRITE_DESC =
@@ -44,9 +51,11 @@ public final class StorageFixLayout {
     private static final Set<String> LOAD_ASYNC_NAMES = Set.of("loadAsync", "m_156587_");
     private static final Set<String> SUBMIT_TASK_NAMES = Set.of("submitTask", "m_63545_");
     private static final Set<String> SCAN_CHUNK_NAMES = Set.of("scanChunk", "m_196358_");
+    private static final Set<String> RUN_STORE_NAMES = Set.of("runStore", "m_63535_");
     private static final Set<String> PENDING_WRITES_NAMES = Set.of("pendingWrites", "f_63519_");
     private static final Set<String> REGION_STORAGE_WRITE_NAMES = Set.of("write", "m_63708_");
     private static final Set<String> GET_CHUNK_OUT_NAMES = Set.of("getChunkDataOutputStream", "m_63678_");
+    private static final Set<String> VERSION_WRAP_NAMES = Set.of("wrap", "m_63762_");
     private static final Set<String> NBT_IO_WRITE_NAMES = Set.of("write", "m_128941_");
     private static final Set<String> REGION_FILE_WRITE_NAMES = Set.of("write", "m_63654_");
 
@@ -64,26 +73,38 @@ public final class StorageFixLayout {
         if (pendingWrites == null) {
             problems.add("IOWorker.pendingWrites (instance Map) missing");
         }
-        MethodNode submitTask = findMethod(worker, SUBMIT_TASK_NAMES, SUBMIT_TASK_DESC, false);
-        if (submitTask == null) {
+        if (findMethod(worker, SUBMIT_TASK_NAMES, SUBMIT_TASK_DESC, false) == null) {
             problems.add("IOWorker.submitTask (instance method) missing");
         }
-        MethodNode scanChunk = findMethod(worker, SCAN_CHUNK_NAMES, SCAN_CHUNK_DESC, false);
-        if (scanChunk == null) {
+        if (findMethod(worker, SCAN_CHUNK_NAMES, SCAN_CHUNK_DESC, false) == null) {
             problems.add("IOWorker.scanChunk (instance method) missing");
+        }
+        if (findMethod(worker, Set.of("close"), "()V", false) == null) {
+            problems.add("IOWorker.close()V (instance method) missing");
+        }
+        MethodNode runStore = findMethod(worker, RUN_STORE_NAMES, RUN_STORE_DESC, false);
+        if (runStore == null || runStore.instructions == null) {
+            problems.add("IOWorker.runStore (instance method) missing");
+        } else if (countCalls(runStore, REGION_FILE_STORAGE, REGION_STORAGE_WRITE_NAMES,
+                REGION_STORAGE_WRITE_DESC, false) != 1) {
+            problems.add("Expected exactly 1 RegionFileStorage.write call inside IOWorker.runStore");
         }
         MethodNode loadAsync = findMethod(worker, LOAD_ASYNC_NAMES, LOAD_ASYNC_DESC, false);
         if (loadAsync == null) {
             problems.add("IOWorker.loadAsync (instance method) missing");
-            return problems;
-        }
-        if (loadAsync.instructions == null) {
+        } else if (loadAsync.instructions == null) {
             problems.add("IOWorker.loadAsync has no bytecode");
-            return problems;
+        } else {
+            int submitCalls = countCalls(loadAsync, IO_WORKER, SUBMIT_TASK_NAMES, SUBMIT_TASK_DESC, false);
+            if (submitCalls != 1) {
+                problems.add("Expected exactly 1 submitTask call inside IOWorker.loadAsync, found " + submitCalls);
+            }
         }
-        int submitCalls = countCalls(loadAsync, IO_WORKER, SUBMIT_TASK_NAMES, SUBMIT_TASK_DESC, false);
-        if (submitCalls != 1) {
-            problems.add("Expected exactly 1 submitTask call inside IOWorker.loadAsync, found " + submitCalls);
+        ClassNode storage = loader.apply(REGION_FILE_STORAGE);
+        if (storage == null) {
+            problems.add("RegionFileStorage class missing or unreadable");
+        } else if (findMethod(storage, REGION_STORAGE_WRITE_NAMES, REGION_STORAGE_WRITE_DESC, false) == null) {
+            problems.add("RegionFileStorage.write (instance method) missing");
         }
         return problems;
     }
@@ -100,8 +121,18 @@ public final class StorageFixLayout {
         ClassNode regionFile = loader.apply(REGION_FILE);
         if (regionFile == null) {
             problems.add("RegionFile class missing or unreadable");
-        } else if (findMethod(regionFile, REGION_FILE_WRITE_NAMES, REGION_FILE_WRITE_DESC, false) == null) {
-            problems.add("RegionFile.write(ChunkPos, ByteBuffer) (instance method) missing");
+        } else {
+            MethodNode getOut = findMethod(regionFile, GET_CHUNK_OUT_NAMES, GET_CHUNK_OUT_DESC, false);
+            if (getOut == null || getOut.instructions == null) {
+                problems.add("RegionFile.getChunkDataOutputStream (instance method) missing");
+            } else if (countCalls(getOut, REGION_FILE_VERSION, VERSION_WRAP_NAMES,
+                    VERSION_WRAP_OUT_DESC, false) != 1) {
+                problems.add("Expected exactly 1 RegionFileVersion.wrap(OutputStream) call in "
+                        + "RegionFile.getChunkDataOutputStream");
+            }
+            if (findMethod(regionFile, REGION_FILE_WRITE_NAMES, REGION_FILE_WRITE_DESC, false) == null) {
+                problems.add("RegionFile.write(ChunkPos, ByteBuffer) (instance method) missing");
+            }
         }
 
         ClassNode chunkBuffer = loader.apply(REGION_FILE_CHUNK_BUFFER);
@@ -148,6 +179,13 @@ public final class StorageFixLayout {
             return;
         }
         MethodInsnNode nbtWriteCall = nbtWrites.get(0);
+        int outputArgSlot = findReceiverLocalSlot(nbtWriteCall);
+        if (outputArgSlot != streamSlot) {
+            problems.add("NbtIo.write output argument in RegionFileStorage.write does not load stream slot "
+                    + streamSlot + " (found " + outputArgSlot + ")");
+            return;
+        }
+
         List<TryCatchBlockNode> catchAllBlocks = findCoveringCatchAllBlocks(write, nbtWriteCall);
         if (catchAllBlocks.isEmpty()) {
             problems.add("NbtIo.write call in RegionFileStorage.write is not covered by a catch-all handler");
@@ -160,38 +198,99 @@ public final class StorageFixLayout {
                     + closeCalls.size());
             return;
         }
-        int normalSameSlotCloses = 0;
-        int catchSameSlotCloses = 0;
         for (MethodInsnNode close : closeCalls) {
-            int loadedSlot = findReceiverLocalSlot(close);
-            if (loadedSlot != streamSlot) {
-                problems.add("DataOutputStream.close call in RegionFileStorage.write does not close the "
-                        + "opened stream local slot " + streamSlot);
-                continue;
-            }
-            if (isInHandlerRegion(write, close, catchAllBlocks)) {
-                catchSameSlotCloses++;
-            } else {
-                normalSameSlotCloses++;
+            if (findReceiverLocalSlot(close) != streamSlot) {
+                problems.add("DataOutputStream.close call in RegionFileStorage.write does not close stream slot "
+                        + streamSlot);
+                return;
             }
         }
-        if (normalSameSlotCloses < 1 || catchSameSlotCloses < 1) {
-            problems.add("RegionFileStorage.write must close stream slot " + streamSlot
-                    + " on both normal and catch-all paths (normal=" + normalSameSlotCloses
-                    + ", catch=" + catchSameSlotCloses + ")");
+
+        boolean verifiedCatchCleanup = false;
+        for (TryCatchBlockNode block : catchAllBlocks) {
+            if (hasVerifiedCleanupHandler(write, block.handler, streamSlot)) {
+                verifiedCatchCleanup = true;
+                break;
+            }
+        }
+        if (!verifiedCatchCleanup) {
+            problems.add("RegionFileStorage.write catch-all handler does not guard non-null close of stream slot "
+                    + streamSlot + " and rethrow");
         }
     }
 
+    /**
+     * Verifies javac's try-with-resources cleanup sequence:
+     * {@code ASTORE exSlot; ALOAD streamSlot; IFNULL skip; ALOAD streamSlot; INVOKEVIRTUAL close; ...;
+     * skip: ALOAD exSlot; ATHROW}.
+     */
+    private static boolean hasVerifiedCleanupHandler(MethodNode method, LabelNode handler, int streamSlot) {
+        AbstractInsnNode cursor = nextRealInsn(handler);
+        if (!(cursor instanceof VarInsnNode storeEx) || storeEx.getOpcode() != Opcodes.ASTORE) {
+            return false;
+        }
+        int exSlot = storeEx.var;
+
+        cursor = nextRealInsn(cursor.getNext());
+        if (!(cursor instanceof VarInsnNode loadStream1)
+                || loadStream1.getOpcode() != Opcodes.ALOAD
+                || loadStream1.var != streamSlot) {
+            return false;
+        }
+
+        cursor = nextRealInsn(cursor.getNext());
+        if (!(cursor instanceof JumpInsnNode ifNull)
+                || ifNull.getOpcode() != Opcodes.IFNULL
+                || ifNull.label == null) {
+            return false;
+        }
+        int skipIndex = method.instructions.indexOf(ifNull.label);
+        if (skipIndex < 0) {
+            return false;
+        }
+
+        boolean sawCloseBeforeSkip = false;
+        for (AbstractInsnNode insn = cursor.getNext(); insn != null; insn = insn.getNext()) {
+            int idx = method.instructions.indexOf(insn);
+            if (idx >= skipIndex) {
+                break;
+            }
+            if (insn instanceof MethodInsnNode call
+                    && matchesCall(call, "java/io/DataOutputStream", Set.of("close"), "()V", false)
+                    && findReceiverLocalSlot(call) == streamSlot) {
+                sawCloseBeforeSkip = true;
+                break;
+            }
+        }
+        if (!sawCloseBeforeSkip) {
+            return false;
+        }
+
+        AbstractInsnNode afterSkip = nextRealInsn(ifNull.label);
+        if (!(afterSkip instanceof VarInsnNode loadEx)
+                || loadEx.getOpcode() != Opcodes.ALOAD
+                || loadEx.var != exSlot) {
+            return false;
+        }
+        AbstractInsnNode throwInsn = nextRealInsn(afterSkip.getNext());
+        return throwInsn != null && throwInsn.getOpcode() == Opcodes.ATHROW;
+    }
+
+    private static AbstractInsnNode nextRealInsn(AbstractInsnNode start) {
+        for (AbstractInsnNode insn = start; insn != null; insn = insn.getNext()) {
+            if (insn.getType() != AbstractInsnNode.LABEL
+                    && insn.getType() != AbstractInsnNode.LINE
+                    && insn.getType() != AbstractInsnNode.FRAME) {
+                return insn;
+            }
+        }
+        return null;
+    }
+
     private static int findStoredLocalSlot(AbstractInsnNode call) {
-        for (AbstractInsnNode next = call.getNext(); next != null; next = next.getNext()) {
-            if (next.getOpcode() == Opcodes.ASTORE && next instanceof VarInsnNode varInsn) {
-                return varInsn.var;
-            }
-            if (next.getType() != AbstractInsnNode.LABEL
-                    && next.getType() != AbstractInsnNode.LINE
-                    && next.getType() != AbstractInsnNode.FRAME) {
-                return -1;
-            }
+        AbstractInsnNode next = nextRealInsn(call.getNext());
+        if (next != null && next.getOpcode() == Opcodes.ASTORE && next instanceof VarInsnNode varInsn) {
+            return varInsn.var;
         }
         return -1;
     }
@@ -231,24 +330,6 @@ public final class StorageFixLayout {
             }
         }
         return result;
-    }
-
-    private static boolean isInHandlerRegion(
-            MethodNode method,
-            AbstractInsnNode target,
-            List<TryCatchBlockNode> catchAllBlocks
-    ) {
-        int targetIndex = method.instructions.indexOf(target);
-        if (targetIndex < 0) {
-            return false;
-        }
-        for (TryCatchBlockNode block : catchAllBlocks) {
-            int handlerIndex = method.instructions.indexOf(block.handler);
-            if (handlerIndex >= 0 && targetIndex >= handlerIndex) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static FieldNode findField(ClassNode owner, Set<String> names, String desc, boolean isStatic) {

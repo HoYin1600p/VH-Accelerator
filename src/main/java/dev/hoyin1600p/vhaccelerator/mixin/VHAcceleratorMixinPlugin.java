@@ -60,10 +60,14 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
             "dev.hoyin1600p.vhaccelerator.mixin.fix.storage.";
     private static final String IO_WORKER_COPY_MIXIN =
             STORAGE_FIX_PACKAGE + "IOWorkerPendingWriteCopyMixin";
+    private static final String REGION_STORAGE_WRITE_INVOKER =
+            STORAGE_FIX_PACKAGE + "RegionFileStorageWriteInvoker";
     private static final String REGION_STORAGE_ABORT_MIXIN =
             STORAGE_FIX_PACKAGE + "RegionFileStorageAbortMixin";
     private static final String REGION_FILE_DISCARD_MIXIN =
             STORAGE_FIX_PACKAGE + "RegionFileDiscardWriteMixin";
+    private static final String REGION_BUFFER_ABORT_MIXIN =
+            STORAGE_FIX_PACKAGE + "RegionFileChunkBufferAbortMixin";
     private static final String OFF_THREAD_DISCONNECT_MIXIN =
             "dev.hoyin1600p.vhaccelerator.mixin.bugfix.OffThreadDisconnectDeadlockMixin";
     private static final String OFF_THREAD_DISCONNECT_HANDLER =
@@ -283,13 +287,13 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
             return registryWriteLayoutSupported() && (!mixinClassName.endsWith(".NamespacedHolderHelperWriteLockMixin")
                     || forgeIntrusiveLayoutSupported());
         }
-        if (IO_WORKER_COPY_MIXIN.equals(mixinClassName)
-                || mixinClassName.startsWith(CHUNK_IO_PACKAGE)) {
-            return ioWorkerLayoutSupported();
-        }
-        if (REGION_STORAGE_ABORT_MIXIN.equals(mixinClassName)
-                || REGION_FILE_DISCARD_MIXIN.equals(mixinClassName)) {
-            return regionAbortLayoutSupported();
+        Boolean storageDecision = storageLayoutDecision(
+                mixinClassName,
+                this::ioWorkerLayoutSupported,
+                this::regionAbortLayoutSupported
+        );
+        if (storageDecision != null) {
+            return storageDecision;
         }
         if (compatMixinGroups == null) {
             compatMixinGroups = new CompatMixinGroups(
@@ -362,7 +366,9 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
 
     private static ClassNode findClassNodeForStorageFix(String internalName) {
         try {
-            return findClassNodeForPreflight(internalName);
+            return MixinService.getService()
+                    .getBytecodeProvider()
+                    .getClassNode(internalName);
         } catch (Exception | LinkageError failure) {
             LOGGER.warn("Unable to read {} for storage-fix preflight; storage corruption protection "
                     + "will be skipped", internalName, failure);
@@ -370,19 +376,27 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
-    synchronized boolean shouldApplyStorageFixForTest(
+    /**
+     * Returns {@code null} when {@code mixinClassName} is not gated by a storage
+     * layout preflight. Shared directly between {@link #shouldApplyChecked} and
+     * unit tests so there is one authoritative decision path.
+     */
+    public static Boolean storageLayoutDecision(
             String mixinClassName,
-            java.util.function.Function<String, ClassNode> loader
+            java.util.function.BooleanSupplier ioWorkerOk,
+            java.util.function.BooleanSupplier regionAbortOk
     ) {
         if (IO_WORKER_COPY_MIXIN.equals(mixinClassName)
+                || REGION_STORAGE_WRITE_INVOKER.equals(mixinClassName)
                 || mixinClassName.startsWith(CHUNK_IO_PACKAGE)) {
-            return StorageFixLayout.ioWorkerProblems(loader).isEmpty();
+            return ioWorkerOk.getAsBoolean();
         }
         if (REGION_STORAGE_ABORT_MIXIN.equals(mixinClassName)
-                || REGION_FILE_DISCARD_MIXIN.equals(mixinClassName)) {
-            return StorageFixLayout.regionAbortProblems(loader).isEmpty();
+                || REGION_FILE_DISCARD_MIXIN.equals(mixinClassName)
+                || REGION_BUFFER_ABORT_MIXIN.equals(mixinClassName)) {
+            return regionAbortOk.getAsBoolean();
         }
-        return true;
+        return null;
     }
 
     private static ClassNode findClassNodeForPreflight(String internalName) throws Exception {

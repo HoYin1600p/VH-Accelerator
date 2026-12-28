@@ -7,8 +7,9 @@ import java.io.DataInputStream;
 import java.io.DataOutput;
 import java.io.DataOutputStream;
 import java.io.EOFException;
+import java.io.FilterOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ConcurrentModificationException;
@@ -35,7 +36,7 @@ class RegionFileWriteAbortTest {
     }
 
     @Test
-    void unguardedControlCorruptsPreviousChunkWhileAbortGuardDiscardsAndPreserves(@TempDir Path tempDir)
+    void unguardedControlCorruptsPreviousChunkWhileAbortGuardDiscardsExactBuffer(@TempDir Path tempDir)
             throws Exception {
         // Unguarded control: same failure without RegionFileWriteAbort corrupts the saved chunk.
         Path controlDir = tempDir.resolve("control");
@@ -58,8 +59,7 @@ class RegionFileWriteAbortTest {
             }
         }
 
-        // Guarded across DEFLATE, GZIP, and NONE using a real RegionFile subclass so the full
-        // compression wrapper close() -> ChunkBuffer.close() -> RegionFile.write() chain executes.
+        // Guarded across DEFLATE, GZIP, and NONE via exact ChunkBuffer identity capture and cancellation.
         RegionFileVersion[] versions = {
                 RegionFileVersion.VERSION_DEFLATE,
                 RegionFileVersion.VERSION_GZIP,
@@ -73,13 +73,13 @@ class RegionFileWriteAbortTest {
             ChunkPos pos = new ChunkPos(i, 0);
             ChunkPos adjacent = new ChunkPos(i + 1, 0);
             ChunkPos absent = new ChunkPos(i + 2, 0);
+            AtomicInteger discarded = new AtomicInteger();
 
-            try (AbortAwareRegionFile region = new AbortAwareRegionFile(mca, dir, version, false)) {
+            try (AbortAwareRegionFile region = new AbortAwareRegionFile(mca, dir, version, false, discarded)) {
                 writeGuarded(region, pos, makePayload("good-v1", 2048));
                 writeGuarded(region, adjacent, makePayload("adjacent", 512));
-                assertEquals(0, region.discarded.get());
+                assertEquals(0, discarded.get());
 
-                // 4 failing writes on existing chunk + 1 on absent chunk = 5 discarded commits.
                 assertInstanceOf(ConcurrentModificationException.class,
                         runGuarded(region, pos, failingTag(new ConcurrentModificationException("cme"))));
                 assertInstanceOf(IOException.class,
@@ -92,7 +92,7 @@ class RegionFileWriteAbortTest {
                 assertInstanceOf(ConcurrentModificationException.class,
                         runGuarded(region, absent, failingTag(new ConcurrentModificationException("absent"))));
 
-                assertEquals(5, region.discarded.get(), "every aborted write must reach and cancel RegionFile.write");
+                assertEquals(5, discarded.get(), "every aborted write must discard its exact ChunkBuffer");
                 assertFalse(RegionFileWriteAbort.hasActiveThreadState(), "ThreadLocal state must be cleared");
                 assertFalse(region.hasChunk(absent));
 
@@ -107,7 +107,7 @@ class RegionFileWriteAbortTest {
 
                 // Subsequent valid write succeeds normally and is not discarded.
                 writeGuarded(region, pos, makePayload("good-v2", 1024));
-                assertEquals(5, region.discarded.get());
+                assertEquals(5, discarded.get());
                 try (DataInputStream in = region.getChunkDataInputStream(pos)) {
                     assertNotNull(in);
                     assertEquals("good-v2", NbtIo.read(in).getString("marker"));
@@ -120,62 +120,90 @@ class RegionFileWriteAbortTest {
     }
 
     @Test
-    void discardStateIsScopedToExactRegionFileAndSupportsNestedNormalCloses(@TempDir Path tempDir)
+    void wrappedStreamStillAbortsCleanlyWithZeroThreadLocalLeak(@TempDir Path tempDir) throws Exception {
+        Path mca = tempDir.resolve("r.0.0.mca");
+        ChunkPos pos = new ChunkPos(2, 2);
+        AtomicInteger discarded = new AtomicInteger();
+
+        try (AbortAwareRegionFile region = new AbortAwareRegionFile(
+                mca, tempDir, RegionFileVersion.VERSION_DEFLATE, false, discarded)) {
+            writeGuarded(region, pos, makePayload("wrapped-good", 256));
+
+            DataOutputStream opened = RegionFileWriteAbort.openTrackedStream(region, pos);
+            DataOutputStream wrapped = new DataOutputStream(new FilterOutputStream(opened));
+            assertThrows(ConcurrentModificationException.class,
+                    () -> RegionFileWriteAbort.writeTrackingAbort(
+                            failingTag(new ConcurrentModificationException("wrapped-cme")),
+                            wrapped
+                    ));
+            RegionFileWriteAbort.closeCheckingAbort(wrapped, pos);
+
+            assertEquals(1, discarded.get(), "wrapped stream must still discard its ChunkBuffer");
+            assertFalse(RegionFileWriteAbort.hasActiveThreadState(), "open stack must not leak on wrapper");
+            try (DataInputStream in = region.getChunkDataInputStream(pos)) {
+                assertNotNull(in);
+                assertEquals("wrapped-good", NbtIo.read(in).getString("marker"));
+            }
+        }
+    }
+
+    @Test
+    void directNestedSameRegionWriteCommitsWhileOuterAbortedBufferDiscards(@TempDir Path tempDir)
             throws Exception {
         Path dirA = tempDir.resolve("dimA");
         Path dirB = tempDir.resolve("dimB");
         Files.createDirectories(dirA);
         Files.createDirectories(dirB);
         ChunkPos sharedPos = new ChunkPos(1, 1);
+        AtomicInteger discardedA = new AtomicInteger();
+        AtomicInteger discardedB = new AtomicInteger();
 
         try (AbortAwareRegionFile regionA = new AbortAwareRegionFile(
-                     dirA.resolve("r.0.0.mca"), dirA, RegionFileVersion.VERSION_NONE, false);
+                     dirA.resolve("r.0.0.mca"), dirA, RegionFileVersion.VERSION_NONE, false, discardedA);
              AbortAwareRegionFile regionB = new AbortAwareRegionFile(
-                     dirB.resolve("r.0.0.mca"), dirB, RegionFileVersion.VERSION_NONE, false)) {
-            writeGuarded(regionA, sharedPos, makePayload("a-good", 128));
+                     dirB.resolve("r.0.0.mca"), dirB, RegionFileVersion.VERSION_NONE, false, discardedB)) {
+            writeGuarded(regionA, sharedPos, makePayload("a-initial", 128));
             writeGuarded(regionB, sharedPos, makePayload("b-initial", 128));
 
-            // Abort regionA at (1, 1), and inside regionA's close trigger:
-            // 1. A legitimate write to regionB at the SAME ChunkPos (1, 1).
-            // 2. A nested normal write to regionA at the SAME ChunkPos (1, 1).
-            AtomicBoolean regionBNotDiscarded = new AtomicBoolean(false);
-            AtomicBoolean outerStillActiveAfterNested = new AtomicBoolean(false);
-            DataOutputStream outerStream = new DataOutputStream(new ByteArrayOutputStream() {
+            AtomicBoolean outerBufferDiscarded = new AtomicBoolean(false);
+            ByteArrayOutputStream outerRawBuffer = new ByteArrayOutputStream() {
                 @Override
                 public void close() throws IOException {
-                    assertTrue(RegionFileWriteAbort.isDiscardingWrite(regionA, sharedPos),
-                            "outer abort frame must be active for (regionA, (1, 1))");
-                    regionBNotDiscarded.set(!RegionFileWriteAbort.isDiscardingWrite(regionB, sharedPos));
-                    writeGuarded(regionB, sharedPos, makePayload("b-nested", 128));
-                    // Nested normal close on regionA must push pass-through and commit.
-                    writeGuarded(regionA, sharedPos, makePayload("a-nested-normal", 128));
-                    // After nested normal close finishes, outer abort frame is still active on top.
-                    outerStillActiveAfterNested.set(RegionFileWriteAbort.isDiscardingWrite(regionA, sharedPos));
+                    // Direct vanilla writes (bypassing RegionFileWriteAbort) on BOTH regionB
+                    // and the SAME regionA at the SAME ChunkPos (1, 1) must commit normally.
+                    try (DataOutputStream directB = regionB.getChunkDataOutputStream(sharedPos)) {
+                        NbtIo.write(makePayload("b-direct-nested", 128), directB);
+                    }
+                    try (DataOutputStream directA = regionA.getChunkDataOutputStream(sharedPos)) {
+                        NbtIo.write(makePayload("a-direct-nested", 128), directA);
+                    }
+                    outerBufferDiscarded.set(RegionFileWriteAbort.shouldDiscardBuffer(this));
                 }
-            });
-            RegionFileWriteAbort.bindRegionForTest(outerStream, regionA);
-            outerStream.writeByte(1);
+            };
+            DataOutputStream outerStream = RegionFileWriteAbort.openTrackedStreamWithBuffer(
+                    outerRawBuffer,
+                    () -> new DataOutputStream(outerRawBuffer)
+            );
             assertThrows(ConcurrentModificationException.class,
                     () -> RegionFileWriteAbort.writeTrackingAbort(
-                            failingTag(new ConcurrentModificationException("abort-callback")),
+                            failingTag(new ConcurrentModificationException("outer-cme")),
                             outerStream
                     ));
             RegionFileWriteAbort.closeCheckingAbort(outerStream, sharedPos);
 
-            assertTrue(regionBNotDiscarded.get(), "same ChunkPos on a different RegionFile must not be discarded");
-            assertTrue(outerStillActiveAfterNested.get(), "outer abort frame must remain after nested close");
-            assertEquals(0, regionB.discarded.get());
-            assertEquals(0, regionA.discarded.get(), "nested normal write on regionA must commit");
+            assertTrue(outerBufferDiscarded.get(), "outer aborted buffer must be discarded");
+            assertEquals(0, discardedA.get(), "direct nested write on regionA must not inherit outer abort");
+            assertEquals(0, discardedB.get(), "direct nested write on regionB must not inherit outer abort");
+            assertFalse(RegionFileWriteAbort.hasActiveThreadState());
 
             try (DataInputStream inB = regionB.getChunkDataInputStream(sharedPos)) {
                 assertNotNull(inB);
-                assertEquals("b-nested", NbtIo.read(inB).getString("marker"));
+                assertEquals("b-direct-nested", NbtIo.read(inB).getString("marker"));
             }
             try (DataInputStream inA = regionA.getChunkDataInputStream(sharedPos)) {
                 assertNotNull(inA);
-                assertEquals("a-nested-normal", NbtIo.read(inA).getString("marker"));
+                assertEquals("a-direct-nested", NbtIo.read(inA).getString("marker"));
             }
-            assertFalse(RegionFileWriteAbort.hasActiveThreadState());
         }
     }
 
@@ -184,13 +212,18 @@ class RegionFileWriteAbortTest {
         ConcurrentModificationException primary = new ConcurrentModificationException("primary");
         IOException closeFailure = new IOException("close-boom");
         ChunkPos pos = new ChunkPos(7, 8);
-
-        DataOutputStream stream = new DataOutputStream(new ByteArrayOutputStream() {
+        AtomicBoolean sawDiscard = new AtomicBoolean(false);
+        ByteArrayOutputStream rawBuffer = new ByteArrayOutputStream() {
             @Override
             public void close() throws IOException {
+                sawDiscard.set(RegionFileWriteAbort.shouldDiscardBuffer(this));
                 throw closeFailure;
             }
-        });
+        };
+        DataOutputStream stream = RegionFileWriteAbort.openTrackedStreamWithBuffer(
+                rawBuffer,
+                () -> new DataOutputStream(rawBuffer)
+        );
 
         Throwable caught = null;
         try {
@@ -207,51 +240,53 @@ class RegionFileWriteAbortTest {
         assertSame(primary, caught);
         assertEquals(1, caught.getSuppressed().length);
         assertSame(closeFailure, caught.getSuppressed()[0]);
+        assertTrue(sawDiscard.get());
         assertFalse(RegionFileWriteAbort.hasActiveThreadState());
     }
 
     @Test
-    void abortedDeflaterStreamStillEndsNativeDeflater(@TempDir Path tempDir) throws Exception {
-        Path mca = tempDir.resolve("r.0.0.mca");
+    void abortedDeflaterStreamStillEndsNativeDeflater() {
         ChunkPos pos = new ChunkPos(3, 4);
-        try (AbortAwareRegionFile region = new AbortAwareRegionFile(
-                mca, tempDir, RegionFileVersion.VERSION_DEFLATE, false)) {
-            Deflater[] ownedDeflater = new Deflater[1];
-            AtomicBoolean sawDiscard = new AtomicBoolean(false);
-            DeflaterOutputStream deflaterStream = new DeflaterOutputStream(new ByteArrayOutputStream() {
-                @Override
-                public void close() {
-                    sawDiscard.set(RegionFileWriteAbort.isDiscardingWrite(region, pos));
-                }
-            }) {
-                {
-                    ownedDeflater[0] = this.def;
-                }
-            };
-            DataOutputStream out = new DataOutputStream(deflaterStream);
+        Deflater[] ownedDeflater = new Deflater[1];
+        AtomicBoolean sawDiscard = new AtomicBoolean(false);
+        ByteArrayOutputStream rawBuffer = new ByteArrayOutputStream() {
+            @Override
+            public void close() {
+                sawDiscard.set(RegionFileWriteAbort.shouldDiscardBuffer(this));
+            }
+        };
+        DeflaterOutputStream deflaterStream = new DeflaterOutputStream(rawBuffer) {
+            {
+                ownedDeflater[0] = this.def;
+            }
+        };
+        DataOutputStream out = RegionFileWriteAbort.openTrackedStreamWithBuffer(
+                rawBuffer,
+                () -> new DataOutputStream(deflaterStream)
+        );
 
-            assertThrows(
-                    ConcurrentModificationException.class,
-                    () -> RegionFileWriteAbort.writeTrackingAbort(
-                            failingTag(new ConcurrentModificationException("boom")),
-                            out
-                    )
-            );
-            RegionFileWriteAbort.closeCheckingAbort(out, pos);
+        assertThrows(
+                ConcurrentModificationException.class,
+                () -> RegionFileWriteAbort.writeTrackingAbort(
+                        failingTag(new ConcurrentModificationException("boom")),
+                        out
+                )
+        );
+        assertDoesNotThrow(() -> RegionFileWriteAbort.closeCheckingAbort(out, pos));
 
-            // JDK 17 marks a closed Deflater with zsRef == 0 and throws NullPointerException on use.
-            assertThrows(NullPointerException.class, () -> ownedDeflater[0].deflate(new byte[16]));
-            assertFalse(sawDiscard.get(), "unbound stream must not match unrelated RegionFile");
-            assertFalse(RegionFileWriteAbort.hasActiveThreadState());
-        }
+        // JDK 17 marks a closed Deflater with zsRef == 0 and throws NullPointerException on use.
+        assertThrows(NullPointerException.class, () -> ownedDeflater[0].deflate(new byte[16]));
+        assertTrue(sawDiscard.get(), "exact ChunkBuffer must be marked discarded during Deflater close");
+        assertFalse(RegionFileWriteAbort.hasActiveThreadState());
     }
 
     @Test
     void oversizedExternalChunkAbortLeavesExistingExternalChunkIntact(@TempDir Path tempDir) throws Exception {
         Path mca = tempDir.resolve("r.0.0.mca");
         ChunkPos pos = new ChunkPos(5, 6);
+        AtomicInteger discarded = new AtomicInteger();
         try (AbortAwareRegionFile region = new AbortAwareRegionFile(
-                mca, tempDir, RegionFileVersion.VERSION_NONE, false)) {
+                mca, tempDir, RegionFileVersion.VERSION_NONE, false, discarded)) {
             writeGuarded(region, pos, makePayload("external-good", 1_100_000));
             Path externalFile = tempDir.resolve("c.5.6.mcc");
             assertTrue(Files.exists(externalFile), "oversized uncompressed chunk should write .mcc");
@@ -260,7 +295,7 @@ class RegionFileWriteAbortTest {
                     ConcurrentModificationException.class,
                     runGuarded(region, pos, failingTag(new ConcurrentModificationException("external-cme")))
             );
-            assertEquals(1, region.discarded.get());
+            assertEquals(1, discarded.get());
             assertFalse(RegionFileWriteAbort.hasActiveThreadState());
 
             try (DataInputStream in = region.getChunkDataInputStream(pos)) {
@@ -330,21 +365,50 @@ class RegionFileWriteAbortTest {
         return tag;
     }
 
+    /**
+     * Mirrors {@code RegionFileDiscardWriteMixin} + {@code RegionFileChunkBufferAbortMixin}
+     * on real Forge {@code RegionFile} streams without requiring Mixin bytecode weaving.
+     */
     private static final class AbortAwareRegionFile extends RegionFile {
-        final AtomicInteger discarded = new AtomicInteger();
+        private final RegionFileVersion version;
+        private final AtomicInteger discarded;
 
-        AbortAwareRegionFile(Path file, Path externalDir, RegionFileVersion version, boolean sync)
-                throws IOException {
+        AbortAwareRegionFile(
+                Path file,
+                Path externalDir,
+                RegionFileVersion version,
+                boolean sync,
+                AtomicInteger discarded
+        ) throws IOException {
             super(file, externalDir, version, sync);
+            this.version = version;
+            this.discarded = discarded;
         }
 
         @Override
-        protected synchronized void write(ChunkPos pos, ByteBuffer data) throws IOException {
-            if (RegionFileWriteAbort.isDiscardingWrite(this, pos)) {
-                this.discarded.incrementAndGet();
-                return;
-            }
-            super.write(pos, data);
+        public DataOutputStream getChunkDataOutputStream(ChunkPos pos) throws IOException {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream(8096) {
+                {
+                    write(0);
+                    write(0);
+                    write(0);
+                    write(0);
+                    write(AbortAwareRegionFile.this.version.getId());
+                }
+
+                @Override
+                public void close() throws IOException {
+                    if (RegionFileWriteAbort.shouldDiscardBuffer(this)) {
+                        AbortAwareRegionFile.this.discarded.incrementAndGet();
+                        return;
+                    }
+                    java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(this.buf, 0, this.count);
+                    bb.putInt(0, this.count - 5 + 1);
+                    AbortAwareRegionFile.this.write(pos, bb);
+                }
+            };
+            RegionFileWriteAbort.recordChunkBuffer(buffer);
+            return new DataOutputStream(this.version.wrap((OutputStream) buffer));
         }
     }
 }
