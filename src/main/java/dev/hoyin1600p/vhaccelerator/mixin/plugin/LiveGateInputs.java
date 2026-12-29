@@ -52,6 +52,11 @@ public final class LiveGateInputs implements GateInputs {
     }
 
     @Override
+    public boolean modernFixSelectorMixinVerifiedDisabled() {
+        return modernFix.selectorMixinVerifiedDisabled();
+    }
+
+    @Override
     public void buildScapeInteropApplied() {
         LaunchFasterInteropState.markApplied();
     }

@@ -5,6 +5,17 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.4] - 2026-12-29
+
+Adds a clean-room client-side cache for leaf multipart blockstate selector predicates during model setup and baking. Server behavior is unchanged, and no startup-time percentage is claimed.
+See [1.5.4 release notes](docs/releases/1.5.4.md).
+
+### Added
+
+- **Leaf multipart `Selector.getPredicate` predicate cache (`optimizations.cacheMultipartSelectorPredicates`, default `true`, restart required, `/vha client cacheMultipartSelectorPredicates`, **Launch & loading** GUI tab):** Brings boolean client toggles to `86`. Read through a dedicated immutable launch capture so toggling takes effect on the next client launch; inactive in Compare Mode and when `optimizations.enableClientOptimizations` is disabled.
+- **Lazy single-slot fast path with identity-preserving overflow:** Uses a lazy single-slot `Entry` fast path with a `ConcurrentHashMap` overflow keyed by `IdentityKey` for multi-definition selectors. Only leaf conditions (`Condition.TRUE`, `Condition.FALSE`, and exact `KeyValueCondition`) are eligible; composite `AND`/`OR` conditions and custom `Condition`/`Selector` subclasses bypass caching unchanged via an `UNCACHEABLE` sentinel. On concurrent misses reaching VHA's `RETURN` handler, the canonical winning predicate is published to callers. Note that pre-populated foreign `HEAD` hits (such as Lightspeed) may cancel earlier, and Lightspeed still allocates its own map if left installed.
+- **Fail-closed ModernFix yield check (`selectorMixinVerifiedDisabled`):** Before applying the selector predicate cache, verifies exact presence of both `mixin.perf.model_optimizations` and `mixin.perf.dynamic_resources` in ModernFix's option map and confirms both are disabled; otherwise yields to ModernFix. Server behavior is unchanged.
+
 ## [1.5.3] - 2026-12-29
 
 Packaging cleanup removing the unused `compatibility-inventory.json` resource and replacing inventory regeneration with a pure-ASM bytecode integrity test.

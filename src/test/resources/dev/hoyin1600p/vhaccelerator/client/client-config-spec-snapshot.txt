@@ -25,6 +25,7 @@ value optimizations.memoizeModelMaterials | default=true | range=null | restart=
 value optimizations.persistentModelMaterialCache | default=true | range=null | restart=false | translation=null | comment=Persists material dependency lists for ordinary JSON models.\nEntries are restored only when the complete client asset\nfingerprint matches and the live graph can safely rebind every\nparent. Custom geometry, dynamic models, missing textures,\nand runtime resource reloads always use Forge's normal path.
 value optimizations.deduplicateModelMaterialCollection | default=true | range=null | restart=false | translation=null | comment=Collects materials once for repeated safe model instances.\nCustom and dynamic model graphs retain their original call count.\nThis is especially useful in packs that map many block states\nto the same underlying unbaked model.
 value optimizations.cacheBlockStateModelLocations | default=true | range=null | restart=false | translation=null | comment=Reuses each block state's canonical model location.\nMinecraft 1.18.2 otherwise rebuilds the same property string\nduring model discovery and again for the render lookup cache.\nThe cached key is attached to the immutable block-state instance.
+value optimizations.cacheMultipartSelectorPredicates | default=true | range=null | restart=false | translation=null | comment=Caches each leaf multipart Selector's compiled BlockState predicate per\nStateDefinition instead of rebuilding it for every block state during\nmodel grouping and again during eager or deferred multipart baking.\nComposite AND/OR conditions and custom Conditions bypass caching.\nYields unless ModernFix's selector and dynamic model options are verified off.\nInactive in Compare Mode. Restart required.
 value optimizations.compactModelFaceLists | default=true | range=null | restart=false | translation=null | comment=Stores each simple baked model's face lists as exact-size immutable lists\nand shares one empty side map (FerriteCore's modelSides, which its 1.18.2\nrelease lacks). Skipped when Vault Render Optimization, which does the\nsame, is installed. Restart required.
 value optimizations.lazyBakeEventModels | default=true | range=null | restart=false | translation=null | comment=Requires deferBlockStateModelBaking. While mods' model-bake-event handlers\nrun, a deferred block-state model they read is a stand-in that bakes on\nfirst use, so handlers that only wrap models (Create, Mekanism, Refined\nStorage and others) no longer force those bakes at launch. CTM's pass and\nFramedBlocks keys get real models. Restart required.
 value optimizations.parallelCraftTweakerRecipeRemoval | default=true | range=null | restart=false | translation=null | comment=Evaluates CraftTweaker's own recipe-removal matchers (by output, input,\nmod) across worker threads, then removes the matches on the calling\nthread. Script-defined predicates keep the original loop. Takes effect the\nnext time CraftTweaker scripts run (world join or /reload).
@@ -365,6 +366,13 @@ value updates.updateTypes | default=CRITICAL | range=null | restart=false | tran
 	#skipped. Inactive under ModernFix dynamic resources, in Compare
 	#Mode and during in-world reloads. Restart required.
 	deferItemModelBaking = true
+	#Caches each leaf multipart Selector's compiled BlockState predicate per
+	#StateDefinition instead of rebuilding it for every block state during
+	#model grouping and again during eager or deferred multipart baking.
+	#Composite AND/OR conditions and custom Conditions bypass caching.
+	#Yields unless ModernFix's selector and dynamic model options are verified off.
+	#Inactive in Compare Mode. Restart required.
+	cacheMultipartSelectorPredicates = true
 	#Every Compat (with Selene 1.17.14 or 1.17.17): stores its generated client
 	#pack on disk, keyed by the mod files, registered blocks and items, Every
 	#Compat's and Selene's configs, resource packs, KubeJS assets and pack order,

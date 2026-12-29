@@ -72,6 +72,60 @@ public final class ModernFixProbe {
         return modernFixDynamicResourcesEnabled;
     }
 
+    /**
+     * Verifies both exact ModernFix option keys exist and both
+     * {@code ModelBakeryMixin} and {@code SelectorMixin} evaluate to
+     * {@link Boolean#FALSE}. Fails closed on any missing key, null reference,
+     * unexpected return value, or reflective error.
+     */
+    public boolean selectorMixinVerifiedDisabled() {
+        try {
+            Class<?> pluginClass = Class.forName(
+                    "org.embeddedt.modernfix.core.ModernFixMixinPlugin",
+                    false,
+                    ModernFixProbe.class.getClassLoader()
+            );
+            Object instance = pluginClass.getField("instance").get(null);
+            if (instance == null) {
+                return false;
+            }
+            Object config = pluginClass.getField("config").get(instance);
+            if (config == null) {
+                return false;
+            }
+            Object optionMap = config.getClass()
+                    .getMethod("getOptionMap")
+                    .invoke(config);
+            if (!(optionMap instanceof java.util.Map<?, ?> options)
+                    || options.get("mixin.perf.model_optimizations") == null
+                    || options.get("mixin.perf.dynamic_resources") == null) {
+                return false;
+            }
+            Method optionMethod = pluginClass.getMethod(
+                    "isOptionEnabled",
+                    String.class
+            );
+            Object dynamicResources = optionMethod.invoke(
+                    instance,
+                    "perf.dynamic_resources.ModelBakeryMixin"
+            );
+            Object selectorMixin = optionMethod.invoke(
+                    instance,
+                    "perf.model_optimizations.SelectorMixin"
+            );
+            return Boolean.FALSE.equals(dynamicResources)
+                    && Boolean.FALSE.equals(selectorMixin);
+        } catch (ReflectiveOperationException
+                 | RuntimeException
+                 | LinkageError failure) {
+            LOGGER.debug(
+                    "Could not verify ModernFix SelectorMixin is disabled",
+                    failure
+            );
+            return false;
+        }
+    }
+
     public boolean optionEnabled(String option) {
         try {
             Class<?> pluginClass = Class.forName(

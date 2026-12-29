@@ -1,5 +1,6 @@
 package dev.hoyin1600p.vhaccelerator.client;
 
+import dev.hoyin1600p.vhaccelerator.client.model.SelectorPredicateCache;
 import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeFilter;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
 import dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultLootCdfPolicy;
@@ -41,6 +42,11 @@ public final class VHAcceleratorClientConfig {
 
     public static synchronized void captureLaunchSnapshot() {
         ClientLaunchSnapshot.capture(VALUES);
+        SelectorPredicateCache.captureLaunchSetting(
+                !VHAcceleratorConfig.compareModeEnabled()
+                        && ClientLaunchSnapshot.capturedValue(VALUES.enableClientOptimizations, true)
+                        && ClientLaunchSnapshot.capturedValue(VALUES.cacheMultipartSelectorPredicates, true)
+        );
     }
 
     public static boolean launchValue(ForgeConfigSpec.BooleanValue value) {

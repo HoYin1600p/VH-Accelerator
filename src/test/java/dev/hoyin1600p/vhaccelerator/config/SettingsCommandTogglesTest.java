@@ -109,6 +109,13 @@ class SettingsCommandTogglesTest {
         assertNotNull(fastIpPing.getChild("on"), "Missing /vha client fastIpPing on");
         assertNotNull(fastIpPing.getChild("off"), "Missing /vha client fastIpPing off");
         assertNotNull(fastIpPing.getChild("status"), "Missing /vha client fastIpPing status");
+
+        assertEquals(86, ClientSettingsCommand.booleanClientSettings().size());
+        CommandNode<CommandSourceStack> cacheMultipart = client.getChild("cacheMultipartSelectorPredicates");
+        assertNotNull(cacheMultipart, "Missing /vha client cacheMultipartSelectorPredicates");
+        assertNotNull(cacheMultipart.getChild("on"), "Missing /vha client cacheMultipartSelectorPredicates on");
+        assertNotNull(cacheMultipart.getChild("off"), "Missing /vha client cacheMultipartSelectorPredicates off");
+        assertNotNull(cacheMultipart.getChild("status"), "Missing /vha client cacheMultipartSelectorPredicates status");
     }
 
     @Test

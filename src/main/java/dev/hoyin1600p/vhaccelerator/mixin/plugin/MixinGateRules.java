@@ -434,6 +434,8 @@ public final class MixinGateRules {
                             || (!in.modernFixDynamicResourcesEnabled()
                             && !(in.modernFixOptionEnabled("perf.model_optimizations.MultiVariantMixin")
                             && ForeignManifestInspector.registersMixin("modernfix", "MultiVariantMixin"))))),
+            rule(endsWith(".client.SelectorPredicateCacheMixin"),
+                    (f, in, n) -> allowSelectorPredicateCache(f, in)),
             rule(contains(".backport.modernfix.resource."),
                     (f, in, n) -> n.endsWith(".resource.VanillaPackResourcesMixin") && f.optifinePresent
                             ? Boolean.FALSE
@@ -714,6 +716,13 @@ public final class MixinGateRules {
             }
         }
         return !facts.modernFixLoaded || !MixinNameSets.MODERNFIX_OVERLAPS.contains(mixinClassName);
+    }
+
+    private static boolean allowSelectorPredicateCache(GateFacts f, GateInputs in) {
+        return f.physicalClient
+                && f.discoveryKnown()
+                && !dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode.enabled()
+                && (!f.modernFixLoaded || in.modernFixSelectorMixinVerifiedDisabled());
     }
 
     private static boolean serverShapes(GateFacts f, boolean selected) {
