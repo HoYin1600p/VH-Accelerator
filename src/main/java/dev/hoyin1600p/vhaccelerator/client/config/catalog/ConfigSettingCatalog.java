@@ -182,6 +182,7 @@ public final class ConfigSettingCatalog {
         add(settings, "persistentModelMaterialCache", Category.LAUNCH, Storage.CLIENT_TOML, "optimizations", true, null);
         add(settings, "deduplicateModelMaterialCollection", Category.LAUNCH, Storage.CLIENT_TOML, "optimizations", true, null);
         add(settings, "cacheBlockStateModelLocations", Category.LAUNCH, Storage.CLIENT_TOML, "optimizations", true, null);
+        add(settings, "cacheMultipartSelectorPredicates", Category.LAUNCH, Storage.CLIENT_TOML, "optimizations", true, null);
         add(settings, "lazyBakeEventModels", Category.LAUNCH, Storage.CLIENT_TOML, "optimizations", true, null);
         add(settings, "parallelBlockStateModelLocations", Category.LAUNCH, Storage.CLIENT_TOML, "optimizations", true, null);
         add(settings, "parallelBlockModelCache", Category.LAUNCH, Storage.CLIENT_TOML, "optimizations", true, null);

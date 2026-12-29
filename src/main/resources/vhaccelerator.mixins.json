@@ -321,6 +321,7 @@
     "client.ModelManagerBakeryReleaseMixin",
     "client.ReloadableResourceManagerBlockGraphMixin",
     "client.BlockModelMixin",
+    "client.SelectorPredicateCacheMixin",
     "client.ModelBakeryMixin",
     "client.TagNetworkPayloadAccessor",
     "client.compat.farsight.ClientPacketListenerFarsightMixin",

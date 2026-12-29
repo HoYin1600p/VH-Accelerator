@@ -110,6 +110,11 @@ class MixinGatingSnapshotTest {
         }
 
         @Override
+        public boolean modernFixSelectorMixinVerifiedDisabled() {
+            return modernFix.selectorMixinVerifiedDisabled();
+        }
+
+        @Override
         public void buildScapeInteropApplied() {
             effect = 'b';
         }

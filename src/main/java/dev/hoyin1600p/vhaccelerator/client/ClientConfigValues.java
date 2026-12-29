@@ -37,6 +37,7 @@ public final class ClientConfigValues {
     public final ForgeConfigSpec.BooleanValue persistentModelMaterialCache;
     public final ForgeConfigSpec.BooleanValue deduplicateModelMaterialCollection;
     public final ForgeConfigSpec.BooleanValue cacheBlockStateModelLocations;
+    public final ForgeConfigSpec.BooleanValue cacheMultipartSelectorPredicates;
     public final ForgeConfigSpec.BooleanValue compactModelFaceLists;
     public final ForgeConfigSpec.BooleanValue lazyBakeEventModels;
     public final ForgeConfigSpec.BooleanValue parallelCraftTweakerRecipeRemoval;
@@ -270,6 +271,15 @@ public final class ClientConfigValues {
                         "during model discovery and again for the render lookup cache.",
                         "The cached key is attached to the immutable block-state instance.")
                 .define("cacheBlockStateModelLocations", true);
+        cacheMultipartSelectorPredicates = builder
+                .comment(
+                        "Caches each leaf multipart Selector's compiled BlockState predicate per",
+                        "StateDefinition instead of rebuilding it for every block state during",
+                        "model grouping and again during eager or deferred multipart baking.",
+                        "Composite AND/OR conditions and custom Conditions bypass caching.",
+                        "Yields unless ModernFix's selector and dynamic model options are verified off.",
+                        "Inactive in Compare Mode. Restart required.")
+                .define("cacheMultipartSelectorPredicates", true);
         compactModelFaceLists = builder
                 .comment(
                         "Stores each simple baked model's face lists as exact-size immutable lists",

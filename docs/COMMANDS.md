@@ -38,7 +38,7 @@ Complete command guide for **VH Accelerator**, split into **Client** and **Serve
 
 ## 1. Client Commands
 
-Client commands run locally on your Minecraft client (no server permissions required) and save to `config/vhaccelerator-client.toml` (or local `config/vhaccelerator-common.toml` for local diagnostic shorthands). There are **85** boolean toggles available under `/vha client <setting> [on|off|status]`.
+Client commands run locally on your Minecraft client (no server permissions required) and save to `config/vhaccelerator-client.toml` (or local `config/vhaccelerator-common.toml` for local diagnostic shorthands). There are **86** boolean toggles available under `/vha client <setting> [on|off|status]`.
 
 ### Client Overview & Utility Commands
 
@@ -90,6 +90,7 @@ Client commands run locally on your Minecraft client (no server permissions requ
 | `/vha client persistentModelMaterialCache [on\|off\|status]` | Save texture lists to disk | `ON` | Restart client | Saves which textures each model uses for later launches. |
 | `/vha client deduplicateModelMaterialCollection [on\|off\|status]` | Skip repeated texture lookups | `ON` | Restart client | Collects textures once for identical models. |
 | `/vha client cacheBlockStateModelLocations [on\|off\|status]` | Reuse block model names | `ON` | Restart client | Builds each block state's model name once, not twice. |
+| `/vha client cacheMultipartSelectorPredicates [on\|off\|status]` | Cache multipart block rules | `ON` | Restart client | Reuses simple multipart state rules during model setup and baking. |
 | `/vha client lazyBakeEventModels [on\|off\|status]` | Lazy models for mod hooks | `ON` | Restart client | Stops some mods forcing every model to be built at launch. |
 | `/vha client parallelBlockStateModelLocations [on\|off\|status]` | Prepare model names in parallel | `ON` | Restart client | Works out block model names on several threads at launch. |
 | `/vha client parallelBlockModelCache [on\|off\|status]` | Build block model lookup faster | `ON` | Restart client | Fills the block-to-model table on several threads. |

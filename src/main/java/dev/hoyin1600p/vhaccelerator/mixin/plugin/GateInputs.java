@@ -21,6 +21,9 @@ public interface GateInputs {
     /** Whether ModernFix dynamic resources are on; true unless verified disabled. */
     boolean modernFixDynamicResourcesEnabled();
 
+    /** Whether ModernFix's SelectorMixin and dynamic resources are verified disabled; false when unknown. */
+    default boolean modernFixSelectorMixinVerifiedDisabled() { return false; }
+
     /** The BuildScape launch interop mixin is being applied. */
     void buildScapeInteropApplied();
 

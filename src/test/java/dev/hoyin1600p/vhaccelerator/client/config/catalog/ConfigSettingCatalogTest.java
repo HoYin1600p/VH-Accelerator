@@ -80,6 +80,19 @@ class ConfigSettingCatalogTest {
         assertFalse(ConfigSettingStore.experimentalTargets().contains(setting));
     }
 
+    @Test
+    void multipartSelectorPredicateCacheCatalogDefaultsOnInLaunchTabAndNeedsRestart() {
+        Setting setting = ConfigSettingCatalog.all().stream()
+                .filter(value -> value.id().equals("cacheMultipartSelectorPredicates"))
+                .findFirst().orElseThrow();
+        assertEquals(Category.LAUNCH, setting.category());
+        assertEquals(ConfigSettingCatalog.Storage.CLIENT_TOML, setting.storage());
+        assertEquals(List.of("optimizations", "cacheMultipartSelectorPredicates"), setting.path());
+        assertEquals(Boolean.TRUE, ConfigSettingStore.defaultValue(setting));
+        assertTrue(setting.restartRequired());
+        assertFalse(ConfigSettingStore.experimentalTargets().contains(setting));
+    }
+
     private static void assertCovered(ConfigSettingCatalog.Storage storage) {
         List<String> specPaths = new ArrayList<>();
         collectValuePaths(ConfigSettingStore.spec(storage).getValues(), specPaths);
@@ -251,6 +264,7 @@ class ConfigSettingCatalogTest {
         assertTrue(restart.get("backgroundWorkerLimit"), "backgroundWorkerLimit needs a restart");
         assertTrue(restart.get("blockPropertyNameDeduplication"), "blockPropertyNameDeduplication needs a restart");
         assertTrue(restart.get("cacheBlockStateModelLocations"), "cacheBlockStateModelLocations needs a restart");
+        assertTrue(restart.get("cacheMultipartSelectorPredicates"), "cacheMultipartSelectorPredicates needs a restart");
         assertTrue(restart.get("cacheDecocraftBbModels"), "cacheDecocraftBbModels needs a restart");
         assertTrue(restart.get("cacheLaunchVoxelShapes"), "cacheLaunchVoxelShapes needs a restart");
         assertTrue(restart.get("compactEntityModels"), "compactEntityModels needs a restart");

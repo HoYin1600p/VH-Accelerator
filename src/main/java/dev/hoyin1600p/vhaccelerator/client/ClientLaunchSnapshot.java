@@ -97,6 +97,17 @@ final class ClientLaunchSnapshot {
         return value.get();
     }
 
+    static boolean capturedValue(
+            ForgeConfigSpec.BooleanValue value,
+            boolean defaultValue
+    ) {
+        if (!launchSnapshotCaptured) {
+            return defaultValue;
+        }
+        Boolean configured = launchBooleanSnapshot.get(value);
+        return configured != null ? configured : defaultValue;
+    }
+
     static boolean captured() {
         return launchSnapshotCaptured;
     }

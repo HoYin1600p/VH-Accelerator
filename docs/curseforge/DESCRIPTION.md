@@ -8,7 +8,10 @@ reduces launch and multiplayer-login work in large Vault Hunters Third Edition,
 Remastered and Wolds Vaults packs. On dedicated servers it cuts startup time and
 memory use. The same jar works on both, and each side works without the other.
 
-**New in 1.5.3: Smaller download and cleaner diagnostic logs.**
+**New in 1.5.4: Multipart selector predicate caching (client setting & command).**
+1.5.4 adds a clean-room client-side cache for simple leaf multipart `Selector.getPredicate` rules (`optimizations.cacheMultipartSelectorPredicates`, default `true`, restart required, `/vha client cacheMultipartSelectorPredicates`, **Launch & loading** tab, bringing client toggles to 86) with a lazy single-slot fast path, identity-preserving `ConcurrentHashMap` overflow, and fail-closed ModernFix yielding (`mixin.perf.model_optimizations` and `mixin.perf.dynamic_resources`). Composite `AND`/`OR` and custom conditions/selectors bypass caching unchanged; server behavior is unchanged, and no unmeasured startup-time percentage is claimed. See the [1.5.4 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.5.4).
+
+**Also in 1.5.3: Smaller download and cleaner diagnostic logs.**
 1.5.3 removes the unused 4.03 MB (`40,383`-line) packaged `compatibility-inventory.json` resource (never read at runtime), shrinking the release jar by ~389 KB (11.6%) and omitting `"inventory"` from `VHA_COMPAT_DECISION` logs and startup reports (keeping `"contract"` as an object or `null`, with pure-ASM bytecode checks replacing inventory generation). No startup-time or memory-usage change is claimed from this cleanup. See the [1.5.3 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.5.3).
 
 **Also in 1.5.2: Dedicated-server Lightspeed cache suppression, quiet settings-screen overlap notice, and hardened bootstrap checks.**
@@ -182,7 +185,7 @@ VH Accelerator's old workaround for it was removed in 1.2.0.
    (`compatibility.suppressLightspeedCaches = true`) to reduce closed-datapack
    retention across reloads; removing the jar is still recommended for full
    cleanup.
-4. Put `VH-Accelerator-<version>.jar` (for example, `VH-Accelerator-1.5.3.jar`) in the instance's or server's `mods` folder.
+4. Put `VH-Accelerator-<version>.jar` (for example, `VH-Accelerator-1.5.4.jar`) in the instance's or server's `mods` folder.
 5. Launch once to create the configuration and cold caches.
 6. Use later launches and connections when judging warm-cache performance.
 
@@ -228,7 +231,7 @@ timers and detailed debug profiling are disabled by default.
 | `/vha updates critical` | Show only critical updates. This is the default. |
 | `/vha updates all` | Show both normal and critical updates. |
 | `/vha reload_jei` | Rebuild JEI from the recipes and tags already synchronized to the client. |
-| `/vha client <setting> [on\|off\|status]` | Inspect or toggle any of the 85 boolean client settings locally (plus `/vha client list`). |
+| `/vha client <setting> [on\|off\|status]` | Inspect or toggle any of the 86 boolean client settings locally (plus `/vha client list`). |
 | `/vha server <setting> [on\|off\|status]` | **OP level 4.** Inspect or toggle any of the 120 server/common settings (plus `/vha server list`). |
 
 Each setting also accepts `status`, and `/vha compare`, `/vha timers`,

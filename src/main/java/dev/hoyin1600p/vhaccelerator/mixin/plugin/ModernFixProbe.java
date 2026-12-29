@@ -4,7 +4,6 @@ import dev.hoyin1600p.vhaccelerator.backport.BackportFeature;
 import dev.hoyin1600p.vhaccelerator.backport.BootstrapBackportConfig;
 import dev.hoyin1600p.vhaccelerator.backport.ModernFixOwnership;
 import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.minecraftforge.fml.loading.LoadingModList;
 import org.apache.logging.log4j.LogManager;
@@ -26,6 +25,16 @@ public final class ModernFixProbe {
         this.facts = facts;
     }
 
+    private static Object loadPluginInstance()
+            throws ReflectiveOperationException, LinkageError {
+        Class<?> pluginClass = Class.forName(
+                "org.embeddedt.modernfix.core.ModernFixMixinPlugin",
+                false,
+                ModernFixProbe.class.getClassLoader()
+        );
+        return pluginClass.getField("instance").get(null);
+    }
+
     public boolean dynamicResourcesEnabled() {
         if (modernFixDynamicResourcesEnabled != null) {
             return modernFixDynamicResourcesEnabled;
@@ -39,17 +48,11 @@ public final class ModernFixProbe {
          * ModernFix.
          */
         try {
-            Class<?> pluginClass = Class.forName(
-                    "org.embeddedt.modernfix.core.ModernFixMixinPlugin",
-                    false,
-                    ModernFixProbe.class.getClassLoader()
-            );
-            Field instanceField = pluginClass.getField("instance");
-            Object instance = instanceField.get(null);
+            Object instance = loadPluginInstance();
             if (instance == null) {
                 return true;
             }
-            Method optionMethod = pluginClass.getMethod(
+            Method optionMethod = instance.getClass().getMethod(
                     "isOptionEnabled",
                     String.class
             );
@@ -72,19 +75,59 @@ public final class ModernFixProbe {
         return modernFixDynamicResourcesEnabled;
     }
 
-    public boolean optionEnabled(String option) {
+    /**
+     * Verifies both exact ModernFix option keys exist and are non-null, and
+     * that both parent options and both {@code ModelBakeryMixin} and
+     * {@code SelectorMixin} evaluate to {@link Boolean#FALSE}. Fails closed
+     * on any missing/null entry, null reference, unexpected return value, or
+     * reflective error.
+     */
+    public boolean selectorMixinVerifiedDisabled() {
         try {
-            Class<?> pluginClass = Class.forName(
-                    "org.embeddedt.modernfix.core.ModernFixMixinPlugin",
-                    false,
-                    ModernFixProbe.class.getClassLoader()
-            );
-            Field instanceField = pluginClass.getField("instance");
-            Object instance = instanceField.get(null);
+            Object instance = loadPluginInstance();
             if (instance == null) {
                 return false;
             }
-            Method optionMethod = pluginClass.getMethod(
+            Object config = instance.getClass().getField("config").get(instance);
+            if (config == null) {
+                return false;
+            }
+            Object optionMap = config.getClass()
+                    .getMethod("getOptionMap")
+                    .invoke(config);
+            if (!(optionMap instanceof java.util.Map<?, ?> options)
+                    || options.get("mixin.perf.model_optimizations") == null
+                    || options.get("mixin.perf.dynamic_resources") == null) {
+                return false;
+            }
+            Method optionMethod = instance.getClass().getMethod(
+                    "isOptionEnabled",
+                    String.class
+            );
+            return Boolean.FALSE.equals(optionMethod.invoke(instance, "perf.dynamic_resources"))
+                    && Boolean.FALSE.equals(optionMethod.invoke(
+                            instance, "perf.dynamic_resources.ModelBakeryMixin"))
+                    && Boolean.FALSE.equals(optionMethod.invoke(instance, "perf.model_optimizations"))
+                    && Boolean.FALSE.equals(optionMethod.invoke(
+                            instance, "perf.model_optimizations.SelectorMixin"));
+        } catch (ReflectiveOperationException
+                 | RuntimeException
+                 | LinkageError failure) {
+            LOGGER.debug(
+                    "Could not verify ModernFix SelectorMixin is disabled",
+                    failure
+            );
+            return false;
+        }
+    }
+
+    public boolean optionEnabled(String option) {
+        try {
+            Object instance = loadPluginInstance();
+            if (instance == null) {
+                return false;
+            }
+            Method optionMethod = instance.getClass().getMethod(
                     "isOptionEnabled",
                     String.class
             );
@@ -122,16 +165,11 @@ public final class ModernFixProbe {
             return;
         }
         try {
-            Class<?> pluginClass = Class.forName(
-                    "org.embeddedt.modernfix.core.ModernFixMixinPlugin",
-                    false,
-                    ModernFixProbe.class.getClassLoader()
-            );
-            Object instance = pluginClass.getField("instance").get(null);
+            Object instance = loadPluginInstance();
             if (instance == null) {
                 return;
             }
-            Object config = pluginClass.getField("config").get(instance);
+            Object config = instance.getClass().getField("config").get(instance);
             if (config == null) {
                 return;
             }
@@ -209,18 +247,11 @@ public final class ModernFixProbe {
             return ModernFixOwnership.INACTIVE;
         }
         try {
-            ClassLoader loader = ModernFixProbe.class.getClassLoader();
-            Class<?> pluginClass = Class.forName(
-                    "org.embeddedt.modernfix.core.ModernFixMixinPlugin",
-                    false,
-                    loader
-            );
-            Field instanceField = pluginClass.getField("instance");
-            Object instance = instanceField.get(null);
+            Object instance = loadPluginInstance();
             if (instance == null) {
                 return ModernFixOwnership.UNKNOWN;
             }
-            Method optionMethod = pluginClass.getMethod(
+            Method optionMethod = instance.getClass().getMethod(
                     "isOptionEnabled",
                     String.class
             );
