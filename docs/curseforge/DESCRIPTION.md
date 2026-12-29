@@ -8,7 +8,10 @@ reduces launch and multiplayer-login work in large Vault Hunters Third Edition,
 Remastered and Wolds Vaults packs. On dedicated servers it cuts startup time and
 memory use. The same jar works on both, and each side works without the other.
 
-**New in 1.5.2: Dedicated-server Lightspeed cache suppression, quiet settings-screen overlap notice, and hardened bootstrap checks.**
+**New in 1.5.3: Smaller download and cleaner diagnostic logs.**
+1.5.3 removes the unused 4.03 MB (`40,383`-line) packaged `compatibility-inventory.json` resource (never read at runtime), shrinking the release jar by ~389 KB (11.6%) and omitting `"inventory"` from `VHA_COMPAT_DECISION` logs and startup reports (keeping `"contract"` as an object or `null`, with pure-ASM bytecode checks replacing inventory generation). No startup-time or memory-usage change is claimed from this cleanup. See the [1.5.3 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.5.3).
+
+**Also in 1.5.2: Dedicated-server Lightspeed cache suppression, quiet settings-screen overlap notice, and hardened bootstrap checks.**
 1.5.2 automatically suppresses Lightspeed's `GlobalCache.isEnabled`-guarded common caches on verified `1.18.2-1.1.0` dedicated-server builds (`compatibility.suppressLightspeedCaches = true`, `/vha server suppressLightspeedCaches`) when VH Accelerator or ModernFix owns resource-pack indexing, Compare Mode is off, and common optimizations are enabled. In paired server checks across two `/reload`s, `GlobalCache.CACHES` entries dropped from `17,628 -> 17,644` to `0 -> 0`, though live `FilePackResources` instances still rose `4 -> 8` to `4 -> 12` suppressed across test runs vs `8 -> 24` unsuppressed (closed packs are not fully released). Clients leave Lightspeed unchanged, and when Lightspeed is detected locally, the settings screen shows a quiet, expandable overlap card on the **General** and **Mod compatibility** tabs (no chat, toast, or title-screen popups). Removing Lightspeed is still recommended for full cleanup. See the [1.5.2 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.5.2).
 
 **Also in 1.5.1 (Critical): Fixes chunk save `ConcurrentModificationException`s, truncated `.mca` chunk corruption (Issue #5), and `IOWorker.scanChunk` array aliasing.**
@@ -179,7 +182,7 @@ VH Accelerator's old workaround for it was removed in 1.2.0.
    (`compatibility.suppressLightspeedCaches = true`) to reduce closed-datapack
    retention across reloads; removing the jar is still recommended for full
    cleanup.
-4. Put `VH-Accelerator-<version>.jar` (for example, `VH-Accelerator-1.5.2.jar`) in the instance's or server's `mods` folder.
+4. Put `VH-Accelerator-<version>.jar` (for example, `VH-Accelerator-1.5.3.jar`) in the instance's or server's `mods` folder.
 5. Launch once to create the configuration and cold caches.
 6. Use later launches and connections when judging warm-cache performance.
 

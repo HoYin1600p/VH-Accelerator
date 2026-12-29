@@ -109,6 +109,7 @@ public final class CommonCompatibilityLayouts {
         return problems;
     }
 
+    /** Returns the explicit layout contract for {@code group}, or {@code null} when none is declared. */
     public static java.util.Map<String, Object> contract(String group) {
         if (dev.hoyin1600p.vhaccelerator.compat.worldzones.WorldZonesLayouts.GROUP.equals(group)) {
             return dev.hoyin1600p.vhaccelerator.compat.worldzones.WorldZonesLayouts.contract();
@@ -193,7 +194,7 @@ public final class CommonCompatibilityLayouts {
                 "injectionSites", List.of("StateHolder.populateNeighbours TAIL", "StateHolder property getters/setter map reads"),
                 "requiredDependencies", List.of("FastMapStateHolder.getStateMap/getStateIndex", "FastMap.getValue/getPropertySet",
                         "FastImmutableMapDefiner.makeMap"));
-        return CompatibilityInventory.reference(group);
+        return null;
     }
 
     private static org.objectweb.asm.tree.MethodNode declaredMethod(MixinTargetPreflight.ClassLookup lookup,

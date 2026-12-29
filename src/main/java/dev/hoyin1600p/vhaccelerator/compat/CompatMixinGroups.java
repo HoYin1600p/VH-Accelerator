@@ -519,7 +519,6 @@ public final class CompatMixinGroups {
             record.put("appliedTargets", confirmed);
             record.put("commonSideAudit", sideAudits.get(group));
             record.put("contract", CommonCompatibilityLayouts.contract(group));
-            record.put("inventory", CompatibilityInventory.reference(group));
             record.put("applicationComplete", !required.isEmpty() && confirmed.size() == required.size());
             boolean measuredUse = Boolean.TRUE.equals(context.get("debug"));
             record.put("firstCallbackInvocationCount", measuredUse ? configuredMixins.stream()
@@ -548,7 +547,7 @@ public final class CompatMixinGroups {
                     : "disabled with debug; transformation alone earns no performance credit");
             record.put("runtimeSettingEvidence", Map.of(
                     "source", "configurationSnapshots plus bootstrap commonSettings/featureFacts/compareMode/commonMaster",
-                    "dependencies", "inventory configurationAccessors and gatePolicy",
+                    "dependencies", "MixinGateRules gate evaluation and helper runtime configuration guards",
                     "guardOutcome", uses == null ? "unavailable: callback entry and raw settings do not prove successful use"
                             : "successful guarded operations counted separately; zero does not identify which guard prevented use"));
             result.add(record);
