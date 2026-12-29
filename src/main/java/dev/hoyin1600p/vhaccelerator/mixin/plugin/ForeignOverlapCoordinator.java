@@ -1,5 +1,6 @@
 package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 
+import dev.hoyin1600p.vhaccelerator.backport.BackportOwner;
 import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -12,10 +13,12 @@ import org.apache.logging.log4j.Logger;
 /**
  * Coordinates safe, side-effect-free overlap handling against other optimization
  * mods. Prefers official per-option override APIs (Canary/Lithium/Radium) with
- * exact option-name verification, and uses {@link ForeignManifestInspector} to
+ * exact option-name verification, uses {@link ForeignManifestInspector} to
  * verify whether a foreign mod's active {@code MixinConfigs} actually register
- * an overlapping mixin. Always fails closed (returns {@code false}) so VHA
- * yields cleanly rather than crashing or disabling unrelated foreign features.
+ * an overlapping mixin, and delegates atomic dedicated-server Lightspeed cache
+ * coordination to {@link LightspeedCoordinator}. Always fails closed (returns
+ * {@code false}) so VHA yields cleanly rather than crashing or disabling
+ * unrelated foreign features.
  */
 public final class ForeignOverlapCoordinator {
     private static final Logger LOGGER = LogManager.getLogger("VH Accelerator");
@@ -105,10 +108,32 @@ public final class ForeignOverlapCoordinator {
         }
     }
 
+    /**
+     * Atomically evaluates and applies dedicated-server Lightspeed cache
+     * suppression after resource-pack indexing ownership is finalized.
+     */
+    public static LightspeedStatus coordinateLightspeedAtLoad(
+            GateFacts facts,
+            BackportOwner resourcePackOwner
+    ) {
+        return LightspeedCoordinator.coordinateAtLoad(facts, resourcePackOwner);
+    }
+
+    /** Returns the published Lightspeed coordination status. */
+    public static LightspeedStatus lightspeedStatus() {
+        return LightspeedCoordinator.status();
+    }
+
+    /** Returns whether Lightspeed is detected, reusing completed coordination state when available. */
+    public static boolean isLightspeedDetected() {
+        return LightspeedCoordinator.isDetected();
+    }
+
     /** Test-only reset. */
     static void resetForTest() {
         CLAIM_RESULTS.clear();
         ForeignManifestInspector.resetForTest();
+        LightspeedCoordinator.resetForTest();
     }
 
     /**

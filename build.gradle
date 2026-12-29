@@ -193,7 +193,7 @@ tasks.named('test') {
     }
     // Every shape-differential pass bootstraps vanilla in its own class loader; the optional furniture and Canary runs make many.
     maxHeapSize = (providers.gradleProperty('shape_canary_jar').isPresent() || providers.gradleProperty('shape_cfm_jar').isPresent()) ? "10g" : "3g"
-    ['vault_cdf_jar': 'vault.cdf.jar', 'vault_cdf_fixture': 'vault.cdf.fixture', 'ae2things_jar': 'ae2things.jar', 'lootjs_jar': 'lootjs.jar'].each { option, property ->
+    ['vault_cdf_jar': 'vault.cdf.jar', 'vault_cdf_fixture': 'vault.cdf.fixture', 'ae2things_jar': 'ae2things.jar', 'lootjs_jar': 'lootjs.jar', 'lightspeed_jar': 'lightspeed.jar'].each { option, property ->
         if (providers.gradleProperty(option).isPresent()) {
             def input = file(providers.gradleProperty(option).get())
             if (!input.isFile()) throw new GradleException("Explicit ${option} must be a file")

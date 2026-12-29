@@ -1,8 +1,10 @@
 package dev.hoyin1600p.vhaccelerator.bootstrap;
 
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import dev.hoyin1600p.vhaccelerator.VHAccelerator;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -20,6 +22,7 @@ public final class BootstrapCompareMode {
     private static final List<String> CONFIG_PATH =
             List.of("diagnostics", "compareMode");
     private static volatile Boolean launchValue;
+    private static volatile boolean captureValid = true;
 
     private BootstrapCompareMode() {
     }
@@ -48,33 +51,92 @@ public final class BootstrapCompareMode {
         enabled();
     }
 
+    public static boolean captureValid() {
+        enabled();
+        return captureValid;
+    }
+
     public static synchronized void set(boolean enabled) {
         launchValue = enabled;
     }
 
     private static boolean readLaunchValue() {
-        Path configDirectory = FMLPaths.CONFIGDIR.get();
-        if (configDirectory == null) {
-            return false;
-        }
-        Path configPath = configDirectory.resolve(ConfigMigration.COMMON_CONFIG);
-        if (!Files.isRegularFile(configPath)) {
-            configPath = configDirectory.resolve(
-                    ConfigMigration.LEGACY_COMMON_CONFIG
+        captureValid = true;
+        try {
+            return readLaunchValue(FMLPaths.CONFIGDIR.get());
+        } catch (Exception | LinkageError exception) {
+            captureValid = false;
+            VHAccelerator.LOGGER.warn(
+                    "Could not resolve config directory for Compare Mode; using its disabled default",
+                    exception
             );
-        }
-        if (!Files.isRegularFile(configPath)) {
             return false;
         }
+    }
 
-        try (CommentedFileConfig config = CommentedFileConfig.of(configPath)) {
-            config.load();
-            Object configured = config.get(CONFIG_PATH);
-            return configured instanceof Boolean enabled && enabled;
-        } catch (Exception exception) {
+    static boolean readLaunchValue(Path configDirectory) {
+        captureValid = true;
+        try {
+            if (configDirectory == null) {
+                captureValid = false;
+                return false;
+            }
+            Path configPath = configDirectory.resolve(ConfigMigration.COMMON_CONFIG);
+            if (!Files.isRegularFile(configPath)) {
+                if (!Files.notExists(configPath, LinkOption.NOFOLLOW_LINKS)) {
+                    captureValid = false;
+                    VHAccelerator.LOGGER.warn(
+                            "Common config path {} is not a regular file; Compare Mode capture invalid",
+                            configPath
+                    );
+                    return false;
+                }
+                configPath = configDirectory.resolve(
+                        ConfigMigration.LEGACY_COMMON_CONFIG
+                );
+                if (!Files.isRegularFile(configPath)) {
+                    if (!Files.notExists(configPath, LinkOption.NOFOLLOW_LINKS)) {
+                        captureValid = false;
+                        VHAccelerator.LOGGER.warn(
+                                "Legacy common config path {} is not a regular file; Compare Mode capture invalid",
+                                configPath
+                        );
+                        return false;
+                    }
+                    return false;
+                }
+            }
+
+            try (CommentedFileConfig config = CommentedFileConfig.of(configPath)) {
+                config.load();
+                Object sectionObj = config.get(List.of("diagnostics"));
+                if (sectionObj != null && !(sectionObj instanceof UnmodifiableConfig)) {
+                    captureValid = false;
+                    VHAccelerator.LOGGER.warn(
+                            "Invalid non-table diagnostics section in {}; Compare Mode capture invalid",
+                            configPath
+                    );
+                    return false;
+                }
+                Object configured = config.get(CONFIG_PATH);
+                if (configured == null) {
+                    return false;
+                }
+                if (configured instanceof Boolean enabled) {
+                    return enabled;
+                }
+                captureValid = false;
+                VHAccelerator.LOGGER.warn(
+                        "Invalid non-boolean Compare Mode value in {}; using its disabled default",
+                        configPath
+                );
+                return false;
+            }
+        } catch (Exception | LinkageError exception) {
+            captureValid = false;
             VHAccelerator.LOGGER.warn(
                     "Could not capture Compare Mode from {}; using its disabled default",
-                    configPath,
+                    configDirectory,
                     exception
             );
             return false;

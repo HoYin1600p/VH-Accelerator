@@ -2,7 +2,7 @@
 
 ## Supported environment
 
-VH Accelerator 1.2.0 targets Minecraft 1.18.2 and Forge 40.3.11 or newer in
+VH Accelerator targets Minecraft 1.18.2 and Forge 40.3.11 or newer in
 the 40.x line. It produces Java 17-compatible bytecode.
 
 The same jar contains guarded support for:
@@ -32,9 +32,9 @@ runtime testing.
 2. Back up the instance.
 3. Remove or disable any older VH Accelerator jar.
 4. Remove or disable LaunchFaster, Lightspeed, and VHClientOptimize.
-5. Copy `VH-Accelerator-1.2.0.jar` into the instance's `mods` directory.
+5. Copy `VH-Accelerator-<version>.jar` (for example, `VH-Accelerator-1.5.2.jar`) into the instance's `mods` directory.
 6. Start the client and allow the first launch to build its caches.
-7. Confirm the Mods screen reports version `1.2.0`.
+7. Confirm the Mods screen reports the installed version (for example, `1.5.2`).
 
 VH Accelerator works client-side when connecting to a server that does not
 have the mod. This is the expected deployment for public or otherwise
@@ -55,7 +55,7 @@ Clients do not need VHA installed to join a server using it.
 | --- | --- |
 | LaunchFaster | Disable. It targets the same launch and model classes. |
 | VHClientOptimize | Disable. Its Vault and JEI patches overlap VH Accelerator. |
-| Lightspeed | Disable for an apples-to-apples test and to avoid duplicate resource/model caches. |
+| Lightspeed | Remove or disable. On clients, Lightspeed duplicates resource/model caches and persists `.ser` cache files that can return stale resource results; VH Accelerator leaves Lightspeed unchanged on clients and shows a quiet expandable notice at the top of the General and Mod compatibility settings tabs. On dedicated servers, Lightspeed's `GlobalCache.CACHES` can retain closed datapacks across reloads; when VH Accelerator or ModernFix owns resource-pack indexing, Compare Mode is off, and `optimizations.enableCommonOptimizations` is on, VH Accelerator automatically suppresses guarded Lightspeed common caches on verified `1.18.2-1.1.0` builds (`compatibility.suppressLightspeedCaches = true`), but woven fields and unguarded instance map allocations remain until the Lightspeed jar is removed. |
 | ModernFix | Supported and optional. VH Accelerator yields overlapping work automatically. |
 | LazyDFU | Its rule warm-up suppression is built into VH Accelerator's physical-client path; a separate copy is unnecessary there. |
 | FerriteCore, Fastload, Smooth Boot, Starlight, Embeddium | Not replaced by VH Accelerator; retain only if appropriate for the pack. |

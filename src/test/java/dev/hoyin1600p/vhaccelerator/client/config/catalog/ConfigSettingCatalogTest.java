@@ -160,6 +160,10 @@ class ConfigSettingCatalogTest {
                 "vhaccelerator.config.update.tooltip.critical",
                 "vhaccelerator.config.update.tooltip.normal",
                 "vhaccelerator.config.update.tooltip.click",
+                "vhaccelerator.config.lightspeed.title",
+                "vhaccelerator.config.lightspeed.badge",
+                "vhaccelerator.config.lightspeed.summary",
+                "vhaccelerator.config.lightspeed.tooltip",
                 "vhaccelerator.config.server.saving",
                 "vhaccelerator.config.meta.default",
                 "vhaccelerator.config.meta.range",
@@ -379,6 +383,7 @@ class ConfigSettingCatalogTest {
         assertTrue(restart.get("preserveRefinedStorageCraftingTasks"), "preserveRefinedStorageCraftingTasks needs a restart");
         assertTrue(restart.get("skipUnloadedRefinedStorageTicking"), "skipUnloadedRefinedStorageTicking needs a restart");
         assertTrue(restart.get("sortQuarkModuleRegistration"), "sortQuarkModuleRegistration needs a restart");
+        assertTrue(restart.get("suppressLightspeedCaches"), "suppressLightspeedCaches needs a restart");
         assertFalse(restart.get("asyncJeiSearchIndex"), "asyncJeiSearchIndex applies without a restart");
         assertFalse(restart.get("boundFarsightChunkRetention"), "boundFarsightChunkRetention applies without a restart");
         assertFalse(restart.get("cacheIronFurnacesJeiRecipes"), "cacheIronFurnacesJeiRecipes applies without a restart");

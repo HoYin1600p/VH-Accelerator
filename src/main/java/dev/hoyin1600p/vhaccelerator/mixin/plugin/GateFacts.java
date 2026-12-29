@@ -1,5 +1,7 @@
 package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 
+import java.nio.file.Path;
+
 /**
  * What the mixin plugin learned about the running game while it loaded:
  * which side it is, which mods are present, and which versions are the exact
@@ -111,6 +113,13 @@ public final class GateFacts {
     final boolean farsightLoaded;
     final boolean vroOwnsFarsightBound;
     public final boolean physicalClient;
+    public final boolean dedicatedServer;
+    final boolean bootstrapConfigValid;
+    final boolean suppressLightspeedCaches;
+    final boolean lightspeedPresenceKnown;
+    final boolean lightspeedLoaded;
+    final boolean lightspeedSuppressionSupported;
+    final Path lightspeedAuthorizedArchive;
     final boolean targetDummySetupFix;
     final boolean smoothBootPriorityRestore;
     final boolean skipReturningPlayerSpawnSearch;
@@ -248,6 +257,13 @@ public final class GateFacts {
         this.farsightLoaded = builder.farsightLoaded;
         this.vroOwnsFarsightBound = builder.vroOwnsFarsightBound;
         this.physicalClient = builder.physicalClient;
+        this.dedicatedServer = builder.dedicatedServer;
+        this.bootstrapConfigValid = builder.bootstrapConfigValid;
+        this.suppressLightspeedCaches = builder.suppressLightspeedCaches;
+        this.lightspeedPresenceKnown = builder.lightspeedPresenceKnown;
+        this.lightspeedLoaded = builder.lightspeedLoaded;
+        this.lightspeedSuppressionSupported = builder.lightspeedSuppressionSupported;
+        this.lightspeedAuthorizedArchive = builder.lightspeedAuthorizedArchive;
         this.targetDummySetupFix = builder.targetDummySetupFix;
         this.smoothBootPriorityRestore = builder.smoothBootPriorityRestore;
         this.skipReturningPlayerSpawnSearch = builder.skipReturningPlayerSpawnSearch;

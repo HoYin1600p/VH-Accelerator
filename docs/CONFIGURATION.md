@@ -79,7 +79,9 @@ Every setting in both files is on the screen, grouped into tabs by what it affec
 `.toml` section: General, Launch & loading, Joining worlds, Vault Hunters, Mod compatibility,
 Memory, Server & engine, Backports, Server and Diagnostics, with live cross-tab search. While
 disconnected, common-file controls edit this computer's file for future launches. While connected,
-common controls move to the Server tab.
+common controls move to the Server tab. When Lightspeed is detected locally, a non-intrusive
+expandable overlap card appears at the top of the General and Mod compatibility tabs (with no chat,
+toast, or title-screen notices).
 
 Each setting is a toggle, a slider (within the `.toml` range) or a selector. A grey line under it
 summarises it; click that line to show or hide the full explanation underneath. A `(restart)`
@@ -414,6 +416,7 @@ settings resume as soon as the recovery rebuild finishes.
 | `shortCircuitLootJsRegexFilters` | `true` | With LootJS and KubeJS installed, a loot script filter written as a regular expression (`removeLoot(/.*botania.*/)`) only checks whether any item matches when the script loads, instead of KubeJS first copying every matching item. The check stops at the first match; the filter used for loot results, and so every loot result, is unchanged. Only LootJS's own `ofItemFilter` check on an exact KubeJS `RegexIngredientJS` is redirected, guarded by the exact bytecode of both mods; anything else, any failure and Compare Mode keep the original path. Eligible on both physical sides; requires the common master. Restart required. |
 | `deferThermalConvertedFuels` | `true` | Dedicated servers with Thermal Foundation only. Thermal's Stirling and Gourmand Dynamo managers rebuild a "converted fuels" list at every tag update by creating an ItemStack for every registered item and asking Forge for its burn time or its food value (about 0.25 s and 0.04 s on a Wolds-sized pack, with the burn-time event handlers of other mods running for each item). Only Thermal Expansion's JEI plugin reads that list; the fuels a dynamo really accepts come from a separate map that is not touched. With this on, `createConvertedRecipes` is skipped at refresh and run unchanged, once, the first time `getConvertedFuels()` is called; the next refresh or `clear()` drops the owed build, so any reader sees the list the eager refresh would have made. Guarded by the exact calls and field accesses of both managers' `createConvertedRecipes` (reviewed: Thermal Foundation 1.18.2-9.2.2.58); anything else keeps the original behavior. Not applied on clients or the integrated server. Requires the common master and Compare Mode off. Restart required. |
 | `restoreSmoothBootThreadPriorities` | `true` | With Smooth Boot installed, restores normal priority (5) for the Bootstrap, Main, IO and `modloading-worker` threads it lowers; keeps its thread counts. Restart required; off in Compare Mode. |
+| `suppressLightspeedCaches` | `true` | Dedicated servers only, for verified Lightspeed builds (`1.18.2-1.1.0` Forge version / `lightspeed-1.18.2-1.0.5.jar` SHA-256) when VH Accelerator or ModernFix owns resource-pack indexing. Sets `GlobalCache.isEnabled` to `false` during early bootstrap to disable Lightspeed's `GlobalCache.isEnabled`-guarded common mixins (non-exhaustive scope, including pack resource, folder/vanilla/delegating pack, state-definition, and resource-location caches), reducing closed-datapack retention risk across reloads. Woven fields and unguarded instance map allocations remain until the Lightspeed jar is removed. Clients leave Lightspeed unchanged. Disabled by Compare Mode and the common optimization master switch. Restart required. |
 
 ### `[diagnostics]`
 

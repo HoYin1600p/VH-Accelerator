@@ -37,6 +37,7 @@ public final class ServerSettingCatalog {
             new Entry("optimizeVaultTileMapper", "vault", List.of("compatibility", "optimizeVaultTileMapper"), true),
             new Entry("deferTargetDummyDispenserRegistration", "compat", List.of("compatibility", "deferTargetDummyDispenserRegistration"), true),
             new Entry("restoreSmoothBootThreadPriorities", "compat", List.of("compatibility", "restoreSmoothBootThreadPriorities"), true),
+            new Entry("suppressLightspeedCaches", "compat", List.of("compatibility", "suppressLightspeedCaches"), true),
             new Entry("parallelKubeJsRecipeFilters", "compat", List.of("optimizations", "parallelKubeJsRecipeFilters"), true),
             new Entry("indexKubeJsRecipeRemovals", "compat", List.of("optimizations", "indexKubeJsRecipeRemovals"), true),
             new Entry("trimDecocraftModels", "memory", List.of("compatibility", "trimDecocraftModels"), true),

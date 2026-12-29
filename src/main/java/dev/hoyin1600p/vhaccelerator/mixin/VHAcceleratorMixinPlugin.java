@@ -178,6 +178,12 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
                 BackportOwnershipRegistry.summary()
         );
 
+        dev.hoyin1600p.vhaccelerator.mixin.plugin.LightspeedStatus lightspeedStatus =
+                dev.hoyin1600p.vhaccelerator.mixin.plugin.ForeignOverlapCoordinator.coordinateLightspeedAtLoad(
+                        facts,
+                        BackportOwnershipRegistry.decision(BackportFeature.RESOURCE_PACK_INDEXING).owner()
+                );
+
 
         StartupReport.logDetections(facts);
         List<String> configuredMixins = CompatMixinGroups.readConfiguredMixins(
@@ -248,7 +254,13 @@ public final class VHAcceleratorMixinPlugin implements IMixinConfigPlugin {
                 Map.entry("compatibility.preserveRefinedStorageCraftingTasks", BootstrapCommonConfig.bool("compatibility", "preserveRefinedStorageCraftingTasks", true)),
                 Map.entry("compatibility.skipUnloadedRefinedStorageTicking", BootstrapCommonConfig.bool("compatibility", "skipUnloadedRefinedStorageTicking", true)),
                 Map.entry("compatibility.sortQuarkModuleRegistration", BootstrapCommonConfig.bool("compatibility", "sortQuarkModuleRegistration", true)),
+                Map.entry("compatibility.suppressLightspeedCaches", BootstrapCommonConfig.bool("compatibility", "suppressLightspeedCaches", true)),
                 Map.entry("diagnostics.fastCompatFirstUseCheck", BootstrapCommonConfig.bool("diagnostics", "fastCompatFirstUseCheck", true))));
+        evidence.put("lightspeedCoordination", Map.of(
+                "state", lightspeedStatus.state(),
+                "detected", lightspeedStatus.detected(),
+                "suppressed", lightspeedStatus.suppressed(),
+                "reason", lightspeedStatus.reason()));
         Map<String, String> versions = new LinkedHashMap<>();
         try {
             LoadingModList discovered = LoadingModList.get();
