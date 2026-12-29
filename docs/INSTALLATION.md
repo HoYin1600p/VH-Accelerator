@@ -32,9 +32,9 @@ runtime testing.
 2. Back up the instance.
 3. Remove or disable any older VH Accelerator jar.
 4. Remove or disable LaunchFaster, Lightspeed, and VHClientOptimize.
-5. Copy `VH-Accelerator-<version>.jar` (for example, `VH-Accelerator-1.5.2.jar`) into the instance's `mods` directory.
+5. Copy `VH-Accelerator-<version>.jar` (for example, `VH-Accelerator-1.5.3.jar`) into the instance's `mods` directory.
 6. Start the client and allow the first launch to build its caches.
-7. Confirm the Mods screen reports the installed version (for example, `1.5.2`).
+7. Confirm the Mods screen reports the installed version (for example, `1.5.3`).
 
 VH Accelerator works client-side when connecting to a server that does not
 have the mod. This is the expected deployment for public or otherwise

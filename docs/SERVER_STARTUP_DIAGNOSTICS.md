@@ -175,26 +175,24 @@ first successful guarded operation. These records also cover client launches
 where the dedicated startup timer does not run. They are evidence of application
 and observed use, not measured performance savings.
 
-The jar packages `dev/hoyin1600p/vhaccelerator/compatibility-inventory.json`.
-Each decision references its group in this versioned inventory. Its renderer
-reads compiled mixin declarations, target descriptors, injection annotations,
-field declarations and method-reachable VHA helpers, including static
-initializers and lambda handles. It records configuration accessors, external
-member dependencies, registration sides, mod/version policies and declared
-competing owners. Generation is bounded to 512 helper classes and 8,192 methods
-per group; a missing helper or exceeded bound fails validation. It does not
-initialize helper/client/optional classes. Regenerate through
-`CompatibilityInventoryTest` with `VHA_REGENERATE_COMPAT_INVENTORY=1`.
-Normalized source hashes tie the declared policies to the current gate,
-discovery and live-input implementation; policy changes require regeneration
-and review rather than silently retaining a stale inventory.
+As of 1.5.3, `VHA_COMPAT_DECISION` logs and startup report JSON records omit
+`"inventory"` (the packaged `compatibility-inventory.json` resource was
+removed). Under schema version 1, `"contract"` remains present: groups without
+an explicit layout contract previously reported an inventory-reference object in
+`"contract"` and now report `null`, and `runtimeSettingEvidence.dependencies`
+points at `MixinGateRules` gate evaluation and helper runtime configuration
+guards. Transitive helper bytecode closure and `@Mixin` target integrity are
+verified during tests by `CompatGroupBytecodeIntegrityTest` (bounded to 512
+helper classes and 8,191 distinct method references per group, including root
+`<init>` and `<clinit>`, without initializing helper, client, or optional
+classes). Traversal covers statically resolved instruction owners,
+superclass/interface fallback, handles, and `Type` constants, not dynamic
+concrete dispatch on interface-typed fields.
 
-An existing presence-only version policy remains explicitly unpinned; this
-inventory does not invent exact-version support or change legacy eligibility.
 Per-boot installed versions and whole-group preflight remain authoritative.
-Registration on both sides also does not authorize a dedicated exception.
-Unknown external callbacks and reflection are not established by the static
-inventory; the stricter common-side safety audit remains separate.
+Registration on both sides does not authorize a dedicated exception, and
+unknown external callbacks or reflection remain outside static checks; the
+stricter common-side safety audit remains separate.
 
 `configurationSnapshots` contains corrected raw values captured from Forge
 Loading/Reloading config events, without resolving a client configuration class
@@ -203,7 +201,8 @@ eight nesting levels, 512-character keys and 4,096-character string values.
 Omissions, revisions and capture timestamps are explicit. Dedicated servers do
 not acquire CLIENT configuration. Debug logs expose the same evidence through
 `VHA_COMPAT_CONFIGURATION` on either physical side. Per-group runtime evidence
-links these snapshots to inventory accessors and bootstrap gate facts. Raw
+links these snapshots to MixinGateRules decisions, runtime helper
+configuration guards, and bootstrap gate facts. Raw
 settings and callback entry cannot prove a runtime guard succeeded; unmeasured
 successful-use counters remain null and receive no performance credit.
 
@@ -232,8 +231,8 @@ audit follows handlers, static initializers, helper calls and lambda handles
 through VHA and FerriteCore code. Descriptors, generic signatures and exception
 types are checked for client references. Required reflective fields and factory
 methods receive separate descriptor checks. Limits are 256 classes and 2,048
-methods per audit; missing bytecode or overflow rejects the group. Inventory
-records retain names/counts, not ClassNodes. This is a static linkage audit;
+methods per audit; missing bytecode or overflow rejects the group. Audit
+records retain helper names and visited method counts, not ClassNodes. This is a static linkage audit;
 it does not establish safety of unknown external callbacks or reflection.
 
 Common Decocraft/FerriteCore mutations wait until every selected target and
@@ -272,7 +271,7 @@ Target Dummy and Crystal Budding retain their independent correction gates.
 No optimization algorithm, persistence representation or client-list placement
 changes as part of these diagnostics. The existing Decocraft and FerriteCore
 implementations gain narrow dedicated eligibility after the audit; no broad
-package exception is added. Compiled inventories and settings evidence cover
+package exception is added. Per-boot decision records and settings evidence cover
 the remaining legacy groups without expanding their dedicated eligibility.
 Real physical-client, integrated-world and dedicated launches, paired overhead
 measurements and original-recording reconciliation remain external validation

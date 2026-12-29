@@ -631,6 +631,20 @@ tasks.register('verifyUnifiedCompatibilityJar') {
                         'The output jar must not bundle optional mod classes or offline inventory tools.'
                 )
             }
+
+            def removedCompatibilityInventory = [
+                    'dev/hoyin1600p/vhaccelerator/compatibility-inventory.json',
+                    'dev/hoyin1600p/vhaccelerator/compat/CompatibilityInventory.class'
+            ]
+            def presentCompatibilityInventory = removedCompatibilityInventory.findAll {
+                archive.getEntry(it) != null
+            }
+            if (!presentCompatibilityInventory.isEmpty()) {
+                throw new GradleException(
+                        'The output jar must not contain removed compatibility inventory artifacts: ' +
+                                presentCompatibilityInventory.join(', ')
+                )
+            }
         } finally {
             archive.close()
         }

@@ -5,6 +5,17 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.3] - 2026-12-29
+
+Packaging cleanup removing the unused `compatibility-inventory.json` resource and replacing inventory regeneration with a pure-ASM bytecode integrity test.
+See [1.5.3 release notes](docs/releases/1.5.3.md).
+
+### Changed
+
+- **Removed unused packaged compatibility inventory (`compatibility-inventory.json`, `CompatibilityInventory.java`, `CompatibilityInventoryTest.java`):** Removed the unused packaged compatibility inventory JSON and the diagnostic reference helper that pointed to it (`dev/hoyin1600p/vhaccelerator/compatibility-inventory.json`, 4.03 MB / `40,383` lines, plus its generator/test helpers). This shrinks the release JAR from `3,357,520` to `2,968,104` bytes (`389,416` bytes; ~389 KB / ~380 KiB, 11.6%) and eliminates generated-JSON churn from Git and PR diffs. No startup-time or retained-memory improvement is claimed, as the JSON resource was never loaded at runtime.
+- **Diagnostic record contract (`VHA_COMPAT_DECISION`, startup report schema version 1):** Compatibility decision logs and startup report JSON omit `"inventory"` and update `runtimeSettingEvidence.dependencies` to describe runtime guards (`MixinGateRules` gate evaluation and helper runtime configuration guards). Under schema version 1, `"contract"` remains present: groups without an explicit layout contract previously reported an inventory-reference object in `"contract"` and now report `null`.
+- **Replaced with pure-ASM integrity checks (`CompatGroupBytecodeIntegrityTest`, `verifyUnifiedCompatibilityJar`):** Added a pure-ASM test verifying that `compatibility-inventory.json` and `CompatibilityInventory` are absent from the classpath, pinning the current `89` compatibility groups and `155` unique compatibility mixins, rejecting duplicate registrations across mixin config sections, asserting non-empty `@Mixin` targets, and enforcing bounded transitive helper-class bytecode closure. Added an output-JAR absence guard in `verifyUnifiedCompatibilityJar`.
+
 ## [1.5.2] - 2026-12-29
 
 Dedicated-server Lightspeed cache coordination, quiet in-game Lightspeed overlap notice, typed bootstrap config validation, and documentation updates.

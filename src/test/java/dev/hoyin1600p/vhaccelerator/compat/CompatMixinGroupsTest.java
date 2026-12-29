@@ -43,7 +43,10 @@ class CompatMixinGroupsTest {
                 CompatMixinGroupsTest::lookup);
         groups.publishDiagnostics(Map.of("physicalSide", "CLIENT", "debug", false,
                 "installedVersions", Map.of("crafttweaker", "9.1.213")));
-        assertEquals("passed", groups.snapshot().get(0).get("preflight"));
+        var craftTweakerSnapshot = groups.snapshot().get(0);
+        assertEquals("passed", craftTweakerSnapshot.get("preflight"));
+        assertNotNull(craftTweakerSnapshot.get("contract"));
+        assertFalse(craftTweakerSnapshot.containsKey("inventory"));
         assertFalse(CompatMixinGroups.legacyCraftTweakerParallelAllowed());
         applyFixtureTarget(groups, mixins.get(0));
         assertFalse(CompatMixinGroups.legacyCraftTweakerParallelAllowed());
@@ -172,7 +175,7 @@ class CompatMixinGroupsTest {
     }
 
     @Test
-    void selectionApplicationAndInvocationRemainDistinct() {
+    void selectionApplicationAndInvocationRemainDistinct() throws Exception {
         String mixin = BASE + "sample.GoodMixin";
         CompatMixinGroups groups = new CompatMixinGroups(List.of(mixin),
                 (target, name) -> true, CompatMixinGroupsTest::lookup);
@@ -204,7 +207,28 @@ class CompatMixinGroupsTest {
         assertEquals(1L, groups.snapshot().get(0).get("firstCallbackInvocationCount"));
         assertNull(groups.snapshot().get(0).get("optimizationUseCount"));
         assertTrue(groups.snapshot().get(0).get("runtimeSettingEvidence").toString().contains("unavailable"));
-        assertTrue(groups.snapshot().get(0).get("inventory").toString().contains(CompatibilityInventory.RESOURCE));
+        var finalSnapshot = groups.snapshot().get(0);
+        assertFalse(finalSnapshot.containsKey("inventory"));
+        assertTrue(finalSnapshot.containsKey("contract"));
+        assertNull(finalSnapshot.get("contract"));
+        assertEquals("MixinGateRules gate evaluation and helper runtime configuration guards",
+                ((Map<?, ?>) finalSnapshot.get("runtimeSettingEvidence")).get("dependencies"));
+        var diagnosticJsonField = CompatMixinGroups.class.getDeclaredField("DIAGNOSTIC_JSON");
+        diagnosticJsonField.setAccessible(true);
+        var diagnosticGson = (com.google.gson.Gson) diagnosticJsonField.get(null);
+        String serializedGroup = diagnosticGson.toJson(finalSnapshot);
+        assertFalse(serializedGroup.contains("\"inventory\""));
+        assertTrue(serializedGroup.contains("\"contract\":null"));
+        String completedJson = startup.toJson();
+        var completedReport = com.google.gson.JsonParser.parseString(completedJson).getAsJsonObject();
+        assertEquals("complete", completedReport.get("completionState").getAsString());
+        var compatEntry = completedReport.getAsJsonArray("compatibility").get(0).getAsJsonObject();
+        assertFalse(compatEntry.has("inventory"));
+        assertTrue(compatEntry.has("contract"));
+        assertTrue(compatEntry.get("contract").isJsonNull());
+        assertTrue(completedJson.contains("\"contract\":null"));
+        assertEquals("MixinGateRules gate evaluation and helper runtime configuration guards",
+                compatEntry.getAsJsonObject("runtimeSettingEvidence").get("dependencies").getAsString());
     }
 
     @Test
