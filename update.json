@@ -19,10 +19,11 @@
     "1.5.0": "Startup, JEI, memory, fuel, worldgen & leak optimizations, surgical mod-overlap coordination, Vault 7297+ yield gates, and challenge-room unload hardening",
     "1.5.1": "[CRITICAL] Fixes a chunk save race and prevents failed writes from corrupting saved chunks.",
     "1.5.2": "Dedicated-server Lightspeed cache suppression, quiet settings-screen overlap notice, and docs cleanup",
-    "1.5.3": "Removes unused 4 MB compatibility inventory (~389 KB smaller JAR) and trims debug logs"
+    "1.5.3": "Removes unused 4 MB compatibility inventory (~389 KB smaller JAR) and trims debug logs",
+    "1.5.4": "Caches multipart blockstate selector predicates with GUI and /vha client toggle"
   },
   "promos": {
-    "1.18.2-latest": "1.5.3",
-    "1.18.2-recommended": "1.5.3"
+    "1.18.2-latest": "1.5.4",
+    "1.18.2-recommended": "1.5.4"
   }
 }
