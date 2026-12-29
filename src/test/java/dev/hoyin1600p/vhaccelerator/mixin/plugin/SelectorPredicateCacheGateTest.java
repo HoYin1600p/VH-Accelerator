@@ -19,6 +19,8 @@ class SelectorPredicateCacheGateTest {
             "dev.hoyin1600p.vhaccelerator.mixin.client.SelectorPredicateCacheMixin";
     private static final String MODEL_OPT_KEY = "mixin.perf.model_optimizations";
     private static final String DYNAMIC_RES_KEY = "mixin.perf.dynamic_resources";
+    private static final String DYNAMIC_PARENT = "perf.dynamic_resources";
+    private static final String MODEL_OPT_PARENT = "perf.model_optimizations";
     private static final String DYNAMIC_MIXIN = "perf.dynamic_resources.ModelBakeryMixin";
     private static final String SELECTOR_MIXIN = "perf.model_optimizations.SelectorMixin";
 
@@ -84,7 +86,12 @@ class SelectorPredicateCacheGateTest {
         GateFactsBuilder facts = clientFacts();
         facts.modernFixLoaded = true;
         ModernFixMixinPlugin.installWithOptionMap(
-                Map.of(DYNAMIC_MIXIN, false, SELECTOR_MIXIN, false),
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
                 false,
                 Set.of(MODEL_OPT_KEY, DYNAMIC_RES_KEY)
         );
@@ -92,11 +99,50 @@ class SelectorPredicateCacheGateTest {
     }
 
     @Test
+    void modernFixEnabledDynamicResourcesParentWithDisabledChildFailsClosed() {
+        GateFactsBuilder facts = clientFacts();
+        facts.modernFixLoaded = true;
+        ModernFixMixinPlugin.installWithOptionMap(
+                Map.of(
+                        DYNAMIC_PARENT, true,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
+                false,
+                Set.of(MODEL_OPT_KEY, DYNAMIC_RES_KEY)
+        );
+        assertFalse(shouldApply(facts));
+    }
+
+    @Test
+    void modernFixEnabledModelOptimizationsParentWithDisabledChildFailsClosed() {
+        GateFactsBuilder facts = clientFacts();
+        facts.modernFixLoaded = true;
+        ModernFixMixinPlugin.installWithOptionMap(
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, true,
+                        SELECTOR_MIXIN, false
+                ),
+                false,
+                Set.of(MODEL_OPT_KEY, DYNAMIC_RES_KEY)
+        );
+        assertFalse(shouldApply(facts));
+    }
+
+    @Test
     void modernFixSelectorMixinEnabledSkips() {
         GateFactsBuilder facts = clientFacts();
         facts.modernFixLoaded = true;
         ModernFixMixinPlugin.installWithOptionMap(
-                Map.of(DYNAMIC_MIXIN, false, SELECTOR_MIXIN, true),
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, true
+                ),
                 false,
                 Set.of(MODEL_OPT_KEY, DYNAMIC_RES_KEY)
         );
@@ -108,7 +154,12 @@ class SelectorPredicateCacheGateTest {
         GateFactsBuilder facts = clientFacts();
         facts.modernFixLoaded = true;
         ModernFixMixinPlugin.installWithOptionMap(
-                Map.of(DYNAMIC_MIXIN, true, SELECTOR_MIXIN, false),
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, true,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
                 false,
                 Set.of(MODEL_OPT_KEY, DYNAMIC_RES_KEY)
         );
@@ -120,7 +171,12 @@ class SelectorPredicateCacheGateTest {
         GateFactsBuilder facts = clientFacts();
         facts.modernFixLoaded = true;
         ModernFixMixinPlugin.installWithOptionMap(
-                Map.of(DYNAMIC_MIXIN, false, SELECTOR_MIXIN, false),
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
                 false,
                 Set.of(DYNAMIC_RES_KEY)
         );
@@ -132,7 +188,12 @@ class SelectorPredicateCacheGateTest {
         GateFactsBuilder facts = clientFacts();
         facts.modernFixLoaded = true;
         ModernFixMixinPlugin.installWithOptionMap(
-                Map.of(DYNAMIC_MIXIN, false, SELECTOR_MIXIN, false),
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
                 false,
                 Set.of(MODEL_OPT_KEY)
         );
@@ -146,7 +207,15 @@ class SelectorPredicateCacheGateTest {
         Map<String, Object> optionMap = new HashMap<>();
         optionMap.put(MODEL_OPT_KEY, null);
         optionMap.put(DYNAMIC_RES_KEY, new Object());
-        ModernFixMixinPlugin.install(Map.of(DYNAMIC_MIXIN, false, SELECTOR_MIXIN, false), false);
+        ModernFixMixinPlugin.install(
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
+                false
+        );
         ((ModernFixMixinPlugin) ModernFixMixinPlugin.instance).config =
                 new ModernFixMixinPlugin.Config(optionMap);
         assertFalse(shouldApply(facts));
@@ -159,7 +228,15 @@ class SelectorPredicateCacheGateTest {
         Map<String, Object> optionMap = new HashMap<>();
         optionMap.put(MODEL_OPT_KEY, new Object());
         optionMap.put(DYNAMIC_RES_KEY, null);
-        ModernFixMixinPlugin.install(Map.of(DYNAMIC_MIXIN, false, SELECTOR_MIXIN, false), false);
+        ModernFixMixinPlugin.install(
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
+                false
+        );
         ((ModernFixMixinPlugin) ModernFixMixinPlugin.instance).config =
                 new ModernFixMixinPlugin.Config(optionMap);
         assertFalse(shouldApply(facts));
@@ -175,11 +252,27 @@ class SelectorPredicateCacheGateTest {
         assertFalse(shouldApply(facts));
 
         // config == null
-        ModernFixMixinPlugin.install(Map.of(DYNAMIC_MIXIN, false, SELECTOR_MIXIN, false), false);
+        ModernFixMixinPlugin.install(
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
+                false
+        );
         assertFalse(shouldApply(facts));
 
         // throwing getOptionMap()
-        ModernFixMixinPlugin.install(Map.of(DYNAMIC_MIXIN, false, SELECTOR_MIXIN, false), false);
+        ModernFixMixinPlugin.install(
+                Map.of(
+                        DYNAMIC_PARENT, false,
+                        DYNAMIC_MIXIN, false,
+                        MODEL_OPT_PARENT, false,
+                        SELECTOR_MIXIN, false
+                ),
+                false
+        );
         ((ModernFixMixinPlugin) ModernFixMixinPlugin.instance).config = new Object() {
             @SuppressWarnings("unused")
             public Map<String, Object> getOptionMap() {
