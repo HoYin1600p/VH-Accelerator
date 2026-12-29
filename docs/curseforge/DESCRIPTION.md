@@ -8,7 +8,10 @@ reduces launch and multiplayer-login work in large Vault Hunters Third Edition,
 Remastered and Wolds Vaults packs. On dedicated servers it cuts startup time and
 memory use. The same jar works on both, and each side works without the other.
 
-**New in 1.5.1 (Critical): Fixes chunk save `ConcurrentModificationException`s, truncated `.mca` chunk corruption (Issue #5), and `IOWorker.scanChunk` array aliasing.**
+**New in 1.5.2: Dedicated-server Lightspeed cache suppression, quiet settings-screen overlap notice, and hardened bootstrap checks.**
+1.5.2 automatically suppresses Lightspeed's `GlobalCache.isEnabled`-guarded common caches on verified `1.18.2-1.1.0` dedicated-server builds (`compatibility.suppressLightspeedCaches = true`, `/vha server suppressLightspeedCaches`) when VH Accelerator or ModernFix owns resource-pack indexing, Compare Mode is off, and common optimizations are enabled. In paired server checks across two `/reload`s, `GlobalCache.CACHES` entries dropped from `17,628 -> 17,644` to `0 -> 0`, though live `FilePackResources` instances still rose `4 -> 8` to `4 -> 12` suppressed across test runs vs `8 -> 24` unsuppressed (closed packs are not fully released). Clients leave Lightspeed unchanged, and when Lightspeed is detected locally, the settings screen shows a quiet, expandable overlap card on the **General** and **Mod compatibility** tabs (no chat, toast, or title-screen popups). Removing Lightspeed is still recommended for full cleanup. See the [1.5.2 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.5.2).
+
+**Also in 1.5.1 (Critical): Fixes chunk save `ConcurrentModificationException`s, truncated `.mca` chunk corruption (Issue #5), and `IOWorker.scanChunk` array aliasing.**
 1.5.1 adds two storage data-integrity guards on supported Forge 40.3.x layouts that remain enabled independently of `asyncChunkDiskReads` and Compare Mode: mailbox-thread deep-copy isolation for `IOWorker.pendingWrites` reads (with zero NBT copy cost on `loadAsync` disk misses, `NbtIo` round-trip fallback on non-fatal `copy()` failures, and non-blocking `finally` writer-release deferral if both fail or on fatal JVM errors, plus primitive-array cloning on both pending and disk-backed `scanChunk` scans) and exact `RegionFile$ChunkBuffer`-scoped commit cancellation when `NbtIo.write` fails inside `RegionFileStorage.write` (still closing zlib streams to free native deflaters). Existing truncated chunks require backup recovery. See the [1.5.1 release notes](https://github.com/HoYin1600p/VH-Accelerator/releases/tag/v1.5.1).
 
 **Also in 1.5.0: Startup, JEI, memory, fuel, worldgen & leak optimizations, surgical mod-overlap coordination, Vault 7297+ yield gates, and challenge-room unload hardening.**
@@ -165,9 +168,18 @@ VH Accelerator's old workaround for it was removed in 1.2.0.
 
 1. Stop Minecraft.
 2. Disable or remove older VH Accelerator jars.
-3. Disable **LaunchFaster**, **Lightspeed**, and **VHClientOptimize** because
-   their loading changes overlap VH Accelerator.
-4. Put `VH-Accelerator-1.4.0.jar` in the instance's or server's `mods` folder.
+3. Remove or disable **LaunchFaster**, **Lightspeed**, and **VHClientOptimize**.
+   On clients, Lightspeed duplicates resource/model caches and saves `.ser`
+   files that can serve stale results (VH Accelerator leaves it unchanged on
+   clients and shows a quiet expandable notice on the **General** and
+   **Mod compatibility** settings tabs). On dedicated servers, when VH
+   Accelerator or ModernFix owns resource-pack indexing, Compare Mode is off,
+   and `optimizations.enableCommonOptimizations` is enabled, VH Accelerator
+   suppresses guarded Lightspeed common caches on verified `1.18.2-1.1.0` builds
+   (`compatibility.suppressLightspeedCaches = true`) to reduce closed-datapack
+   retention across reloads; removing the jar is still recommended for full
+   cleanup.
+4. Put `VH-Accelerator-<version>.jar` (for example, `VH-Accelerator-1.5.2.jar`) in the instance's or server's `mods` folder.
 5. Launch once to create the configuration and cold caches.
 6. Use later launches and connections when judging warm-cache performance.
 
@@ -214,7 +226,7 @@ timers and detailed debug profiling are disabled by default.
 | `/vha updates all` | Show both normal and critical updates. |
 | `/vha reload_jei` | Rebuild JEI from the recipes and tags already synchronized to the client. |
 | `/vha client <setting> [on\|off\|status]` | Inspect or toggle any of the 85 boolean client settings locally (plus `/vha client list`). |
-| `/vha server <setting> [on\|off\|status]` | **OP level 4.** Inspect or toggle any of the 119 server/common settings (plus `/vha server list`). |
+| `/vha server <setting> [on\|off\|status]` | **OP level 4.** Inspect or toggle any of the 120 server/common settings (plus `/vha server list`). |
 
 Each setting also accepts `status`, and `/vha compare`, `/vha timers`,
 `/vha debug`, `/vha jei_audit`, or `/vha updates` reports that setting without

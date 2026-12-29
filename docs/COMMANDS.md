@@ -205,7 +205,7 @@ Local diagnostic shorthands (run on your client in multiplayer, or in singleplay
 
 ## 2. Server Commands
 
-Server commands run on the dedicated server (console or in-game with operator permissions) and also work in singleplayer when cheats are enabled. Every `/vha server ...` toggle requires **OP level 4**, writes atomically to `config/vhaccelerator-common.toml` through the same service as the OP-4 **Server** settings tab, and records an audit line in the server log. There are **119** toggles available under `/vha server <setting> [on|off|status]`.
+Server commands run on the dedicated server (console or in-game with operator permissions) and also work in singleplayer when cheats are enabled. Every `/vha server ...` toggle requires **OP level 4**, writes atomically to `config/vhaccelerator-common.toml` through the same service as the OP-4 **Server** settings tab, and records an audit line in the server log. There are **120** toggles available under `/vha server <setting> [on|off|status]`.
 
 ### Server Overview & Administrative Commands
 
@@ -265,6 +265,7 @@ Server commands run on the dedicated server (console or in-game with operator pe
 | --- | :---: | --- | :---: | --- | --- |
 | `/vha server deferTargetDummyDispenserRegistration [on\|off\|status]` | **OP 4** | Fix Target Dummy startup | `ON` | Restart server | Fixes a startup crash risk in Target Dummy 1.5.2. |
 | `/vha server restoreSmoothBootThreadPriorities [on\|off\|status]` | **OP 4** | Undo Smooth Boot slowdown | `ON` | Restart server | Keeps Smooth Boot from starving loading work. |
+| `/vha server suppressLightspeedCaches [on\|off\|status]` | **OP 4** | Suppress Lightspeed on servers | `ON` | Restart server | Disables guarded Lightspeed caches on dedicated servers. |
 | `/vha server parallelKubeJsRecipeFilters [on\|off\|status]` | **OP 4** | Faster KubeJS recipe filters | `ON` | Restart server | Matches KubeJS recipe filters on several threads. |
 | `/vha server indexKubeJsRecipeRemovals [on\|off\|status]` | **OP 4** | Indexed KubeJS recipe removals | `ON` | Restart server | Looks up KubeJS removals by recipe id or output item. |
 | `/vha server shortCircuitLootJsRegexFilters [on\|off\|status]` | **OP 4** | Faster LootJS regex filters | `ON` | Restart server | Stops LootJS regex loot filters from listing every matching item. |

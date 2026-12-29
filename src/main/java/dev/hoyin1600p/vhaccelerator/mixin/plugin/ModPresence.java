@@ -1,6 +1,12 @@
 package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 
 import dev.hoyin1600p.vhaccelerator.compat.vaulthunters.VaultVersion;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraftforge.fml.loading.LoadingModList;
 
@@ -224,6 +230,69 @@ final class ModPresence {
             return found != null && java.nio.file.Files.exists(found);
         } catch (Exception | LinkageError failure) {
             return true;
+        }
+    }
+
+    /**
+     * Returns the canonical path to the verified Lightspeed archive when version,
+     * {@code GlobalCache.class} resource presence, and SHA-256 all match; returns {@code null}
+     * on any mismatch or probe failure without propagating to callers.
+     */
+    static Path lightspeedAuthorizedArchive(LoadingModList modList) {
+        try {
+            if (!hasVersion(
+                    modList,
+                    LightspeedCoordinator.LIGHTSPEED_MOD_ID,
+                    LightspeedCoordinator.VERIFIED_LIGHTSPEED_VERSION)
+                    || !hasResource(
+                            modList,
+                            LightspeedCoordinator.LIGHTSPEED_MOD_ID,
+                            LightspeedCoordinator.GLOBAL_CACHE_RESOURCE)) {
+                return null;
+            }
+            Path archive = modList.getModFileById(LightspeedCoordinator.LIGHTSPEED_MOD_ID)
+                    .getFile()
+                    .getFilePath();
+            if (archive == null) {
+                return null;
+            }
+            Path realArchive = archive.toRealPath();
+            if (!Files.isRegularFile(realArchive)) {
+                return null;
+            }
+            if (!matchesArchiveSha256(realArchive, LightspeedCoordinator.VERIFIED_LIGHTSPEED_SHA256)) {
+                return null;
+            }
+            return realArchive;
+        } catch (Exception | LinkageError failure) {
+            return null;
+        }
+    }
+
+    static boolean matchesArchiveSha256(Path archive, String expectedHex) {
+        if (archive == null || expectedHex == null || !Files.isRegularFile(archive)) {
+            return false;
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            try (InputStream in = Files.newInputStream(archive)) {
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    digest.update(buffer, 0, read);
+                }
+            }
+            byte[] hash = digest.digest();
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                hex.append(Character.forDigit((b >>> 4) & 0xF, 16));
+                hex.append(Character.forDigit(b & 0xF, 16));
+            }
+            byte[] actualBytes = hex.toString().getBytes(StandardCharsets.US_ASCII);
+            byte[] expectedBytes = expectedHex.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.US_ASCII);
+            return MessageDigest.isEqual(actualBytes, expectedBytes);
+        } catch (Exception | LinkageError failure) {
+            return false;
         }
     }
 

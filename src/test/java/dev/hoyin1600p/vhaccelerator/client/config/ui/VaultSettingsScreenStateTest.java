@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class VaultSettingsScreenStateTest {
+    private static JsonObject langJson;
     private static BiFunction<String, Object[], String> english;
 
     @BeforeAll
@@ -42,6 +43,7 @@ class VaultSettingsScreenStateTest {
                 "/assets/vhaccelerator/lang/en_us.json")) {
             json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
         }
+        langJson = json;
         // Mirror Minecraft 1.18.2 I18n.get(key, args): always formats with args and returns
         // "Format error: <template>" on IllegalFormatException so double-formatting bugs fail loudly.
         english = (key, args) -> {
@@ -55,6 +57,10 @@ class VaultSettingsScreenStateTest {
     }
 
     private static VaultSettingsState buildDisconnectedState() {
+        return buildDisconnectedState(false);
+    }
+
+    private static VaultSettingsState buildDisconnectedState(boolean lightspeedDetected) {
         Map<Setting, Object> defaults = ConfigSettingStore.defaults();
         return VaultSettingsState.build(
                 new LinkedHashMap<>(defaults),
@@ -64,14 +70,23 @@ class VaultSettingsScreenStateTest {
                 false,
                 ServerSettingsService.Result.failure(ServerSettingsService.Status.UNAVAILABLE),
                 new Object(),
-                english
+                english,
+                lightspeedDetected
         );
     }
 
     private static VaultSettingsState buildConnectedAuthorizedState() {
+        return buildConnectedAuthorizedState(false, null);
+    }
+
+    private static VaultSettingsState buildConnectedAuthorizedState(boolean lightspeedDetected, String excludedServerKey) {
         Map<Setting, Object> defaults = ConfigSettingStore.defaults();
         Map<String, ServerSettingsService.Row> rows = new LinkedHashMap<>();
         for (Setting setting : ConfigSettingCatalog.serverSettings()) {
+            String key = String.join(".", setting.path());
+            if (key.equals(excludedServerKey)) {
+                continue;
+            }
             Object def = defaults.get(setting);
             int[] ints = ConfigSettingStore.intRange(setting);
             double[] doubles = ConfigSettingStore.doubleRange(setting);
@@ -84,7 +99,7 @@ class VaultSettingsScreenStateTest {
                 min = doubles[0];
                 max = doubles[1];
             }
-            rows.put(String.join(".", setting.path()),
+            rows.put(key,
                     new ServerSettingsService.Row(def, def, min, max, setting.restartRequired()));
         }
         ServerSettingsService.Result ok = new ServerSettingsService.Result(
@@ -97,7 +112,8 @@ class VaultSettingsScreenStateTest {
                 true,
                 ok,
                 new Object(),
-                english
+                english,
+                lightspeedDetected
         );
     }
 
@@ -341,5 +357,209 @@ class VaultSettingsScreenStateTest {
         assertFalse(UpdateNoticeService.isSafeDownloadUrl("https://example.com/vh-accelerator"));
         assertFalse(UpdateNoticeService.isSafeDownloadUrl("not a uri"));
         assertFalse(UpdateNoticeService.isSafeDownloadUrl(null));
+    }
+
+    @Test
+    void lightspeedNoticeHiddenWhenNotDetectedAndUnchangedAcrossTabs() {
+        VaultSettingsState absent = buildDisconnectedState(false);
+        VaultSettingsState legacyEightArg = VaultSettingsState.build(
+                new LinkedHashMap<>(ConfigSettingStore.defaults()),
+                ConfigSettingStore.defaults(),
+                ConfigSettingStore::intRange,
+                ConfigSettingStore::doubleRange,
+                false,
+                ServerSettingsService.Result.failure(ServerSettingsService.Status.UNAVAILABLE),
+                new Object(),
+                english
+        );
+        assertFalse(absent.lightspeedDetected());
+        assertFalse(legacyEightArg.lightspeedDetected());
+        assertEquals(legacyEightArg.categories(), absent.categories());
+        assertEquals(legacyEightArg.allEntries().size(), absent.allEntries().size());
+        for (Category category : Category.values()) {
+            absent.selectCategory(category);
+            assertFalse(absent.shouldShowLightspeedNotice(),
+                    "Notice must stay hidden on " + category + " when Lightspeed is not detected");
+        }
+    }
+
+    @Test
+    void lightspeedNoticeShowsOnlyOnGeneralAndCompatWhenNotSearching() {
+        VaultSettingsState state = buildDisconnectedState(true);
+        assertTrue(state.lightspeedDetected());
+        assertEquals(10, Category.values().length);
+
+        int shownCount = 0;
+        for (Category category : Category.values()) {
+            state.selectCategory(category);
+            boolean expected = category == Category.GENERAL || category == Category.COMPAT;
+            assertEquals(expected, state.shouldShowLightspeedNotice(),
+                    "Unexpected notice visibility for " + category);
+            if (expected) {
+                shownCount++;
+            }
+        }
+        assertEquals(2, shownCount);
+
+        // Specifically verify REMOTE_SERVER suppresses the notice
+        state.selectCategory(Category.REMOTE_SERVER);
+        assertFalse(state.shouldShowLightspeedNotice());
+
+        // Search suppresses notice on GENERAL and COMPAT; clearing restores it
+        state.selectCategory(Category.GENERAL);
+        assertTrue(state.shouldShowLightspeedNotice());
+        state.setSearchQuery("cache");
+        assertFalse(state.shouldShowLightspeedNotice());
+        state.setSearchQuery("");
+        assertTrue(state.shouldShowLightspeedNotice());
+
+        state.selectCategory(Category.COMPAT);
+        assertTrue(state.shouldShowLightspeedNotice());
+        state.setSearchQuery("lightspeed");
+        assertFalse(state.shouldShowLightspeedNotice());
+        state.setSearchQuery("   ");
+        assertTrue(state.shouldShowLightspeedNotice());
+    }
+
+    @Test
+    void lightspeedNoticeInConnectedOp4ModeUsesLocalFlagAndToleratesOldServerSnapshot() {
+        String missingKey = "compatibility.suppressLightspeedCaches";
+        VaultSettingsState detectedOnline = buildConnectedAuthorizedState(true, missingKey);
+        assertTrue(detectedOnline.isRemoteServerAuthorized());
+        assertTrue(detectedOnline.entriesIn(Category.REMOTE_SERVER).stream()
+                .noneMatch(e -> missingKey.equals(e.dottedKey())));
+        assertFalse(detectedOnline.entriesIn(Category.REMOTE_SERVER).isEmpty());
+
+        // Local client flag controls notice on GENERAL/COMPAT, never on REMOTE_SERVER
+        detectedOnline.selectCategory(Category.GENERAL);
+        assertTrue(detectedOnline.shouldShowLightspeedNotice());
+        detectedOnline.selectCategory(Category.COMPAT);
+        assertTrue(detectedOnline.shouldShowLightspeedNotice());
+        detectedOnline.selectCategory(Category.REMOTE_SERVER);
+        assertFalse(detectedOnline.shouldShowLightspeedNotice());
+
+        // Old snapshot missing suppressLightspeedCaches remains completely editable & preset-safe
+        SettingEntry remoteBool = detectedOnline.entriesIn(Category.REMOTE_SERVER).stream()
+                .filter(e -> e.valueType() == VaultSettingsState.ValueType.BOOLEAN)
+                .findFirst().orElseThrow();
+        Object before = remoteBool.currentValue();
+        remoteBool.toggleBoolean();
+        assertEquals(Map.of(remoteBool.dottedKey(), !Boolean.TRUE.equals(before)),
+                detectedOnline.dirtyServerChanges());
+        assertTrue(detectedOnline.serverPresetChanges(false).isEmpty());
+        assertFalse(detectedOnline.serverPresetChanges(true).isEmpty());
+
+        // Connected with local flag false keeps notice hidden even when authorized
+        VaultSettingsState absentOnline = buildConnectedAuthorizedState(false, missingKey);
+        absentOnline.selectCategory(Category.GENERAL);
+        assertFalse(absentOnline.shouldShowLightspeedNotice());
+        absentOnline.selectCategory(Category.COMPAT);
+        assertFalse(absentOnline.shouldShowLightspeedNotice());
+    }
+
+    @Test
+    void lightspeedNoticeExpansionPersistsAcrossTabsWithoutMarkingDirty() {
+        VaultSettingsState state = buildDisconnectedState(true);
+        assertFalse(state.lightspeedNoticeExpanded());
+        assertFalse(state.isDirty());
+
+        state.selectCategory(Category.GENERAL);
+        state.toggleLightspeedNoticeExpanded();
+        assertTrue(state.lightspeedNoticeExpanded());
+        assertFalse(state.isDirty());
+        assertTrue(state.dirtyLocalChanges().isEmpty());
+        assertTrue(state.dirtyServerChanges().isEmpty());
+
+        state.selectCategory(Category.COMPAT);
+        assertTrue(state.lightspeedNoticeExpanded());
+        state.selectCategory(Category.GENERAL);
+        assertTrue(state.lightspeedNoticeExpanded());
+
+        state.toggleLightspeedNoticeExpanded();
+        assertFalse(state.lightspeedNoticeExpanded());
+        assertFalse(state.isDirty());
+        assertTrue(state.dirtyLocalChanges().isEmpty());
+        assertTrue(state.dirtyServerChanges().isEmpty());
+
+        // Verify connected authorized state also stays completely clean when toggling
+        VaultSettingsState connected = buildConnectedAuthorizedState(true, null);
+        connected.toggleLightspeedNoticeExpanded();
+        assertTrue(connected.lightspeedNoticeExpanded());
+        assertFalse(connected.isDirty());
+        assertTrue(connected.dirtyLocalChanges().isEmpty());
+        assertTrue(connected.dirtyServerChanges().isEmpty());
+    }
+
+    @Test
+    void lightspeedNoticeResponsiveLayoutAndHitTesting() {
+        // Narrow width (contentW = 180) with normal badge fits without overlap
+        int normalBadgeTextW = 42;
+        VaultSettingsScreen.NoticeHeaderLayout narrow =
+                VaultSettingsScreen.layoutNoticeHeader(180, normalBadgeTextW);
+        assertTrue(narrow.showBadge());
+        assertTrue(narrow.availTitleWidth() >= 48);
+        assertTrue(narrow.availTitleWidth() + narrow.badgeGap() + normalBadgeTextW + 8 <= 180 - 18);
+
+        // Wide width (contentW = 900) keeps badge and allocates remaining title space
+        VaultSettingsScreen.NoticeHeaderLayout wide =
+                VaultSettingsScreen.layoutNoticeHeader(900, normalBadgeTextW);
+        assertTrue(wide.showBadge());
+        assertEquals(900 - 18 - (normalBadgeTextW + 8) - wide.badgeGap(), wide.availTitleWidth());
+        assertTrue(wide.availTitleWidth() + wide.badgeGap() + normalBadgeTextW + 8 <= 900 - 18);
+
+        // Badge too wide for narrow card hides cleanly and gives full inner width to title
+        VaultSettingsScreen.NoticeHeaderLayout oversized =
+                VaultSettingsScreen.layoutNoticeHeader(180, 120);
+        assertFalse(oversized.showBadge());
+        assertEquals(162, oversized.availTitleWidth());
+
+        // Zero-width badge hides cleanly
+        VaultSettingsScreen.NoticeHeaderLayout noBadge =
+                VaultSettingsScreen.layoutNoticeHeader(180, 0);
+        assertFalse(noBadge.showBadge());
+        assertEquals(162, noBadge.availTitleWidth());
+
+        // Wrap widths fit inside card / drawer at narrow width 180
+        int contentX = 24;
+        assertEquals(162, VaultSettingsScreen.noticeSummaryWrapWidth(180));
+        assertTrue(contentX + 10 + VaultSettingsScreen.noticeSummaryWrapWidth(180) <= contentX + 180);
+        assertEquals(152, VaultSettingsScreen.noticeDrawerTextWrapWidth(180));
+        assertTrue(contentX + 15 + VaultSettingsScreen.noticeDrawerTextWrapWidth(180) <= contentX + 172);
+
+        // Height grows strictly when expanded and clamps summary lines >= 1
+        assertEquals(36, VaultSettingsScreen.computeNoticeCardHeight(0, 0));
+        int collapsed = VaultSettingsScreen.computeNoticeCardHeight(2, 0);
+        int expanded = VaultSettingsScreen.computeNoticeCardHeight(2, 5);
+        assertEquals(46, collapsed);
+        assertEquals(106, expanded);
+        assertTrue(expanded > collapsed);
+
+        // Hit-testing checks both X and Y bounds (left/top inclusive, right/bottom exclusive)
+        int ry = 100;
+        int height = 46;
+        assertTrue(VaultSettingsScreen.isNoticeCardHit(contentX, ry, contentX, 180, ry, height));
+        assertTrue(VaultSettingsScreen.isNoticeCardHit(contentX + 90, ry + 20, contentX, 180, ry, height));
+        assertTrue(VaultSettingsScreen.isNoticeCardHit(contentX + 179.9, ry + 45.9, contentX, 180, ry, height));
+        assertFalse(VaultSettingsScreen.isNoticeCardHit(contentX - 0.1, ry + 20, contentX, 180, ry, height));
+        assertFalse(VaultSettingsScreen.isNoticeCardHit(contentX + 180, ry + 20, contentX, 180, ry, height));
+        assertFalse(VaultSettingsScreen.isNoticeCardHit(contentX + 90, ry - 0.1, contentX, 180, ry, height));
+        assertFalse(VaultSettingsScreen.isNoticeCardHit(contentX + 90, ry + 46, contentX, 180, ry, height));
+    }
+
+    @Test
+    void lightspeedNoticeLangKeysExistAndFormatWithoutErrors() {
+        List<String> keys = List.of(
+                "vhaccelerator.config.lightspeed.title",
+                "vhaccelerator.config.lightspeed.badge",
+                "vhaccelerator.config.lightspeed.summary",
+                "vhaccelerator.config.lightspeed.tooltip"
+        );
+        for (String key : keys) {
+            assertTrue(langJson.has(key), "Missing translation key in en_us.json: " + key);
+            String formatted = english.apply(key, new Object[0]);
+            assertFalse(formatted.isBlank(), "Translation must not be blank: " + key);
+            assertFalse(formatted.startsWith("Format error:"), "Format error for key " + key + ": " + formatted);
+            assertNotEquals(key, formatted, "Translation resolved to raw key: " + key);
+        }
     }
 }

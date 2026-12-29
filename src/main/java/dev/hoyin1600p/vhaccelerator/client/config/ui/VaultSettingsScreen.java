@@ -17,6 +17,7 @@ import dev.hoyin1600p.vhaccelerator.client.update.UpdateNotice;
 import dev.hoyin1600p.vhaccelerator.client.update.UpdateNoticeService;
 import dev.hoyin1600p.vhaccelerator.config.ServerSettingsService;
 import dev.hoyin1600p.vhaccelerator.config.VHAcceleratorConfig;
+import dev.hoyin1600p.vhaccelerator.mixin.plugin.ForeignOverlapCoordinator;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -129,11 +130,44 @@ public final class VaultSettingsScreen extends Screen {
 
     private enum RowKind {
         SECTION_HEADER,
+        LIGHTSPEED_NOTICE,
         SERVER_INFO,
         SERVER_ACTIONS,
         BUG_REPORT,
         SETTING,
         EMPTY_MESSAGE
+    }
+
+    record NoticeHeaderLayout(int availTitleWidth, boolean showBadge, int badgeGap) {}
+
+    static NoticeHeaderLayout layoutNoticeHeader(int contentW, int badgeTextWidth) {
+        int innerW = Math.max(40, contentW - 18);
+        int badgePillW = badgeTextWidth > 0 ? badgeTextWidth + 8 : 0;
+        int gap = 6;
+        boolean showBadge = badgePillW > 0 && innerW >= badgePillW + gap + 48;
+        int availTitleW = showBadge ? (innerW - badgePillW - gap) : innerW;
+        return new NoticeHeaderLayout(availTitleW, showBadge, gap);
+    }
+
+    static int noticeSummaryWrapWidth(int contentW) {
+        return Math.max(80, contentW - 18);
+    }
+
+    static int noticeDrawerTextWrapWidth(int contentW) {
+        return Math.max(80, contentW - 28);
+    }
+
+    static int computeNoticeCardHeight(int summaryLineCount, int detailLineCount) {
+        int s = Math.max(1, summaryLineCount);
+        if (detailLineCount <= 0) {
+            return Math.max(36, 26 + s * LINE_HEIGHT);
+        }
+        return Math.max(36, 36 + (s + detailLineCount) * LINE_HEIGHT);
+    }
+
+    static boolean isNoticeCardHit(double mouseX, double mouseY, int contentX, int contentW, int ry, int height) {
+        return mouseX >= contentX && mouseX < contentX + contentW
+                && mouseY >= ry && mouseY < ry + height;
     }
 
     private static final class RowItem {
@@ -219,7 +253,8 @@ public final class VaultSettingsScreen extends Screen {
                 ServerSettingsClient.connected(),
                 ServerSettingsClient.snapshot(),
                 ServerSettingsClient.session(),
-                I18n::get
+                I18n::get,
+                ForeignOverlapCoordinator.isLightspeedDetected()
         );
         return new VaultSettingsScreen(parent, built);
     }
@@ -406,6 +441,9 @@ public final class VaultSettingsScreen extends Screen {
                 }
             }
         } else {
+            if (state.shouldShowLightspeedNotice()) {
+                y = appendLightspeedNoticeCard(y);
+            }
             Category cat = state.selectedCategory();
             if (cat == Category.REMOTE_SERVER) {
                 y = appendServerHeaderRows(y, detailWrapWidth);
@@ -422,6 +460,31 @@ public final class VaultSettingsScreen extends Screen {
         totalContentHeight = y + 4;
         maxScroll = Math.max(0.0, totalContentHeight - listH);
         scrollOffset = Mth.clamp(scrollOffset, 0.0, maxScroll);
+    }
+
+    private int appendLightspeedNoticeCard(int y) {
+        String prefix = state.lightspeedNoticeExpanded() ? "▼ " : "▶ ";
+        List<FormattedCharSequence> summary = font.split(
+                new TextComponent(prefix + I18n.get("vhaccelerator.config.lightspeed.summary")),
+                noticeSummaryWrapWidth(contentW)
+        );
+        List<FormattedCharSequence> details = state.lightspeedNoticeExpanded()
+                ? font.split(
+                        new TranslatableComponent("vhaccelerator.config.lightspeed.tooltip"),
+                        noticeDrawerTextWrapWidth(contentW)
+                )
+                : List.of();
+        int h = computeNoticeCardHeight(summary.size(), details.size());
+        rows.add(new RowItem(
+                RowKind.LIGHTSPEED_NOTICE,
+                I18n.get("vhaccelerator.config.lightspeed.title"),
+                null,
+                y,
+                h,
+                summary,
+                details
+        ));
+        return y + h + CARD_GAP;
     }
 
     private int appendServerHeaderRows(int y, int detailWrapWidth) {
@@ -763,6 +826,7 @@ public final class VaultSettingsScreen extends Screen {
                 switch (row.kind) {
                     case SECTION_HEADER -> VaultUiTheme.drawSectionHeader(
                             pose, font, contentX + 2, ry + 4, contentW - 4, row.text, p);
+                    case LIGHTSPEED_NOTICE -> renderLightspeedNoticeRow(pose, row, ry, effMouseX, effMouseY, p);
                     case SERVER_INFO -> renderServerInfoRow(pose, row, ry, effMouseX, effMouseY, p);
                     case SERVER_ACTIONS -> renderServerActionsRow(pose, ry, effMouseX, effMouseY, p);
                     case BUG_REPORT -> renderBugReportRow(pose, row, ry, effMouseX, effMouseY, p);
@@ -788,6 +852,49 @@ public final class VaultSettingsScreen extends Screen {
                 overScrollbar,
                 p
         );
+    }
+
+    private void renderLightspeedNoticeRow(PoseStack pose, RowItem row, int ry, int mouseX, int mouseY, VaultUiTheme.Palette p) {
+        boolean cardHover = isNoticeCardHit(mouseX, mouseY, contentX, contentW, ry, row.height);
+        drawCardFrame(pose, contentX, ry, contentW, row.height, cardHover, false, p);
+
+        // 3px amber left accent bar (opaque ARGB so alpha is preserved on fill).
+        fill(pose, contentX + 1, ry + 1, contentX + 4, ry + row.height - 1, VaultUiTheme.opaque(p.restartBadgeRgb()));
+
+        String badgeText = I18n.get("vhaccelerator.config.lightspeed.badge");
+        int badgeTextW = badgeText.isEmpty() ? 0 : font.width(badgeText);
+        NoticeHeaderLayout headerLayout = layoutNoticeHeader(contentW, badgeTextW);
+
+        int leftX = contentX + 10;
+        String trimmedTitle = fitPillText(row.text, headerLayout.availTitleWidth());
+        drawText(pose, trimmedTitle, leftX, ry + 7, p.sectionAccentRgb(), p);
+
+        if (headerLayout.showBadge()) {
+            int badgeW = badgeTextW + 8;
+            int bx = leftX + font.width(trimmedTitle) + headerLayout.badgeGap();
+            if (bx + badgeW <= contentX + contentW - 8) {
+                VaultUiTheme.drawPillBadge(pose, font, bx, ry + 5, badgeText, p.restartBadgeRgb(), p);
+            }
+        }
+
+        int sy = ry + 19;
+        int summaryColor = cardHover ? p.labelRgb() : p.summaryRgb();
+        for (FormattedCharSequence line : row.summaryLines) {
+            drawSeq(pose, line, leftX, sy, summaryColor, p);
+            sy += LINE_HEIGHT;
+        }
+
+        if (!row.detailLines.isEmpty()) {
+            int drawerY = sy + 3;
+            int drawerH = row.detailLines.size() * LINE_HEIGHT + 8;
+            fill(pose, contentX + 8, drawerY, contentX + contentW - 8, drawerY + drawerH, p.expandedBgArgb());
+            fill(pose, contentX + 8, drawerY, contentX + 10, drawerY + drawerH, VaultUiTheme.opaque(p.restartBadgeRgb()));
+            int dy = drawerY + 4;
+            for (FormattedCharSequence line : row.detailLines) {
+                drawSeq(pose, line, contentX + 15, dy, p.tooltipTextRgb(), p);
+                dy += LINE_HEIGHT;
+            }
+        }
     }
 
     private void renderServerInfoRow(PoseStack pose, RowItem row, int ry, int mouseX, int mouseY, VaultUiTheme.Palette p) {
@@ -1307,6 +1414,16 @@ public final class VaultSettingsScreen extends Screen {
             for (RowItem row : rows) {
                 int ry = listY + row.y - scrollPx;
                 if (mouseY < ry || mouseY >= ry + row.height) {
+                    continue;
+                }
+                if (row.kind == RowKind.LIGHTSPEED_NOTICE && button == 0) {
+                    if (isNoticeCardHit(mouseX, mouseY, contentX, contentW, ry, row.height)) {
+                        clearActiveField();
+                        VaultDialogs.playClick();
+                        state.toggleLightspeedNoticeExpanded();
+                        rebuildRows();
+                        return true;
+                    }
                     continue;
                 }
                 if (row.kind == RowKind.SERVER_INFO && button == 0) {

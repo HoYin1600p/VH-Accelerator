@@ -124,6 +124,11 @@
     "restart": true,
     "default": true
   },
+  "compatibility.suppressLightspeedCaches": {
+    "category": "compat",
+    "restart": true,
+    "default": true
+  },
   "optimizations.parallelKubeJsRecipeFilters": {
     "category": "compat",
     "restart": true,

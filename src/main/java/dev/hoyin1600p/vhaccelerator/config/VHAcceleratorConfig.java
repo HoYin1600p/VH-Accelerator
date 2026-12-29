@@ -95,6 +95,7 @@ public final class VHAcceleratorConfig {
         public final ForgeConfigSpec.BooleanValue releaseLevelPinningReferences;
         public final ForgeConfigSpec.BooleanValue fixModMemoryLeaks;
         public final ForgeConfigSpec.BooleanValue restoreSmoothBootThreadPriorities;
+        public final ForgeConfigSpec.BooleanValue suppressLightspeedCaches;
         public final Map<BackportFeature, ForgeConfigSpec.BooleanValue> backports;
 
         private Common(ForgeConfigSpec.Builder builder) {
@@ -351,6 +352,17 @@ public final class VHAcceleratorConfig {
                     "Smooth Boot's thread counts are kept and priorities are only raised, never lowered.",
                     "Restart required. Disabled by Compare Mode.")
                     .define("restoreSmoothBootThreadPriorities", true);
+            suppressLightspeedCaches = builder.comment(
+                    "Dedicated servers only, for verified Lightspeed builds (1.18.2-1.1.0 Forge version /",
+                    "lightspeed-1.18.2-1.0.5.jar SHA-256) when VH Accelerator or ModernFix owns resource-pack",
+                    "indexing. Sets GlobalCache.isEnabled to false during early bootstrap to disable",
+                    "Lightspeed's GlobalCache.isEnabled-guarded common mixins (non-exhaustive scope,",
+                    "including pack resource, folder/vanilla/delegating pack, state-definition, and",
+                    "resource-location caches), reducing closed-datapack retention risk across reloads.",
+                    "Woven fields and unguarded instance map allocations remain until the Lightspeed jar",
+                    "is removed. Clients leave Lightspeed unchanged. Disabled by Compare Mode and the",
+                    "common optimization master switch. Restart required.")
+                    .define("suppressLightspeedCaches", true);
             builder.pop();
             builder.push("diagnostics");
             compareMode = builder

@@ -1,5 +1,7 @@
 package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 
+import dev.hoyin1600p.vhaccelerator.backport.BackportFeature;
+import dev.hoyin1600p.vhaccelerator.backport.BootstrapBackportConfig;
 import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCommonConfig;
 import dev.hoyin1600p.vhaccelerator.bootstrap.BootstrapCompareMode;
 import dev.hoyin1600p.vhaccelerator.shape.ShapeLaunchPolicy;
@@ -84,6 +86,12 @@ public final class GateFactsDiscovery {
         b.sortQuarkModuleRegistration = b.commonMasterEnabled
                 && BootstrapCommonConfig.bool(
                         "compatibility", "sortQuarkModuleRegistration", true);
+        b.suppressLightspeedCaches = BootstrapCommonConfig.bool(
+                "compatibility", "suppressLightspeedCaches", true);
+        b.bootstrapConfigValid = BootstrapCommonConfig.boolValid("optimizations", "enableCommonOptimizations")
+                && BootstrapCommonConfig.boolValid("compatibility", "suppressLightspeedCaches")
+                && BootstrapCompareMode.captureValid()
+                && BootstrapBackportConfig.captureValid(BackportFeature.RESOURCE_PACK_INDEXING);
         boolean compareMode = BootstrapCompareMode.enabled();
         b.optimizeVaultGeneration = resolveOptimizeVaultGeneration(
                 compareMode,
@@ -125,7 +133,9 @@ public final class GateFactsDiscovery {
                     failure
             );
         }
-        b.physicalClient = FMLEnvironment.dist == Dist.CLIENT;
+        Dist dist = FMLEnvironment.dist;
+        b.physicalClient = dist == Dist.CLIENT;
+        b.dedicatedServer = dist == Dist.DEDICATED_SERVER;
         try {
             LoadingModList modList = LoadingModList.get();
             b.modListKnown = modList != null;
@@ -149,6 +159,27 @@ public final class GateFactsDiscovery {
             b.targetDummySetupFix = ModPresence.hasVersion(modList, "dummmmmmy", "1.18-1.5.2")
                     && TargetDummySetupFix.enabled();
             b.modernFixLoaded = modList != null && modList.getModFileById("modernfix") != null;
+            try {
+                b.lightspeedLoaded = modList != null
+                        && modList.getModFileById(LightspeedCoordinator.LIGHTSPEED_MOD_ID) != null;
+                b.lightspeedPresenceKnown = true;
+            } catch (RuntimeException | LinkageError failure) {
+                b.lightspeedPresenceKnown = false;
+                b.lightspeedLoaded = false;
+                b.lightspeedSuppressionSupported = false;
+                b.lightspeedAuthorizedArchive = null;
+                LOGGER.debug("Lightspeed presence could not be probed during mixin selection", failure);
+            }
+            if (b.lightspeedLoaded && b.dedicatedServer) {
+                try {
+                    b.lightspeedAuthorizedArchive = ModPresence.lightspeedAuthorizedArchive(modList);
+                    b.lightspeedSuppressionSupported = b.lightspeedAuthorizedArchive != null;
+                } catch (RuntimeException | LinkageError failure) {
+                    b.lightspeedSuppressionSupported = false;
+                    b.lightspeedAuthorizedArchive = null;
+                    LOGGER.debug("Lightspeed archive could not be verified during mixin selection", failure);
+                }
+            }
             b.architecturyLoaded = modList != null && modList.getModFileById("architectury") != null;
             b.ctmInstalled = modList != null && modList.getModFileById("ctm") != null;
             b.buildScapeInstalled = modList != null
@@ -408,6 +439,10 @@ public final class GateFactsDiscovery {
             b.targetDummySetupFix = false;
             b.smoothBootPriorityRestore = false;
             b.modernFixLoaded = false;
+            b.lightspeedPresenceKnown = false;
+            b.lightspeedLoaded = false;
+            b.lightspeedSuppressionSupported = false;
+            b.lightspeedAuthorizedArchive = null;
             b.buildScapeReloadBarrierFix = false;
             b.ferriteCoreLoaded = false;
             b.canaryLoaded = false;

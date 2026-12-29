@@ -1,5 +1,7 @@
 package dev.hoyin1600p.vhaccelerator.mixin.plugin;
 
+import java.nio.file.Path;
+
 /** Mutable collector that {@link #build()} freezes into a {@link GateFacts}. */
 final class GateFactsBuilder {
     boolean modernFixLoaded;
@@ -87,6 +89,13 @@ final class GateFactsBuilder {
     boolean farsightLoaded;
     boolean vroOwnsFarsightBound;
     boolean physicalClient;
+    boolean dedicatedServer;
+    boolean bootstrapConfigValid = true;
+    boolean suppressLightspeedCaches;
+    boolean lightspeedPresenceKnown = true;
+    boolean lightspeedLoaded;
+    boolean lightspeedSuppressionSupported;
+    Path lightspeedAuthorizedArchive;
     boolean targetDummySetupFix;
     boolean smoothBootPriorityRestore;
     boolean skipReturningPlayerSpawnSearch;

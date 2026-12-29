@@ -5,6 +5,21 @@ All notable changes to VH Accelerator are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.2] - 2026-12-29
+
+Dedicated-server Lightspeed cache coordination, quiet in-game Lightspeed overlap notice, typed bootstrap config validation, and documentation updates.
+See [1.5.2 release notes](docs/releases/1.5.2.md).
+
+### Added
+
+- **Dedicated-server Lightspeed cache suppression (`compatibility.suppressLightspeedCaches`, default `true`, restart required, `/vha server suppressLightspeedCaches`):** On dedicated servers with the verified Lightspeed `1.18.2-1.1.0` build (`lightspeed-1.18.2-1.0.5.jar` SHA-256), when VH Accelerator or ModernFix owns resource-pack indexing with Compare Mode off and the common optimization master switch on, sets `GlobalCache.isEnabled` to `false` during early bootstrap to disable Lightspeed's guarded common caches (non-exhaustive scope, including pack resource, folder/vanilla/delegating pack, state-definition, and resource-location caches). In paired server checks across two `/reload`s, `GlobalCache.CACHES` entries dropped from `17,628 -> 17,644` to `0 -> 0`; however, live `FilePackResources` instances still rose `4 -> 8` to `4 -> 12` suppressed across test runs vs `8 -> 24` unsuppressed, so closed packs are not fully released. Woven fields and unguarded instance map allocations remain until Lightspeed is removed; clients leave Lightspeed unchanged. Brings the OP-4 server setting catalog to `120` settings.
+- **Quiet Lightspeed overlap notice card (`VaultSettingsScreen`, `VaultSettingsState`):** When Lightspeed is detected locally, displays a non-intrusive expandable Vault-themed overlap card at the top of the **General** and **Mod compatibility** settings tabs (hidden while searching and on other tabs, with no chat, toast, or title-screen spam).
+
+### Changed
+
+- **Typed bootstrap config validation & fail-closed verification (`LightspeedCoordinator`, `BootstrapCommonConfig`, `BootstrapCompareMode`, `BootstrapBackportConfig`):** Hardened bootstrap config validity tracking (per-key type validation and legacy fallback handling), split Lightspeed presence detection from dedicated-server archive SHA-256 authorization, rejected nested archives and malformed `union:` suffixes in `CodeSource` origin checks, enforced verified archive presence before reflection, and sanitized failure reporting.
+- **Documentation & release metadata cleanup:** Updated `docs/INSTALLATION.md`, `docs/curseforge/DESCRIPTION.md`, `docs/COMMANDS.md`, and `docs/CONFIGURATION.md` for current version references, `120` server toggles, and qualified Lightspeed compatibility guidance.
+
 ## [1.5.1] - 2026-12-27
 
 Critical storage data-integrity hotfix fixing the `IOWorker` pending-write `CompoundTag` concurrency race (which caused `ConcurrentModificationException`s during chunk saves and truncated `.mca` chunks) and preventing failed chunk serializations from committing partial buffers to disk.

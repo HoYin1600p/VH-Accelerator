@@ -419,23 +419,27 @@ final class VaultSettingsState {
     private final List<Category> categories;
     private final List<SettingEntry> allEntries;
     private final Map<Category, List<SettingEntry>> entriesByCategory;
+    private final boolean lightspeedDetected;
 
     private Category selectedCategory;
     private String searchQuery = "";
     private List<SettingEntry> cachedSearchMatches = List.of();
+    private boolean lightspeedNoticeExpanded;
 
     VaultSettingsState(
             boolean connected,
             ServerSettingsService.Result serverSnapshot,
             Object serverSession,
             List<Category> categories,
-            List<SettingEntry> allEntries
+            List<SettingEntry> allEntries,
+            boolean lightspeedDetected
     ) {
         this.connected = connected;
         this.serverSnapshot = serverSnapshot;
         this.serverSession = serverSession;
         this.categories = List.copyOf(categories);
         this.allEntries = List.copyOf(allEntries);
+        this.lightspeedDetected = lightspeedDetected;
         Map<Category, List<SettingEntry>> grouped = new EnumMap<>(Category.class);
         for (Category cat : Category.values()) {
             grouped.put(cat, new ArrayList<>());
@@ -458,6 +462,30 @@ final class VaultSettingsState {
             ServerSettingsService.Result serverSnapshot,
             Object serverSession,
             BiFunction<String, Object[], String> translator
+    ) {
+        return build(
+                localCurrent,
+                localDefaults,
+                intRangeLookup,
+                doubleRangeLookup,
+                connected,
+                serverSnapshot,
+                serverSession,
+                translator,
+                false
+        );
+    }
+
+    static VaultSettingsState build(
+            Map<Setting, Object> localCurrent,
+            Map<Setting, Object> localDefaults,
+            Function<Setting, int[]> intRangeLookup,
+            Function<Setting, double[]> doubleRangeLookup,
+            boolean connected,
+            ServerSettingsService.Result serverSnapshot,
+            Object serverSession,
+            BiFunction<String, Object[], String> translator,
+            boolean lightspeedDetected
     ) {
         List<Category> tabs = new ArrayList<>();
         List<SettingEntry> all = new ArrayList<>();
@@ -536,7 +564,25 @@ final class VaultSettingsState {
             }
         }
 
-        return new VaultSettingsState(connected, serverSnapshot, serverSession, tabs, all);
+        return new VaultSettingsState(connected, serverSnapshot, serverSession, tabs, all, lightspeedDetected);
+    }
+
+    boolean lightspeedDetected() {
+        return lightspeedDetected;
+    }
+
+    boolean shouldShowLightspeedNotice() {
+        return lightspeedDetected
+                && !isSearching()
+                && (selectedCategory == Category.GENERAL || selectedCategory == Category.COMPAT);
+    }
+
+    boolean lightspeedNoticeExpanded() {
+        return lightspeedNoticeExpanded;
+    }
+
+    void toggleLightspeedNoticeExpanded() {
+        this.lightspeedNoticeExpanded = !this.lightspeedNoticeExpanded;
     }
 
     boolean connected() {
